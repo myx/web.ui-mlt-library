@@ -1,0 +1,14 @@
+/* desktop: dense rows for a mouse and a large screen; a narrow screen or a finger gets the common sizes */
+@layer mlt.look.layout {
+	index-header { padding-inline: .5em; font-size: .85em; }
+	@media (pointer: fine) and (min-width: 860px) {
+		body { font-size: 14px; }
+		index-list { grid-template-columns: 1fr; gap: 0 1em; padding-block: 0; } index-header { margin-block-start: .6em; }
+		.tile { grid-template-columns: 1.4em minmax(0, 2fr) minmax(0, 3fr) auto; min-block-size: 2.2em; padding: .15em .6em; }
+		.tile::before { grid-row: 1; inline-size: 1.2em; block-size: 1.2em; } .tile > span { grid-column: 3; } .tile > span + span { display: none; } .tile > i { grid-column: 4; grid-row: 1; }
+		:is(.command, menu-block button) { min-block-size: 2em; }
+	}
+	@media (pointer: fine) and (min-width: 1800px) {
+		index-list { grid-template-columns: 1fr 1fr; }
+	}
+}

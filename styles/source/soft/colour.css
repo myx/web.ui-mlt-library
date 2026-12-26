@@ -1,0 +1,4 @@
+/* soft: the frame of a dialog */
+@layer mlt.look.colour {
+	modal-screen { border-color: var(--ui-raised); }
+}

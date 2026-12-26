@@ -1,0 +1,5 @@
+/* simple: a line in place of a shadow */
+@layer mlt.look.colour {
+	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a), .tile, modal-screen { border-color: var(--ui-line); }
+	.tile[aria-pressed=true] { border-color: var(--ui-title); }
+}

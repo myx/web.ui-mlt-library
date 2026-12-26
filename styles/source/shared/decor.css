@@ -1,0 +1,4 @@
+/* shared: the mark of a chosen command */
+@layer mlt.look.decor {
+	:is(.command, menu-block button)[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ui-title); }
+}

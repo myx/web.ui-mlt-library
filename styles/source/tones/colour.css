@@ -1,0 +1,23 @@
+/* tones: a tint for each kind of command and tile, a colour for the head of each menu. An application gives its things one of these tones as `--tint`, `--tint-ink` and `--menu-tone`. */
+@layer mlt.look.colour {
+	:root {
+		--ui-title: light-dark(#34c, #9db4ff); --ui-command: light-dark(#ccc, #3a3d4d); --ui-pane: light-dark(#6070c4, #336); --ui-pane-stripe: light-dark(#55a, #2a2a55);
+		--tone-speech: #bef; --tone-speech-ink: #057; --tone-setting: #bfd; --tone-setting-ink: #053; --tone-person: #edf; --tone-person-ink: #325; --tone-device: #cdf; --tone-device-ink: #425; --tone-group: #cff; --tone-group-ink: #035;
+		--tone-note: #ffc; --tone-note-ink: #035; --tone-act: #bfb; --tone-act-ink: #060; --tone-record: #efd; --tone-record-ink: #253; --tone-debug: #ffa; --tone-debug-ink: #450; --tone-leave: #ddf; --tone-leave-ink: #007;
+		--tone-add: #efe; --tone-add-ink: #050; --tone-open: #ffe; --tone-open-ink: #035; --tone-link: #eff; --tone-link-ink: #033; --tone-reset: #fee; --tone-reset-ink: #500;
+		--tone-head-list: #3a7; --tone-head-account: #0bc; --tone-head-person: #d90; --tone-head-group: #09d; --tone-head-device: #0c9; --tone-head-direct: #5ad; --tone-head-note: #eb5; --tone-head-record: #bf7; --tone-head-setup: #78e;
+	}
+	.-ui-scrollable { scrollbar-color: rgb(0 0 0 / .5) rgb(235 235 235 / .5); }
+	:is(screen.session, screen.task) > screen-head { color: var(--ui-pane-ink); background-color: var(--ui-pane); }
+
+	screen.offline { --ui-back: #777; --ui-ink: #fff; } screen.connecting { --ui-back: light-dark(#d9d9ff, #14142c); --ui-ink: light-dark(#007, #ccf); } screen.unknown { --ui-back: light-dark(#fdd, #2c1d1d); --ui-ink: light-dark(#755, #ebb); }
+	screen.obsolete { --ui-back: light-dark(#ffe, #2a2413); --ui-ink: light-dark(#950, #fc6); } screen.error { --ui-back: #b22; --ui-ink: #ffb; --ui-head: #fa0; --ui-head-ink: #500; } screen.javascript { --ui-back: light-dark(#fee, #2c1414); --ui-ink: light-dark(#900, #faa); }
+
+	menu-section > menu-head { color: #111; background-color: var(--menu-tone, #0bc); border-color: #fff; } menu-section[data-menu=top] > menu-head { color: inherit; background-color: transparent; }
+	:is(.command, menu-block button), view-commands > button:where([data-i]:not(.main, .danger)), .tile { color: light-dark(var(--tint-ink, #005), #f1f2f7); background-color: light-dark(var(--tint, #e5e5e5), color-mix(in srgb, var(--tint, #e5e5e5) 18%, #1c1f29)); }
+	:is(.command, menu-block button).danger { color: var(--ui-bad); background-color: var(--ui-bad-back); }
+	:is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover { color: #000; background-color: #fff; border-color: #fff; }
+	:is(.command, menu-block button):active, :is(view-commands, form-commands) > :is(button, a):active { color: #000; background-color: #aaa; }
+	.tile { border-color: light-dark(#999, #555); } .tile[aria-pressed=true] { color: light-dark(#023, #fff); background-color: light-dark(#fff, #1f4552); border-color: #7ff; }
+	modal-screen { border-color: #fff; }
+}

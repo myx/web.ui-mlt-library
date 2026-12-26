@@ -1,0 +1,4 @@
+/* boring: small headings of lists */
+@layer mlt.look.layout {
+	index-header { padding-inline: .5em; font-size: .85em; }
+}

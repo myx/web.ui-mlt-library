@@ -1,0 +1,6 @@
+/* shared: the weight of texts */
+@layer mlt.look.element {
+	screen-head, modal-head, menu-head, index-header, net-line { font-weight: 600; }
+	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { font-weight: 500; }
+	.tile::before { opacity: .55; }
+}

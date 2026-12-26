@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RUNNING mlt261 tests</title>
+<template id="mlt-focus-plane"><focus-plane class="-lt-focus-plane"></focus-plane></template>
+<template id="mlt-modal-plane"><modal-plane class="-lt-screen-events" mlt-click="click-button-close"></modal-plane></template>
+<template id="mlt-modal-center-box">
+	<modal-screen class="-lt-modal-center-box">
+		<modal-head></modal-head>
+		<modal-body><view-text></view-text></modal-body>
+	</modal-screen>
+</template>
+<template id="mlt-screen-plain">
+	<screen><screen-body><view-text></view-text><button class="button-open" mlt-click="open-detail">Open</button></screen-body></screen>
+</template>
+<template id="other-ignored"><b></b></template>
+</head>
+<body>
+<h1>mlt261 tests</h1>
+<ol id="testReport"></ol>
+<div id="testStage"></div>
+<script type="module" src="mlt261.test.js"></script>
+</body>
+</html>

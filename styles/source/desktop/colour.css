@@ -1,0 +1,8 @@
+/* desktop: a quiet window, where only the meaning of a thing is coloured */
+@layer mlt.look.colour {
+	:root { --ui-pane: light-dark(#e9ebf0, #1c1e26); --ui-pane-ink: light-dark(#23262e, #e9ecf3); }
+	screen-head, modal-head, context-screen, menu-head, modal-screen, :is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { border-color: var(--ui-line); }
+	index-header { color: var(--ui-ink); background-color: var(--ui-sunken); }
+	.tile { color: var(--ui-ink); background-color: var(--ui-back); border-color: var(--ui-line); border-inline-start-color: var(--tint, var(--ui-line)); }
+	.tile:hover { background-color: var(--ui-sunken); } .tile[aria-pressed=true] { color: var(--ui-ink); background-color: var(--ui-pick); border-color: var(--ui-title); }
+}

@@ -1,0 +1,13 @@
+Name: ui-mlt-library
+Title: MLT - layout and screen library for progressive web applications
+Requires: 
+Provides: \
+	myx/ui-mlt-library \
+
+Keywords: \
+	web-ui \
+	mlt \
+
+Augments: 
+Suggests: 
+Declares: 

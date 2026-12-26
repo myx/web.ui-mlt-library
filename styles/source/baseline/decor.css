@@ -1,0 +1,34 @@
+/* baseline: striped pane, glossy buttons that are raised at rest, lifted under the pointer and pressed in */
+@layer mlt.look.decor {
+	:root {
+		--look-raised: inset .1em .1em .5em rgb(255 255 255 / .5), -.075em -.075em .125em rgb(255 255 255 / .5), .1em .1em .1em rgb(0 0 0 / .5), 0 0 .25em currentColor;
+		--look-lifted: inset .1em .1em .1em rgb(255 255 255 / .75), -.075em -.075em .125em rgb(255 255 255 / .5), .15em .15em .2em rgb(0 0 0 / .5), 0 0 .2em currentColor;
+		--look-pressed: inset .1em .1em .1em rgb(0 0 0 / .75), .01em .01em .01em rgb(0 0 0 / .25);
+	}
+	body, context-screen { background-image: repeating-linear-gradient(45deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
+	:is(screen.session, screen.task) > screen-head { background-image: repeating-linear-gradient(-45deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
+
+	screen-head, modal-head { box-shadow: .1em .3em .75em rgb(0 0 0 / .5); }
+	screen-body { box-shadow: inset .35rem -.2rem .125rem -.3rem rgb(0 0 0 / .5); }
+	header-side > button[data-i]::before, header-logo, menu-head > button::before { filter: drop-shadow(0 0 .75pt currentColor); }
+	index-header { box-shadow: 0 0 .25em .2em var(--ui-back); }
+	menu-section > menu-head { border-style: solid; border-width: .1em 0 0 .1em; border-start-start-radius: .4rem; box-shadow: .1em .3em .75em rgb(0 0 0 / .5); } menu-section[data-menu=top] > menu-head { border-width: 0; box-shadow: none; }
+
+	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { border-radius: .4em; box-shadow: var(--look-raised); }
+	:is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover { box-shadow: var(--look-lifted); }
+	:is(.command, menu-block button):active, :is(view-commands, form-commands) > :is(button, a):active { box-shadow: var(--look-pressed); }
+	:is(.command, menu-block button)[aria-pressed=true] { box-shadow: inset 0 0 .5em .1em #7ff, 0 0 .4em .2em #7ff; }
+
+	.tile { border-width: .05em; border-radius: 1em; box-shadow: -.025em -.025em .05em light-dark(#fff, #444), .2em .2em .3em rgb(0 0 0 / .66); }
+	.tile:hover { box-shadow: -.1em -.1em .15em light-dark(#fff, #444), .25em .25em .4em rgb(0 0 0 / .66); }
+	.tile:active { box-shadow: -.1em -.1em .15em light-dark(#fff, #444), .05em .05em .1em rgb(0 0 0 / .66); }
+	.tile[aria-pressed=true] { box-shadow: inset 0 0 .5em .1em #7ff, 0 0 .5em .3em #7ff; }
+	pane-block, .card { border-radius: .4em; box-shadow: .1em .1em .2em rgb(0 0 0 / .45); }
+	modal-screen { border-style: solid; border-width: .1em; border-radius: .4rem .4rem .075rem .4rem; box-shadow: inset -.25rem -.25rem .5rem -.25rem #fff, inset -.35rem -.35rem .2rem -.3rem rgb(255 255 255 / .5), .25rem .25rem .25rem rgb(0 0 0 / .5); }
+	modal-head { border-start-start-radius: .3rem; border-start-end-radius: .3rem; }
+
+	@media (prefers-reduced-motion: no-preference) {
+		:is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover, .tile:hover { transform: translate(-.035em, -.035em); }
+		:is(.command, menu-block button):active, :is(view-commands, form-commands) > :is(button, a):active, .tile:active { transform: translate(.065em, .065em); }
+	}
+}

@@ -1,0 +1,6 @@
+/* boring: square corners, and one line between the parts */
+@layer mlt.look.decor {
+	screen-head, modal-head, menu-head { border-block-end-style: solid; border-block-end-width: 1px; } context-screen { border-inline-style: solid; border-inline-width: 1px; } index-header { border-block-style: solid; border-block-width: 1px; }
+	.tile, :is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a), index-menu > button, pane-block, .card, .state, modal-screen { border-radius: 0; }
+	modal-screen { border-style: solid; border-width: 1px; }
+}

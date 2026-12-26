@@ -1,0 +1,78 @@
+# mlt261-styles
+
+The styles of MLT, and the brand of an organisation over any of them. A style is one stylesheet file, and it can be replaced whole.
+
+Audience: developers who give an application its look, or make a style of their own.
+
+## Three blocks, each replaceable alone
+
+| Block | What it holds | Whose it is |
+|---|---|---|
+| Engine: `mlt261`, `mlt261-forms`, `mlt261-blocks` | Where things stand, and what a state does | The library |
+| Style: `mlt-style-<name>.css` | How things look and how dense they are | The library, or a style of your own |
+| Brand: the values of `brand.js` | Colours, font and logo of an organisation | The organisation, entered at run time |
+
+The application's own layout goes in the layer `mlt.app`, between the engine and the style.
+
+## The styles
+
+| Name | What it is |
+|---|---|
+| `baseline` | The default, and the richest: striped pane, glossy raised buttons, shadows, a tint for each kind of thing |
+| `simple` | `baseline` with nothing that is slow to paint, for a weak browser: no pattern, soft shadow, filter or movement |
+| `desktop` | For a professional with a mouse and a large screen: dense rows, two columns where there is room, only the meaning of a thing coloured |
+| `boring` | Bare and strict, for a company: square corners, greys and one colour |
+| `soft` | A variation with round corners and light shadows, and no tints |
+
+## Four aspects of a style
+
+A style has a layer for each aspect. An aspect sets its own properties and no others, so one aspect can be overridden and the rest stays.
+
+| Layer | What it sets |
+|---|---|
+| `mlt.look.element` | Weight, slant and opacity of texts and pictures |
+| `mlt.look.layout` | Sizes, spaces, columns, order |
+| `mlt.look.decor` | Corners, line widths, shadows, patterns, movement |
+| `mlt.look.colour` | Colours and fonts, all as properties |
+
+The full order is `mlt.reset, mlt.metrics, mlt.layout, mlt.state, mlt.motion, mlt.app, mlt.look.element, mlt.look.layout, mlt.look.decor, mlt.look.colour, mlt.custom, mlt.lang`. Rules of a customer go in `mlt.custom`, and win over every style. State this order in the application's first own stylesheet.
+
+## Tones: a colour with a meaning
+
+`baseline`, `simple` and `desktop` give each kind of thing a tone, such as `--tone-person` with `--tone-person-ink`, and each kind of menu one, such as `--tone-head-device`. The application says which of its things has which tone:
+
+```css
+@layer mlt.app {
+	[data-i=person] { --tint: var(--tone-person); --tint-ink: var(--tone-person-ink); }
+	menu-section[data-menu=person] { --menu-tone: var(--tone-head-person); }
+}
+```
+
+A style with no tones paints all things alike, with no change in the application.
+
+## Use
+
+```html
+<link rel="stylesheet" href="mlt261/mlt.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" id="look" href="mlt261-styles/mlt-style-baseline.css">
+```
+
+The style stands in the page, so a page whose script does not run has it too. A `StyleChannel` with the id `look` swaps it. Take the folder of the other styles from the address of this link: then one line of the page decides whether the styles come from a CDN or from a copy beside the page.
+
+## Brand
+
+`brandProperties({ colourBack, colourFront, colourPane, colourInk })` gives the properties to set on the root element. Each colour is `#rrggbb`, and one left out stays as the style has it.
+
+- A text has a contrast of at least 4.5 on its background. A head, a heading and a main button are large and bold, and have at least 3. An entered text colour that is harder to read gives way to black or white.
+- `colourBack` decides whether the interface is light or dark. Without it, the browser decides.
+- The screens that say a state keep their own heads.
+- `--ui-font` names a font that the application has loaded.
+
+## A style of your own
+
+1. In the project folder, make `styles/source/<name>/` with the aspects that differ: `element.css`, `layout.css`, `decor.css`, `colour.css`.
+2. Add a line to `styles/styles.list`: the name, then the folders it is joined from. Start from `shared`.
+3. Run `styles/build-styles.sh`, then the tests.
+
+A style outside this project is one file with the same layers. The library needs no change for it.

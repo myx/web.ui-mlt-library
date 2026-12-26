@@ -1,0 +1,4 @@
+/* baseline: the picture of a state in full */
+@layer mlt.look.element {
+	status-body::before { opacity: 1; }
+}

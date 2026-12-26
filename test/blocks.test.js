@@ -1,0 +1,266 @@
+// Runs in blocks.html. A test passes when its function returns, and fails when it throws.
+
+import { el } from "../src/mlt261/index.js";
+
+const { blockNode } = await import(
+	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`
+);
+
+const testReport = document.getElementById("testReport");
+const testStage = document.getElementById("testStage");
+let failedCount = 0;
+
+function assertEqual(actualValue, expectedValue, checkedMatter) {
+	const [actualText, expectedText] = [JSON.stringify(actualValue), JSON.stringify(expectedValue)];
+	if (actualText !== expectedText) {
+		throw new Error(`${checkedMatter}: expected ${expectedText}, got ${actualText}`);
+	}
+}
+
+const testTools = {
+	itemNode: (menuItem, itemPath) => el("button", { "data-path": itemPath }, menuItem.name),
+	menuNode: (rowPath) => el("button", { "data-row": rowPath }, "menu"),
+	formNode: (blockData, blockIndex) => el("form", { "data-path": blockIndex }, blockData.command)
+};
+function drawBlock(blockData, blockTools = testTools) {
+	const drawnNode = blockNode(blockData, 4, blockTools);
+	testStage.append(drawnNode);
+	return drawnNode;
+}
+const textsOf = (drawnNode, cssSelector) => [...drawnNode.querySelectorAll(cssSelector)].map((foundNode) => foundNode.textContent);
+/** The markup a text of Markdown gives, inside its block. */
+const markupOf = (markdownText) => drawBlock({ kind: "markdown", text: markdownText }).innerHTML;
+
+const testCases = {
+	"a block carries its kind and its title"() {
+		const drawnNode = drawBlock({ kind: "text", title: "Lamps", text: "Two" });
+		assertEqual([drawnNode.localName, drawnNode.dataset.kind, textsOf(drawnNode, "h2"), textsOf(drawnNode, "p")], ["view-block", "text", ["Lamps"], ["Two"]], "the block");
+		assertEqual(textsOf(drawBlock({ kind: "text", text: "Two" }), "h2"), [], "no title");
+	},
+
+	"data is never markup, in any kind"() {
+		const badText = "<img src=x onerror=alert(1)>";
+		for (const blockData of [
+			{ kind: "text", title: badText, text: badText }, { kind: "message", text: badText }, { kind: "record", fields: [[badText, badText]] },
+			{ kind: "table", columns: [badText], rows: [[badText]] }, { kind: "figures", items: [{ name: badText, value: badText, note: badText }] },
+			{ kind: "chart", items: [{ name: badText, value: 1, label: badText }] }, { kind: "markdown", text: `${badText}\n\n# ${badText}\n\n- ${badText}\n\n> ${badText}\n\n\`\`\`\n${badText}\n\`\`\`` }]) {
+			const drawnNode = drawBlock(blockData);
+			assertEqual([drawnNode.querySelectorAll("img").length, drawnNode.textContent.includes(badText)], [0, true], blockData.kind);
+		}
+	},
+
+	"a text and a message keep their level and their lines"() {
+		const textNode = drawBlock({ kind: "text", level: "warn", text: "one\ntwo" }).querySelector("p"), messageNode = drawBlock({ kind: "message", level: "error", text: "Off" }).querySelector("p");
+		assertEqual([textNode.dataset.level, textNode.innerText, textNode.getAttribute("role")], ["warn", "one\ntwo", null], "the text");
+		assertEqual([messageNode.dataset.level, messageNode.getAttribute("role")], ["error", "status"], "the message");
+	},
+
+	"a record shows its fields in pairs"() {
+		assertEqual(textsOf(drawBlock({ kind: "record", fields: [["Name", "Hall"], ["Lamps", 0], ["Note", null]] }), "dl > *"), ["Name", "Hall", "Lamps", "0", "Note", ""], "the pairs");
+	},
+
+	"a field declared once is drawn in a record and in a table"() {
+		const fieldList = [{ name: "id", kind: "text", hidden: true }, { name: "size", label: "Size", kind: "bytes" }, { name: "lit", kind: "flag" }, { name: "place", label: "Place", kind: "choice", options: [{ id: "h", name: "Hall" }], value: "h" }];
+		const recordNode = drawBlock({ kind: "record", fields: fieldList, values: { id: "7", size: 1500, lit: true } });
+		assertEqual([textsOf(recordNode, "dt"), textsOf(recordNode, "dd"), recordNode.querySelectorAll("dd input:checked").length], [["Size", "lit", "Place"], ["1.5 kB", "", "Hall"], 1], "the record");
+		const tableNode = drawBlock({ kind: "table", columns: fieldList, rows: [["7", 1500, true, "h"], { cells: { place: "h", size: 2000 } }] });
+		assertEqual([textsOf(tableNode, "th"), textsOf(tableNode, "td")], [["Size", "lit", "Place"], ["1.5 kB", "", "Hall", "2 kB", "", "Hall"]], "the table, a row by place and one by name");
+		assertEqual(textsOf(drawBlock({ kind: "table", columns: [{ label: "Size", kind: "bytes" }], rows: [[1500]] }), ":is(th, td)"), ["Size", "1.5 kB"], "a column with no name");
+		assertEqual([...tableNode.querySelectorAll("tr:first-child > *")].slice(0, 5).map((cellNode) => [cellNode.dataset.kind, cellNode.dataset.column ?? null, getComputedStyle(cellNode).textAlign]), [["bytes", null, "end"], ["flag", null, "start"], ["choice", null, "start"], ["bytes", "Size", "end"], ["flag", "lit", "start"]], "sizes stand at the end");
+	},
+
+	"a declared field may hold a block, or rows of fields"() {
+		const drawnNode = drawBlock({ kind: "record", fields: [{ name: "act", kind: "text" }, { name: "lamps", kind: "rows", fields: [{ name: "name", label: "Lamp", kind: "text" }, { name: "use", label: "Use", kind: "period" }] }], values: { act: { kind: "menu", items: [{ name: "Off" }] }, lamps: [{ name: "Hall", use: 60 }] } });
+		assertEqual([drawnNode.querySelector("[data-path]").dataset.path, textsOf(drawnNode, "th"), textsOf(drawnNode, "td")], ["4/0/0", ["Lamp", "Use"], ["Hall", "1 min"]], "inside");
+	},
+
+	"a figure and a bar are written by their kind"() {
+		assertEqual(textsOf(drawBlock({ kind: "figures", items: [{ name: "Disk", kind: "bytes", value: 1500 }] }), "dd"), ["1.5 kB"], "a figure");
+		assertEqual(textsOf(drawBlock({ kind: "chart", items: [{ name: "Mon", kind: "period", value: 90 }] }), "td:last-child"), ["1 min 30 sec"], "a bar");
+	},
+
+	"of several offers a person opens one, and each block keeps its path"() {
+		const offerNode = drawBlock({ kind: "select", options: [{ name: "By name", block: { kind: "form", command: "by-name" } }, { name: "By place", isOpen: true, block: { kind: "form", command: "by-place" } }] });
+		const secondNode = drawBlock({ kind: "select", options: [{ name: "Other", isOpen: true, block: { kind: "text", text: "Other" } }] });
+		const openNames = () => [offerNode, secondNode].map((drawnNode) => textsOf(drawnNode, "details[open] > summary"));
+		assertEqual([textsOf(offerNode, "summary"), openNames(), [...offerNode.querySelectorAll("form")].map((formNode) => formNode.dataset.path)], [["By name", "By place"], [["By place"], ["Other"]], ["4/0", "4/1"]], "at first");
+		offerNode.querySelector("summary").click();
+		assertEqual(openNames(), [["By name"], ["Other"]], "another opened, and the other block left alone");
+	},
+
+	"a moment is shown in the language of the page"() {
+		const momentTime = Date.UTC(2026, 4, 4, 9, 30) / 1000;
+		for (const pageLanguage of ["en", "ru"]) {
+			document.documentElement.lang = pageLanguage;
+			const shownText = new Date(momentTime * 1000).toLocaleString(pageLanguage, { dateStyle: "medium", timeStyle: "short" });
+			assertEqual(textsOf(drawBlock({ kind: "record", fields: [["Seen", { time: momentTime }]] }), "dd"), [shownText], `the record in ${pageLanguage}`);
+			assertEqual(textsOf(drawBlock({ kind: "table", rows: [[{ time: momentTime }]] }), "td"), [shownText], `the table in ${pageLanguage}`);
+		}
+		document.documentElement.lang = "en";
+	},
+
+	"a table with menus has a column for them, and one without has none"() {
+		const menuTable = drawBlock({ kind: "table", columns: ["Lamp", "State"], rows: [{ cells: ["Hall", "on"], menu: [{ name: "Off" }] }, { cells: ["Office", "off"] }] });
+		assertEqual([textsOf(menuTable, "th"), textsOf(menuTable, "td")], [["Lamp", "State", ""], ["Hall", "on", "menu", "Office", "off", ""]], "with menus");
+		assertEqual([...menuTable.querySelectorAll("[data-row]")].map((buttonNode) => buttonNode.dataset.row), ["4/0"], "the path of a row");
+		assertEqual([...menuTable.querySelectorAll("td")].slice(0, 2).map((cellNode) => cellNode.dataset.column), ["Lamp", "State"], "each cell names its column");
+		const plainTable = drawBlock({ kind: "table", rows: [["Hall", "on"], ["Office", "off"]] });
+		assertEqual([textsOf(plainTable, "th"), textsOf(plainTable, "td")], [[], ["Hall", "on", "Office", "off"]], "without");
+	},
+
+	"a menu and a form are drawn by the application, with their path"() {
+		const menuNode = drawBlock({ kind: "menu", items: [{ name: "On" }, { name: "Off" }] });
+		assertEqual([...menuNode.querySelectorAll("button")].map((buttonNode) => [buttonNode.textContent, buttonNode.dataset.path]), [["On", "4/0"], ["Off", "4/1"]], "the menu");
+		const formNode = drawBlock({ kind: "form", name: "Find", command: "find", isFolded: true });
+		assertEqual([textsOf(formNode, "summary"), textsOf(formNode, "form"), formNode.querySelector("details").open], [["Find"], ["find"], false], "a folded form");
+		assertEqual(drawBlock({ kind: "form", name: "Find" }).querySelector("details").open, true, "an open form");
+	},
+
+	"a value of a record, a cell and the detail of a message may each be a block"() {
+		const lampMenu = { kind: "menu", items: [{ name: "Off" }] };
+		const recordNode = drawBlock({ kind: "record", fields: [["Lamp", "Hall"], ["Act", lampMenu]] });
+		assertEqual([...recordNode.querySelectorAll("dd:nth-of-type(2) > view-block[data-kind=menu] button")].map((buttonNode) => buttonNode.dataset.path), ["4/1/0"], "in a record");
+		const tableNode = drawBlock({ kind: "table", rows: [["Hall", lampMenu], { cells: [{ kind: "table", rows: [{ cells: ["60 W"], menu: [{ name: "Mend" }] }] }] }] });
+		assertEqual([...tableNode.querySelectorAll("td > view-block [data-path]")].map((buttonNode) => buttonNode.dataset.path), ["4/0/1/0"], "in a cell");
+		assertEqual([...tableNode.querySelectorAll("td > view-block [data-row]")].map((buttonNode) => buttonNode.dataset.row), ["4/1/0/0"], "a table in a cell");
+		const messageNode = drawBlock({ kind: "message", level: "error", text: "No lamp", detail: { kind: "record", fields: [["Lamp", "Hall"], ["Act", lampMenu]] } });
+		assertEqual([textsOf(messageNode, ":scope > p"), textsOf(messageNode, ":scope > view-block dt"), messageNode.querySelector("[data-path]").dataset.path], [["No lamp"], ["Lamp", "Act"], "4/detail/1/0"], "in a message");
+		assertEqual(textsOf(drawBlock({ kind: "message", text: "No lamp", detail: "Hall" }), "p"), ["No lamp", "Hall"], "a detail in words");
+		assertEqual(drawBlock({ kind: "message", text: "No lamp" }).childNodes.length, 1, "no detail");
+	},
+
+	"the application gets the menu of a row, wherever the table stands"() {
+		const rowMenus = [], innerTable = { kind: "table", rows: [{ cells: ["60 W"], menu: [{ name: "Mend" }] }] };
+		drawBlock({ kind: "table", rows: [{ cells: ["Hall", innerTable], menu: [{ name: "Off" }] }] }, { ...testTools, menuNode: (rowPath, tableRow) => (rowMenus.push([rowPath, tableRow.menu[0].name]), null) });
+		assertEqual(rowMenus.sort(), [["4/0", "Off"], ["4/0/1/0", "Mend"]], "the menus");
+	},
+
+	"a view of the application replaces one block by its id, nested or not, and no other"() {
+		const drawings = { byId: { "lamp-state": (blockData, blockPath) => el("b", null, `${blockPath} ${blockData.text}`) } }, blockTools = { ...testTools, drawings };
+		const stateBlock = { kind: "text", id: "lamp-state", title: "State", text: "on" };
+		const drawnNode = drawBlock(stateBlock, blockTools);
+		assertEqual([drawnNode.dataset.id, textsOf(drawnNode, "h2"), textsOf(drawnNode, "b"), textsOf(drawnNode, "p")], ["lamp-state", ["State"], ["4 on"], []], "by id");
+		assertEqual(textsOf(drawBlock({ kind: "record", fields: [["State", stateBlock], ["Note", { kind: "text", text: "new" }]] }, blockTools), ":is(b, p)"), ["4/0 on", "new"], "a nested one");
+		assertEqual(textsOf(drawBlock({ kind: "text", id: "other", text: "on" }, blockTools), "p"), ["on"], "another id");
+		assertEqual(textsOf(drawBlock({ kind: "text", id: "toString", text: "on" }, blockTools), "p"), ["on"], "an id every object has");
+	},
+
+	"a view by id goes before one by kind, and that before the one of the library"() {
+		const drawingOf = (shownText) => () => el("b", null, shownText), blockTools = { ...testTools, drawings: { byId: { hall: drawingOf("id") }, byKind: { text: drawingOf("kind"), lamp: drawingOf("lamp") } } };
+		assertEqual([{ kind: "text", id: "hall" }, { kind: "text" }, { kind: "lamp" }].map((blockData) => drawBlock(blockData, blockTools).textContent), ["id", "kind", "lamp"], "the order");
+		assertEqual(textsOf(drawBlock({ kind: "message", text: "on" }, blockTools), "p"), ["on"], "a kind of the library");
+	},
+
+	"on a narrow plane a block inside a cell keeps its own shape"() {
+		const planeNode = el("div", { style: { "inline-size": "360px", "container": "plane / inline-size" } }), chartBlock = { kind: "chart", items: [{ name: "Mon", value: 5 }, { name: "Tue", value: 9 }] };
+		planeNode.append(blockNode({ kind: "table", columns: ["Lamp", "Use"], rows: [["Hall", chartBlock]] }, 0, testTools));
+		testStage.append(planeNode);
+		assertEqual([getComputedStyle(planeNode.querySelector("block-table > table > tbody > tr > td")).display, getComputedStyle(planeNode.querySelector("[data-kind=chart] td")).display, planeNode.scrollWidth <= planeNode.clientWidth], ["flex", "table-cell", true], "the chart");
+		assertEqual(planeNode.querySelector("chart-bar").getBoundingClientRect().width > 20, true, "the width of a bar");
+	},
+
+	"figures show the value, its name, its note and its state"() {
+		const drawnNode = drawBlock({ kind: "figures", items: [{ name: "Running", value: 1234, state: "running" }, { name: "Failed", value: 0, note: "since noon" }] });
+		assertEqual(textsOf(drawnNode, "dt"), ["Running", "Failed"], "names");
+		assertEqual(textsOf(drawnNode, "dd"), ["1,234", "0", "since noon"], "values and notes");
+		assertEqual([...drawnNode.querySelectorAll("dl > div")].map((figureNode) => figureNode.dataset.state ?? null), ["running", null], "states");
+	},
+
+	"the bars of a chart follow its values, and each value stands in words"() {
+		const drawnNode = drawBlock({ kind: "chart", items: [{ name: "Mon", value: 50 }, { name: "Tue", value: 2000 }, { name: "Wed", value: 1000, label: "1000 s" }, { name: "Thu", value: 0 }] });
+		assertEqual([...drawnNode.querySelectorAll("chart-bar")].map((barNode) => barNode.style.inlineSize), ["2.5%", "100%", "50%", "0%"], "the bars");
+		assertEqual([textsOf(drawnNode, "th"), textsOf(drawnNode, "td:last-child")], [["Mon", "Tue", "Wed", "Thu"], ["50", "2,000", "1000 s", "0"]], "names and values");
+		assertEqual([...drawBlock({ kind: "chart", items: [{ name: "Mon", value: 0 }] }).querySelectorAll("chart-bar")].map((barNode) => barNode.style.inlineSize), ["0%"], "nothing but zero");
+	},
+
+	"a kind the library does not know shows its text"() {
+		const drawnNode = drawBlock({ kind: "constructor", title: "New", text: "Still to be read" });
+		assertEqual([textsOf(drawnNode, "h2"), textsOf(drawnNode, "p")], [["New"], ["Still to be read"]], "the text");
+	},
+
+	"an application adds a kind of its own"() {
+		const drawnNode = drawBlock({ kind: "lamp", name: "Hall" }, { ...testTools, drawings: { byKind: { lamp: (blockData, blockPath) => el("b", null, `${blockData.name} ${blockPath}`) } } });
+		assertEqual(textsOf(drawnNode, "b"), ["Hall 4"], "the kind of the application");
+	},
+
+	"Markdown: headings stand below the title of the block"() {
+		assertEqual(markupOf("# One\n### Three ##\n###### Six\nText"), "<h3>One</h3><h5>Three</h5><h6>Six</h6><p>Text</p>", "headings");
+		assertEqual(markupOf("#no heading"), "<p>#no heading</p>", "no space, no heading");
+	},
+
+	"Markdown: paragraphs, line ends and rules"() {
+		assertEqual(markupOf("one\ntwo\n\nthree  \nfour\\\nfive\r\n\r\nsix"), "<p>one two</p><p>three<br>four<br>five</p><p>six</p>", "paragraphs");
+		assertEqual(markupOf("one\n\n---\n\n* * *\ntwo"), "<p>one</p><hr><hr><p>two</p>", "rules");
+		assertEqual(markupOf("In the year\n2026. It was"), "<p>In the year 2026. It was</p>", "a number that begins a line starts no list");
+	},
+
+	"Markdown: marks inside a line"() {
+		assertEqual(markupOf("a **b** __c__ *d* _e_ ~~f~~ `g*h*` ``i`j``"), "<p>a <strong>b</strong> <strong>c</strong> <em>d</em> <em>e</em> <del>f</del> <code>g*h*</code> <code>i`j</code></p>", "marks");
+		assertEqual(markupOf("**a *b* c** and [**d**](https://example.org/)"), "<p><strong>a <em>b</em> c</strong> and <a href=\"https://example.org/\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>d</strong></a></p>", "one inside another");
+		assertEqual(markupOf("some_file_name a_b_ 2 * 3 * 4 \\*x\\* `**`"), "<p>some_file_name a_b_ 2 * 3 * 4 *x* <code>**</code></p>", "no marks");
+	},
+
+	"Markdown: only a full address becomes a link"() {
+		// on a page of https a relative address would resolve to a safe one
+		const baseNode = el("base", { href: "https://hub.example.org/" });
+		document.head.append(baseNode);
+		const linkNode = drawBlock({ kind: "markdown", text: "[a](https://example.org/a_b) <https://example.org/c> https://example.org/d. [e](javascript:alert) [f](../g.md) ![h](https://example.org/h.png) [i](http://example.org/)" });
+		assertEqual([...linkNode.querySelectorAll("a")].map((anchorNode) => [anchorNode.textContent, anchorNode.getAttribute("href")]), [["a", "https://example.org/a_b"], ["https://example.org/c", "https://example.org/c"], ["https://example.org/d", "https://example.org/d"]], "links");
+		assertEqual([...linkNode.querySelectorAll("span")].map((textNode) => [textNode.textContent, textNode.title]), [["e", "javascript:alert"], ["f", "../g.md"], ["h", "https://example.org/h.png"], ["i", "http://example.org/"]], "names with the address beside");
+		baseNode.remove();
+	},
+
+	"Markdown: lists, one inside another"() {
+		assertEqual(markupOf("- a\n- b\n  more\n  - c\n    - d\n- e"), "<ul><li>a</li><li>b more<ul><li>c<ul><li>d</li></ul></li></ul></li><li>e</li></ul>", "bullets");
+		assertEqual(markupOf("3. a\n4. b\n\n   second\n\n5. c\n\nafter"), "<ol start=\"3\"><li>a</li><li>b<p>second</p></li><li>c</li></ol><p>after</p>", "numbers");
+		assertEqual(markupOf("text\n- a\n1. b"), "<p>text</p><ul><li>a</li></ul><ol start=\"1\"><li>b</li></ol>", "a list right after a text, and another kind after it");
+		assertEqual(markupOf("- [x] a\n- [ ] b"), "<ul><li class=\"done\">a</li><li class=\"open\">b</li></ul>", "tasks");
+	},
+
+	"Markdown: quotes and code keep what they hold"() {
+		assertEqual(markupOf("> a\n> - b\n>\n> c\n\nd"), "<blockquote><p>a</p><ul><li>b</li></ul><p>c</p></blockquote><p>d</p>", "a quote");
+		assertEqual(markupOf("```sh\r\n# a\r\n\r\n  - **b**\r\n```\r\nc"), "<pre><code># a\n\n  - **b**</code></pre><p>c</p>", "code");
+		assertEqual(markupOf("- a\n  ```\n  b\n   c\n  ```"), "<ul><li>a<pre><code>b\n c</code></pre></li></ul>", "code in a list");
+		assertEqual(markupOf("~~~\na\n```\nb"), "<pre><code>a\n```\nb</code></pre>", "code with no end");
+	},
+
+	"Markdown: tables"() {
+		const tableNode = drawBlock({ kind: "markdown", text: "Before\n\n| Lamp | State |\n|---|:-:|\n| Hall \\| big | **on** |\n| Office |\n\nAfter" });
+		assertEqual([textsOf(tableNode, "th"), textsOf(tableNode, "td"), textsOf(tableNode, "td strong"), textsOf(tableNode, "p")], [["Lamp", "State"], ["Hall | big", "on", "Office", ""], ["on"], ["Before", "After"]], "the table");
+		assertEqual(markupOf("a | b\nc | d"), "<p>a | b c | d</p>", "lines with a bar are no table");
+	},
+
+	"Markdown: a text made to be slow or deep is drawn all the same"() {
+		const startTime = performance.now();
+		for (const hardText of ["*".repeat(20000), "[".repeat(20000), "`".repeat(20001), "_a".repeat(10000), "**a".repeat(8000), ">".repeat(20000), `${"- ".repeat(20000)}a`, "| ".repeat(10000), `# a${" ".repeat(20000)}b`, `${" #".repeat(10000)}`]) {
+			assertEqual(drawBlock({ kind: "markdown", text: hardText }).childNodes.length > 0, true, `${hardText.slice(0, 6)}…`);
+		}
+		const usedTime = performance.now() - startTime;
+		assertEqual(usedTime < 3000, true, `the time, ${Math.round(usedTime)} ms`);
+	},
+
+	"a wide table scrolls in its own place, and on a narrow plane its rows stand as cards"() {
+		const wideTable = { kind: "table", columns: Array.from({ length: 12 }, (_, columnIndex) => `Column ${columnIndex}`), rows: [Array.from({ length: 12 }, () => "a value of some length")] };
+		for (const [planeSize, cellDisplay] of [["700px", "table-cell"], ["360px", "flex"]]) {
+			const planeNode = el("div", { style: { "inline-size": planeSize, "container": "plane / inline-size" } }), drawnNode = blockNode(wideTable, 0, testTools);
+			planeNode.append(drawnNode);
+			testStage.append(planeNode);
+			assertEqual([getComputedStyle(drawnNode.querySelector("td")).display, planeNode.scrollWidth <= planeNode.clientWidth], [cellDisplay, true], `at ${planeSize}`);
+		}
+	}
+};
+
+for (const [caseName, caseBody] of Object.entries(testCases)) {
+	const reportItem = document.createElement("li");
+	try {
+		await caseBody();
+		reportItem.textContent = `PASS ${caseName}`;
+	} catch (caughtError) {
+		failedCount += 1;
+		reportItem.textContent = `FAIL ${caseName}: ${caughtError.message}`;
+	}
+	testStage.replaceChildren();
+	testReport.append(reportItem);
+}
+document.title = `${failedCount === 0 ? "PASS" : "FAIL"} mlt261-blocks tests`;
+document.documentElement.dataset.testResult = failedCount === 0 ? "pass" : "fail";

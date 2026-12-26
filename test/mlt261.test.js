@@ -1,0 +1,413 @@
+// Runs in index.html. A test passes when its function returns, and fails when it throws.
+
+import {
+	VERSION, TemplateSet, Plane, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
+	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode
+} from "../src/mlt261/index.js";
+
+const testStage = document.getElementById("testStage");
+const testReport = document.getElementById("testReport");
+const pageTemplates = new TemplateSet();
+const adoptedCount = pageTemplates.adopt(document);
+let failedCount = 0;
+
+function assertEqual(actualValue, expectedValue, checkedMatter) {
+	if (actualValue !== expectedValue) {
+		throw new Error(`${checkedMatter}: expected ${String(expectedValue)}, got ${String(actualValue)}`);
+	}
+}
+
+function assertThrows(calledBody, messagePattern, checkedMatter) {
+	let thrownError = null;
+	try {
+		calledBody();
+	} catch (caughtError) {
+		thrownError = caughtError;
+	}
+	if (thrownError === null) {
+		throw new Error(`${checkedMatter}: nothing was thrown`);
+	}
+	if (!messagePattern.test(thrownError.message)) {
+		throw new Error(`${checkedMatter}: wrong error: ${thrownError.message}`);
+	}
+}
+
+/** A plane on fresh markup, as a server would send it. */
+function createPlane() {
+	const planeElement = el("plane", null, el("screen", { class: "initial" }, "server text"));
+	testStage.append(planeElement);
+	return new Plane(planeElement, { templates: pageTemplates });
+}
+
+/** A menu stack on screen, over the menus of `menuList`. `kept` is what it asked to keep. */
+function createMenu(menuList, menuOptions = {}) {
+	const hostNode = el("context-body");
+	testStage.append(hostNode);
+	const created = { hostNode, kept: null };
+	created.menu = new MenuStack(hostNode, { keepOpen: (openKeys) => { created.kept = openKeys; }, ...menuOptions });
+	created.menu.show(() => menuList);
+	created.key = (entryKey) => hostNode.querySelector(`[data-menu-key="${entryKey}"]`);
+	created.keys = () => [...hostNode.querySelectorAll("[data-menu-key]")].map((keyNode) => keyNode.dataset.menuKey).join(" ");
+	created.press = (keyName) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
+	return created;
+}
+
+const TWO_MENUS = () => [
+	{ id: "index", blocks: [[{ id: "home" }, { id: "list", argument: "a", label: "List <b>A</b>" }], [null, false], []] },
+	null,
+	{ id: "account", clearCommand: "unpick", blocks: [[{ id: "language", entries: () => [{ id: "more", entries: () => [{ id: "set", argument: "ru", isChosen: true }, { id: "set", argument: "en", isChosen: false }] }] }, { id: "leave", isDanger: true }]] }
+];
+
+class PlainScreen extends ScreenFullView {
+	createCount = 0;
+	stoppedCommand = null;
+
+	constructor() {
+		super();
+		this.screen = pageTemplates.get("screen-plain");
+	}
+
+	get name() {
+		return "test-plain";
+	}
+
+	onCreate() {
+		super.onCreate();
+		this.createCount += 1;
+	}
+
+	onEvent(commandName) {
+		return commandName === this.stoppedCommand ? true : undefined;
+	}
+}
+
+/** A value as its field writes it: the markup of an element, or the text. */
+const writtenValue = (shownValue, fieldData) => {
+	const writtenNode = valueNode(shownValue, fieldData);
+	return writtenNode.outerHTML ?? writtenNode;
+};
+
+const testCases = {
+	"a value is written by the kind of its field"() {
+		const lampOptions = [{ id: "h", name: "Hall" }, "Office"], momentTime = Date.UTC(2026, 4, 4, 9, 30) / 1000;
+		const momentText = new Date(momentTime * 1000).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+		for (const [fieldData, shownValue, expectedText] of [
+			[{}, "a\nb", "a\nb"], [{}, 1234.5, "1,234.5"], [{}, { time: momentTime }, momentText], [{ kind: "number" }, 0, "0"],
+			[{ kind: "moment" }, { time: momentTime }, momentText], [{ kind: "moment" }, momentTime, momentText], [{ kind: "moment" }, "2026-05-04T09:30:00.000Z", momentText], [{ kind: "moment" }, "soon", "soon"],
+			[{ kind: "flag", label: "Lit" }, true, '<input type="checkbox" disabled="" checked="" aria-label="Lit">'], [{ kind: "flag", name: "lit" }, false, '<input type="checkbox" disabled="" aria-label="lit">'],
+			[{ kind: "choice", options: lampOptions }, "h", "Hall"], [{ kind: "choice", options: lampOptions }, "Office", "Office"], [{ kind: "choice", options: lampOptions }, "gone", "gone"], [{ kind: "record", collection: "lamps" }, "h", "h"],
+			[{ kind: "several", options: lampOptions }, ["h", "Office"], "Hall, Office"], [{ kind: "list" }, ["a", 1200], "a, 1,200"], [{ kind: "list" }, [], ""],
+			[{ kind: "link" }, "https://example.org/a", '<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">https://example.org/a</a>'],
+			[{ kind: "link" }, { address: "https://example.org/a", name: "Lamp <b>" }, '<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">Lamp &lt;b&gt;</a>'],
+			[{ kind: "link" }, { address: "javascript:alert(1)", name: "Lamp" }, '<span title="javascript:alert(1)">Lamp</span>'],
+			[{ kind: "code" }, "a <b>", "<code>a &lt;b&gt;</code>"],
+			[{ kind: "bytes" }, 512, "512 byte"], [{ kind: "bytes" }, 1500, "1.5 kB"], [{ kind: "bytes" }, 999999, "1 MB"], [{ kind: "bytes" }, 2e18, "2,000 PB"], [{ kind: "bytes" }, "many", "many"],
+			[{ kind: "period" }, 0.25, "0.3 sec"], [{ kind: "period" }, 45, "45 sec"], [{ kind: "period" }, 3599.6, "1 hr"], [{ kind: "period" }, 5400, "1 hr 30 min"], [{ kind: "period" }, 90061, "1 day 1 hr"], [{ kind: "period" }, 86460, "1 day"], [{ kind: "period" }, "long", "long"],
+			[{ kind: "password" }, "secret", "••••••"], [{ kind: "toString" }, "a", "a"]]) {
+			assertEqual(writtenValue(shownValue, fieldData), expectedText, `${fieldData.kind} of ${JSON.stringify(shownValue)}`);
+		}
+		for (const fieldKind of [undefined, "number", "moment", "flag", "choice", "several", "link", "code", "bytes", "period", "list", "password"]) {
+			assertEqual(writtenValue(null, { kind: fieldKind }), "", `no value of ${fieldKind}`);
+		}
+	},
+
+	"a value is written in the language of the page"() {
+		document.documentElement.lang = "ru";
+		const russianTexts = [writtenValue(1500, { kind: "bytes" }), writtenValue(5400, { kind: "period" }), writtenValue(["а", 1.5], { kind: "list" })];
+		document.documentElement.lang = "en";
+		assertEqual(russianTexts.join("; ").replaceAll("\u00a0", " "), "1,5 кБ; 1 ч 30 мин; а, 1,5", "in Russian");
+	},
+
+	"the version is the name of its folder"() {
+		assertEqual(VERSION, "mlt261", "VERSION");
+	},
+
+	"templates: only prefixed ones are adopted"() {
+		assertEqual(adoptedCount, 4, "adopted templates");
+		assertEqual(pageTemplates.has("ignored"), false, "template of another prefix");
+	},
+
+	"templates: every get is a fresh copy"() {
+		assertEqual(pageTemplates.get("screen-plain") === pageTemplates.get("screen-plain"), false, "same element returned twice");
+	},
+
+	"templates: a missing one is named in the error"() {
+		assertThrows(() => pageTemplates.get("absent-one"), /absent-one/, "get");
+		assertThrows(() => pageTemplates.require("screen-plain", "absent-one"), /absent-one/, "require");
+	},
+
+	"markup: html refuses interpolation"() {
+		assertThrows(() => html`<b>${"x"}</b>`, /no interpolation/, "html");
+	},
+
+	"markup: data becomes text, never elements"() {
+		const hostileText = "<img src=x onerror=alert(1)>";
+		const builtNode = el("div", null, hostileText);
+		assertEqual(builtNode.childElementCount, 0, "elements from el()");
+		assertEqual(builtNode.textContent, hostileText, "text from el()");
+		setText(builtNode, hostileText);
+		assertEqual(builtNode.childElementCount, 0, "elements from setText()");
+		replaceChildren(builtNode, hostileText);
+		assertEqual(builtNode.childElementCount, 0, "elements from replaceChildren()");
+	},
+
+	"markup: script and data addresses are dropped"() {
+		assertEqual(safeUrl("javascript:alert(1)"), null, "javascript:");
+		assertEqual(safeUrl(" JavaScript:alert(1)"), null, "javascript: in mixed case, with a space");
+		assertEqual(safeUrl("data:text/html,x"), null, "data:");
+		assertEqual(safeUrl("https://example.org/x"), "https://example.org/x", "https:");
+		assertEqual(el("a", { href: "javascript:alert(1)" }).hasAttribute("href"), false, "href from el()");
+	},
+
+	"plane: needs an element and templates"() {
+		assertThrows(() => new Plane(null, { templates: pageTemplates }), /root element/, "no element");
+		assertThrows(() => new Plane(el("plane")), /TemplateSet/, "no templates");
+	},
+
+	"plane: the markup of the server is the first view"() {
+		assertEqual(createPlane().view instanceof ScreenInitial, true, "first view is ScreenInitial");
+	},
+
+	"plane: a modal stands on its blocker, above the view"() {
+		const testedPlane = createPlane();
+		const plainScreen = testedPlane.enter(new PlainScreen());
+		const modalScreen = testedPlane.enter(new ScreenModal(pageTemplates));
+		assertEqual(testedPlane.view, modalScreen, "view");
+		assertEqual(testedPlane.screen, plainScreen, "current screen");
+		assertEqual(modalScreen.parent instanceof ScreenBlocker, true, "blocker below the modal");
+		assertEqual(modalScreen.parent.parent, plainScreen, "screen below the blocker");
+	},
+
+	"plane: entering a screen again unwinds what is above it"() {
+		const testedPlane = createPlane();
+		const plainScreen = testedPlane.enter(new PlainScreen());
+		const modalScreen = testedPlane.enter(new ScreenModal(pageTemplates));
+		testedPlane.enter(plainScreen);
+		assertEqual(testedPlane.view, plainScreen, "view");
+		assertEqual(plainScreen.status, "active", "status of the screen");
+		assertEqual(modalScreen.status, "initial", "status of the modal");
+		assertEqual(plainScreen.createCount, 1, "times the screen was created");
+	},
+
+	"commands: a click leaves the plane as an event"() {
+		const testedPlane = createPlane();
+		const plainScreen = testedPlane.enter(new PlainScreen());
+		const seenCommands = [];
+		testedPlane.onCommand((commandEvent) => seenCommands.push(commandEvent.detail.command));
+		plainScreen.screen.querySelector("button").click();
+		assertEqual(seenCommands.join(), "open-detail", "commands");
+	},
+
+	"commands: the active screen may stop one"() {
+		const testedPlane = createPlane();
+		const plainScreen = testedPlane.enter(new PlainScreen());
+		const seenCommands = [];
+		plainScreen.stoppedCommand = "open-detail";
+		testedPlane.onCommand((commandEvent) => seenCommands.push(commandEvent.detail.command));
+		plainScreen.screen.querySelector("button").click();
+		assertEqual(seenCommands.length, 0, "commands that left the plane");
+	},
+
+	"commands: Escape asks to close"() {
+		const testedPlane = createPlane();
+		const seenCommands = [];
+		testedPlane.onCommand((commandEvent) => seenCommands.push(commandEvent.detail.command));
+		testedPlane.element.firstElementChild.dispatchEvent(
+			new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+		);
+		assertEqual(seenCommands.join(), "click-button-close", "commands");
+	},
+
+	"plane: a destroyed one no longer listens"() {
+		const testedPlane = createPlane();
+		const lateButton = el("button", { "mlt-click": "late-command" });
+		let seenCount = 0;
+		testedPlane.element.append(lateButton);
+		testedPlane.element.addEventListener("mlt:command", () => { seenCount += 1; });
+		lateButton.click();
+		assertEqual(seenCount, 1, "commands before destroy");
+		testedPlane.destroy();
+		lateButton.click();
+		assertEqual(seenCount, 1, "commands after destroy");
+	},
+
+	"plane: a native fold opens inside a screen"() {
+		const testedPlane = createPlane();
+		const foldNode = el("details", null, el("summary", null, "Filter"), el("p", null, "text"));
+		testedPlane.element.append(el("div", { class: "-lt-screen-events" }, foldNode));
+		foldNode.firstElementChild.click();
+		assertEqual(foldNode.open, true, "open after a click on its name");
+	},
+
+	"plane: reset brings back the markup of the server"() {
+		const testedPlane = createPlane();
+		testedPlane.enter(new PlainScreen());
+		testedPlane.reset();
+		assertEqual(testedPlane.element.childElementCount, 1, "elements in the plane");
+		assertEqual(testedPlane.element.textContent, "server text", "text in the plane");
+	},
+
+	async "styles: a look is one stylesheet, and an alias resolves"() {
+		const lookChannel = looks({ id: "testLookCss", base: "../src/mlt261/", names: ["normal"] });
+		assertEqual(lookChannel.resolve("default"), "normal", "alias");
+		assertEqual(await lookChannel.apply("default"), "normal", "applied look");
+		assertEqual(document.querySelectorAll("#testLookCss").length, 1, "stylesheet links");
+	},
+
+	"menu: every menu is shown at once, an empty block or menu is not"() {
+		const { hostNode, keys } = createMenu(TWO_MENUS());
+		assertEqual(keys(), "index index/home index/list:a account account/clear account/language account/leave", "entries");
+		assertEqual([hostNode.querySelectorAll("menu-section").length, hostNode.querySelectorAll("menu-block").length].join(), "2,2", "menus and blocks");
+		assertEqual(hostNode.querySelector("menu-label b"), null, "a label is text");
+		assertEqual([hostNode.querySelector(".menu-home").textContent, hostNode.querySelector(".menu-leave").className].join(), ",menu-word menu-leave danger", "an entry without a label is named by its class");
+	},
+
+	"menu: entries open in place to any depth, and are asked for only then"() {
+		let askedCount = 0;
+		const { menu, key, keys, kept, hostNode } = createMenu([{ id: "m", blocks: [[{ id: "one", entries: () => { askedCount += 1; return [{ id: "two", entries: () => [{ id: "three" }] }]; } }]] }]);
+		assertEqual([askedCount, kept].join(), "0,", "before");
+		key("m/one").click();
+		key("m/one/two").click();
+		assertEqual(keys(), "m m/one m/one/two m/one/two/three", "opened");
+		assertEqual(hostNode.querySelectorAll("menu-entries menu-entries").length, 1, "nesting");
+		key("m/one").click();
+		assertEqual([keys(), menu.depth].join(), "m m/one,0", "closed");
+	},
+
+	"menu: a head folds its menu, and what is open is kept and restored"() {
+		const first = createMenu(TWO_MENUS());
+		first.key("index").click();
+		first.key("account/language").click();
+		assertEqual(first.keys(), "index account account/clear account/language account/language/more account/leave", "folded and opened");
+		assertEqual(first.key("index").getAttribute("aria-expanded"), "false", "the folded head");
+		assertEqual(first.kept.join(), "index,account/language", "kept");
+		assertEqual(createMenu(TWO_MENUS(), { openKeys: first.kept }).keys(), first.keys(), "restored");
+		first.menu.open("account/language");
+		assertEqual(first.key("account/language").getAttribute("aria-expanded"), "true", "opening what is open");
+	},
+
+	"menu: an entry raises its command through the plane, and opening one raises none"() {
+		const plane = createPlane();
+		const raisedCommands = [];
+		plane.onCommand((commandEvent) => raisedCommands.push(`${commandEvent.detail.command}:${commandEvent.detail.target.dataset.arg}`));
+		const hostNode = el("context-body");
+		plane.element.append(hostNode);
+		new MenuStack(hostNode).show(TWO_MENUS);
+		for (const entryKey of ["index/list:a", "account/language", "account/clear"]) {
+			hostNode.querySelector(`[data-menu-key="${entryKey}"]`).click();
+		}
+		assertEqual(raisedCommands.join(" "), "list:a unpick:undefined", "commands");
+	},
+
+	"menu: a redraw keeps focus and scroll, and touches nothing where nothing changed"() {
+		const menuList = TWO_MENUS();
+		const { menu, hostNode, key } = createMenu(menuList);
+		hostNode.style.cssText = "display:block;block-size:10px;line-height:60px;overflow:auto";
+		key("account/leave").focus();
+		hostNode.scrollTop = 30;
+		assertEqual(hostNode.scrollTop, 30, "the pane scrolls");
+		const oldSection = hostNode.firstElementChild;
+		menu.draw();
+		assertEqual(hostNode.firstElementChild === oldSection, true, "same elements");
+		menuList.unshift({ id: "window", blocks: [[{ id: "close" }]] });
+		menu.draw();
+		assertEqual([document.activeElement === key("account/leave"), hostNode.scrollTop].join(), "true,30", "focus and scroll");
+	},
+
+	"menu: a card takes the whole pane, goes back, and leaves when its subject is gone"() {
+		let cardData = { id: "person", label: "Ada", clearCommand: "unpick", blocks: [[{ id: "write" }]] };
+		const { menu, hostNode, keys } = createMenu(TWO_MENUS());
+		const stackKeys = keys();
+		menu.openCard(() => cardData);
+		menu.openCard(() => ({ id: "group" }));
+		assertEqual([keys(), menu.depth].join(), "back,2", "the second card");
+		hostNode.querySelector(".button-back").click();
+		assertEqual([keys(), hostNode.querySelector("menu-title").textContent].join(), "back person/write,Ada", "the first card");
+		cardData = null;
+		menu.draw();
+		assertEqual([keys(), menu.depth].join(), `${stackKeys},0`, "the stack");
+	},
+
+	"menu: the arrow keys go through what is shown, open and close"() {
+		const { key, press } = createMenu(TWO_MENUS());
+		const focusedKey = () => document.activeElement.dataset.menuKey;
+		key("account/language").focus();
+		press("ArrowRight");
+		assertEqual([focusedKey(), key("account/language").getAttribute("aria-expanded")].join(), "account/language,true", "right");
+		press("ArrowDown");
+		assertEqual(focusedKey(), "account/language/more", "down");
+		press("ArrowLeft");
+		assertEqual(focusedKey(), "account/language", "left goes up");
+		press("ArrowLeft");
+		assertEqual(key("account/language/more"), null, "left closes");
+		press("ArrowUp");
+		assertEqual(focusedKey(), "account/clear", "up");
+	},
+
+	async "styles: a skin of one number moves the context pane to the other side"() {
+		const layoutLink = el("link", { rel: "stylesheet" });
+		layoutLink.href = "../src/mlt261/mlt.css";
+		await new Promise((loadDone, loadFailed) => {
+			layoutLink.onload = loadDone;
+			layoutLink.onerror = loadFailed;
+			document.head.append(layoutLink);
+		});
+		const planeElement = el("plane", null, el("screen", null, "text"), el("context-screen", { class: "-lt-open" }, "menu"));
+		testStage.append(planeElement);
+		for (const movedNode of planeElement.children) {
+			movedNode.style.transition = "none";
+		}
+		try {
+			const sideCases = [["ltr", "", "right"], ["ltr", "1", "left"], ["rtl", "", "left"], ["rtl", "1", "right"]];
+			for (const [planeWidth, textDirection, paneStart, wantedSide] of ["1200px", "360px"].flatMap((planeWidth) => sideCases.map((sideCase) => [planeWidth, ...sideCase]))) {
+				planeElement.style.inlineSize = planeWidth;
+				planeElement.dir = textDirection;
+				planeElement.style.setProperty("--lt-pane-start", paneStart);
+				const planeBox = planeElement.getBoundingClientRect();
+				const paneBox = planeElement.querySelector("context-screen").getBoundingClientRect();
+				const screenStyle = getComputedStyle(planeElement.querySelector("screen"));
+				const checkedCase = `${planeWidth} ${textDirection} "${paneStart}"`;
+				assertEqual(Math.round(planeBox.width), parseInt(planeWidth, 10), `${checkedCase}: the width of the plane`);
+				assertEqual(paneBox.width > 0 && paneBox.width < planeBox.width, true, `${checkedCase}: the pane is shown`);
+				assertEqual(Math.round(paneBox[wantedSide]), Math.round(planeBox[wantedSide]), `${checkedCase}: the edge of the pane at the ${wantedSide}`);
+				assertEqual(Math.round(parseFloat(screenStyle[wantedSide === "left" ? "paddingLeft" : "paddingRight"])), Math.round(paneBox.width), `${checkedCase}: the room the screen leaves`);
+				assertEqual(parseFloat(screenStyle[wantedSide === "left" ? "paddingRight" : "paddingLeft"]), 0, `${checkedCase}: the other side`);
+			}
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "styles: a failed swap keeps the old stylesheet"() {
+		const swapChannel = new StyleChannel({
+			id: "testSwapCss",
+			href: (styleName) => `../src/mlt261/mlt-look-${styleName}.css`,
+			names: ["normal", "absent"]
+		});
+		let swapFailure = "";
+		await swapChannel.apply("normal");
+		try {
+			await swapChannel.apply("absent");
+		} catch (caughtError) {
+			swapFailure = caughtError.message;
+		}
+		assertEqual(swapFailure.includes("failed to load"), true, "the absent stylesheet is refused");
+		assertEqual(swapChannel.current, "normal", "current style");
+		assertEqual(document.querySelectorAll("[id^=testSwapCss]").length, 1, "stylesheet links");
+	}
+};
+
+for (const [caseName, caseBody] of Object.entries(testCases)) {
+	let failureText = "";
+	try {
+		await caseBody();
+	} catch (caughtError) {
+		failedCount += 1;
+		failureText = `: ${caughtError.message}`;
+	}
+	testStage.replaceChildren();
+	testReport.append(el("li", null, `${failureText ? "FAIL" : "PASS"} ${caseName}${failureText}`));
+}
+
+document.title = `${failedCount ? `FAIL ${failedCount} of` : "PASS"} ${testReport.childElementCount} mlt261 tests`;
+document.documentElement.dataset.testResult = failedCount ? "fail" : "pass";
