@@ -236,6 +236,11 @@ const testCases = {
 		assertEqual(document.activeElement === form.node.querySelectorAll("form-item input")[1], true, "focus on the wrong one");
 	},
 
+	"a command has its icon where one is declared"() {
+		const { form } = createForm(TWO_FIELDS, {}, { commands: [{ name: "save", icon: "disk" }, { name: "drop" }] });
+		assertEqual([...form.node.querySelectorAll("form-commands > button")].map((commandNode) => commandNode.dataset.icon ?? "none").join(), "disk,none", "icons");
+	},
+
 	"a template places what it names, and nothing is lost"() {
 		const { form } = createForm([...TWO_FIELDS, { name: "newer", kind: "text", label: "Newer" }], {}, { id: "placed", title: "Title" });
 		const layoutNode = form.node.querySelector("form-layout.two-columns");

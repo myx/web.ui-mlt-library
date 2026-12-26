@@ -39,6 +39,18 @@ function createPlane() {
 	return new Plane(planeElement, { templates: pageTemplates });
 }
 
+/** The other cases run without the layout, so the one that needs it takes it away again. */
+async function addLayout() {
+	const layoutLink = el("link", { rel: "stylesheet" });
+	layoutLink.href = "../src/mlt261/mlt.css";
+	await new Promise((loadDone, loadFailed) => {
+		layoutLink.onload = loadDone;
+		layoutLink.onerror = loadFailed;
+		document.head.append(layoutLink);
+	});
+	return layoutLink;
+}
+
 /** A menu stack on screen, over the menus of `menuList`. `kept` is what it asked to keep. */
 function createMenu(menuList, menuOptions = {}) {
 	const hostNode = el("context-body");
@@ -168,6 +180,35 @@ const testCases = {
 		assertEqual(createPlane().view instanceof ScreenInitial, true, "first view is ScreenInitial");
 	},
 
+	async "plane: a box is as wide as what it says, up to a limit"() {
+		const layoutLink = await addLayout();
+		const testedPlane = createPlane();
+		testedPlane.element.style.inlineSize = "1200px";
+		const boxWidth = (textLength) => {
+			const modalScreen = testedPlane.enter(new ScreenModal(pageTemplates));
+			modalScreen.screen.querySelector("view-text").textContent = "word ".repeat(textLength);
+			return modalScreen.screen.offsetWidth / parseFloat(getComputedStyle(modalScreen.screen).fontSize);
+		};
+		try {
+			assertEqual([boxWidth(1), boxWidth(400)].map((widthInLetters) => Math.round(widthInLetters)).join(), "20,34", "a word, and a long text");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	/** The rule is read, and not its effect: a machine may ask for less motion, and then there is none to see. */
+	async "styles: a box shrinks as it closes, where motion is wanted"() {
+		const layoutLink = await addLayout();
+		try {
+			const motionRules = [...layoutLink.sheet.cssRules].filter((layerRule) => layerRule.name === "mlt.motion").flatMap((layerRule) => [...layerRule.cssRules]);
+			const closingRule = motionRules.filter((mediaRule) => mediaRule.media?.mediaText === "(prefers-reduced-motion: no-preference)").flatMap((mediaRule) => [...mediaRule.cssRules]).find((styleRule) => styleRule.selectorText === "modal-screen.ui-disappear");
+			assertEqual(closingRule?.style.animationName, "mlt-shrink", "the motion of a closing box");
+			assertEqual(motionRules.some((frameRule) => frameRule.name === "mlt-shrink"), true, "its frames");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	"plane: a modal stands on its blocker, above the view"() {
 		const testedPlane = createPlane();
 		const plainScreen = testedPlane.enter(new PlainScreen());
@@ -262,6 +303,12 @@ const testCases = {
 		assertEqual([hostNode.querySelector(".menu-home").textContent, hostNode.querySelector(".menu-leave").className].join(), ",menu-word menu-leave danger", "an entry without a label is named by its class");
 	},
 
+	"menu: a head has the icon of its menu, and an entry that opens a box says so"() {
+		const { hostNode, key } = createMenu([{ id: "m", icon: "disk", blocks: [[{ id: "drop", isAsking: true }, { id: "show" }]] }]);
+		assertEqual(hostNode.querySelector("menu-head > button").dataset.icon, "disk", "the icon of the head");
+		assertEqual([key("m/drop"), key("m/show")].map((entryNode) => `${entryNode.getAttribute("aria-haspopup")}:${entryNode.querySelector("menu-asks")?.textContent}`).join(), "dialog:…,null:undefined", "what asks and what does not");
+	},
+
 	"menu: entries open in place to any depth, and are asked for only then"() {
 		let askedCount = 0;
 		const { menu, key, keys, kept, hostNode } = createMenu([{ id: "m", blocks: [[{ id: "one", entries: () => { askedCount += 1; return [{ id: "two", entries: () => [{ id: "three" }] }]; } }]] }]);
@@ -345,13 +392,7 @@ const testCases = {
 	},
 
 	async "styles: a skin of one number moves the context pane to the other side"() {
-		const layoutLink = el("link", { rel: "stylesheet" });
-		layoutLink.href = "../src/mlt261/mlt.css";
-		await new Promise((loadDone, loadFailed) => {
-			layoutLink.onload = loadDone;
-			layoutLink.onerror = loadFailed;
-			document.head.append(layoutLink);
-		});
+		const layoutLink = await addLayout();
 		const planeElement = el("plane", null, el("screen", null, "text"), el("context-screen", { class: "-lt-open" }, "menu"));
 		testStage.append(planeElement);
 		for (const movedNode of planeElement.children) {

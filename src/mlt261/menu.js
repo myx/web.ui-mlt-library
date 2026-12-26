@@ -96,7 +96,7 @@ export class MenuStack {
 		const isFolded = !isCard && this.#openKeys.has(menuData.id);
 		const titleNode = isCard
 			? el("menu-title", labelProps(menuData), menuData.label)
-			: el("button", { type: "button", ...labelProps(menuData), "data-menu-key": menuData.id, "data-menu-toggle": menuData.id, "aria-expanded": String(!isFolded) }, menuData.label, el("menu-arrow"));
+			: el("button", { type: "button", ...labelProps(menuData), "data-icon": menuData.icon, "data-menu-key": menuData.id, "data-menu-toggle": menuData.id, "aria-expanded": String(!isFolded) }, menuData.label, el("menu-arrow"));
 		return el("menu-section", { "data-menu": menuData.id },
 			menuData.hasNoHead ? null : el("menu-head", null,
 				isCard ? el("button", { type: "button", class: "button-back", "data-menu-key": "back", "data-menu-back": true }) : null,
@@ -125,9 +125,10 @@ export class MenuStack {
 			"data-menu-toggle": entryData.entries === undefined ? null : entryKey,
 			"aria-expanded": entryData.entries === undefined ? null : String(isOpen),
 			"aria-pressed": entryData.isPressed === undefined ? null : String(entryData.isPressed),
+			"aria-haspopup": entryData.isAsking ? "dialog" : null,
 			role: entryData.isChosen === undefined ? null : "radio",
 			"aria-checked": entryData.isChosen === undefined ? null : String(entryData.isChosen)
-		}, entryData.label ? el("menu-label", null, entryData.label) : null, entryData.value ? el("menu-value", null, entryData.value) : null, entryData.entries === undefined ? null : el("menu-arrow"));
+		}, entryData.label ? el("menu-label", null, entryData.label) : null, entryData.isAsking ? el("menu-asks", null, "…") : null, entryData.value ? el("menu-value", null, entryData.value) : null, entryData.entries === undefined ? null : el("menu-arrow"));
 		if (entryData.entries === undefined) {
 			return buttonNode;
 		}

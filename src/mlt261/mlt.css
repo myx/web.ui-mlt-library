@@ -304,7 +304,9 @@
 		inset: auto;
 		z-index: 1000;
 
-		inline-size: min(34rem, 92cqi);
+		inline-size: fit-content;
+		min-inline-size: min(20em, 92cqi);
+		max-inline-size: min(34em, 92cqi);
 		max-block-size: 88dvh;
 		margin: auto;
 		border-radius: var(--lt-radius);
@@ -409,8 +411,14 @@
 		overflow-wrap: break-word;
 	}
 
-	menu-value {
+	menu-asks, menu-value {
 		order: 1;
+	}
+
+	/* the word of an entry may stand in ::after, so its dots come after it by order and close up the gap */
+	menu-asks {
+		flex: none;
+		margin-inline-start: calc(var(--lt-gap) * -1.5);
 	}
 
 	menu-arrow {
@@ -489,6 +497,10 @@
 		.ui-disappear {
 			animation: mlt-disappear 180ms ease-in forwards;
 		}
+
+		modal-screen.ui-disappear {
+			animation-name: mlt-shrink;
+		}
 	}
 
 	@keyframes mlt-appear {
@@ -499,5 +511,9 @@
 	@keyframes mlt-disappear {
 		from { opacity: 1; }
 		to { opacity: 0; }
+	}
+
+	@keyframes mlt-shrink {
+		to { opacity: 0; transform: scale(.6) rotate(3deg); }
 	}
 }

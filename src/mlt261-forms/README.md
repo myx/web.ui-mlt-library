@@ -35,7 +35,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `id` | Names the form, and its template |
 | `title` | Shown above the fields |
 | `fields` | The fields, in their order |
-| `commands` | `{ name, label, isDanger, word, plan }` each. The first is the one the Enter key runs. With none declared there is one, `confirm` |
+| `commands` | `{ name, label, icon, isDanger, word, plan }` each. `icon` is the `data-icon` for the application's stylesheet. The first is the one the Enter key runs. With none declared there is one, `confirm` |
 
 | Of a field | Meaning |
 |---|---|

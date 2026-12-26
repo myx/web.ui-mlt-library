@@ -55,7 +55,7 @@
 		--ui-title: light-dark(#34c, #9db4ff); --ui-command: light-dark(#ccc, #3a3d4d); --ui-pane: light-dark(#6070c4, #336); --ui-pane-stripe: light-dark(#55a, #2a2a55);
 		--tone-speech: #bef; --tone-speech-ink: #057; --tone-setting: #bfd; --tone-setting-ink: #053; --tone-person: #edf; --tone-person-ink: #325; --tone-device: #cdf; --tone-device-ink: #425; --tone-group: #cff; --tone-group-ink: #035;
 		--tone-note: #ffc; --tone-note-ink: #035; --tone-act: #bfb; --tone-act-ink: #060; --tone-record: #efd; --tone-record-ink: #253; --tone-debug: #ffa; --tone-debug-ink: #450; --tone-leave: #ddf; --tone-leave-ink: #007;
-		--tone-add: #efe; --tone-add-ink: #050; --tone-open: #ffe; --tone-open-ink: #035; --tone-link: #eff; --tone-link-ink: #033; --tone-reset: #fee; --tone-reset-ink: #500;
+		--tone-add: #efe; --tone-add-ink: #050; --tone-open: #ffe; --tone-open-ink: #035; --tone-link: #eff; --tone-link-ink: #033; --tone-danger: #fcc; --tone-danger-ink: #700; --tone-reset: #fee; --tone-reset-ink: #500;
 		--tone-head-list: #3a7; --tone-head-account: #0bc; --tone-head-person: #d90; --tone-head-group: #09d; --tone-head-device: #0c9; --tone-head-direct: #5ad; --tone-head-note: #eb5; --tone-head-record: #bf7; --tone-head-setup: #78e;
 	}
 	.-ui-scrollable { scrollbar-color: rgb(0 0 0 / .5) rgb(235 235 235 / .5); }
@@ -65,12 +65,20 @@
 	screen.obsolete { --ui-back: light-dark(#ffe, #2a2413); --ui-ink: light-dark(#950, #fc6); } screen.error { --ui-back: #b22; --ui-ink: #ffb; --ui-head: #fa0; --ui-head-ink: #500; } screen.javascript { --ui-back: light-dark(#fee, #2c1414); --ui-ink: light-dark(#900, #faa); }
 
 	menu-section > menu-head { color: #111; background-color: var(--menu-tone, #0bc); border-color: #fff; } menu-section[data-menu=top] > menu-head { color: inherit; background-color: transparent; }
-	:is(.command, menu-block button), view-commands > button:where([data-i]:not(.main, .danger)), .tile { color: light-dark(var(--tint-ink, #005), #f1f2f7); background-color: light-dark(var(--tint, #e5e5e5), color-mix(in srgb, var(--tint, #e5e5e5) 18%, #1c1f29)); }
+	.command, menu-block button, :is(view-commands, form-commands) > button, .tile, modal-screen[data-tone], pane-block[data-i] { --ui-tint-text: light-dark(var(--tint-ink, #005), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #e5e5e5), color-mix(in srgb, var(--tint, #e5e5e5) 18%, #1c1f29)); }
+	:is(.command, menu-block button), :is(view-commands, form-commands) > button:where([data-i]:not(.main, .danger)), .tile, modal-screen[data-tone], pane-block[data-i] { color: var(--ui-tint-text); background-color: var(--ui-tint-fill); }
 	:is(.command, menu-block button).danger { color: var(--ui-bad); background-color: var(--ui-bad-back); }
 	:is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover { color: #000; background-color: #fff; border-color: #fff; }
 	:is(.command, menu-block button):active, :is(view-commands, form-commands) > :is(button, a):active { color: #000; background-color: #aaa; }
 	.tile { border-color: light-dark(#999, #555); } .tile[aria-pressed=true] { color: light-dark(#023, #fff); background-color: light-dark(#fff, #1f4552); border-color: #7ff; }
+	header-side > button:active { color: var(--ui-head); background-color: var(--ui-head-ink); }
 	modal-screen { border-color: #fff; }
+
+	/* the head and the main button of a box take the brand's front where there is one */
+	modal-screen[data-tone] { --ui-head: var(--ui-front, var(--tint-ink, #02a)); --ui-head-ink: var(--ui-front-ink, #fff); }
+	form-commands > button[type=submit][data-icon]:not(.danger, :hover, :active) { color: var(--ui-front-ink, var(--ui-tint-text)); background-color: var(--ui-front, var(--ui-tint-fill)); }
+	modal-body form-row > :is(input:not([type=checkbox]), select, textarea) { color: var(--ui-ink); background-color: light-dark(#fff, #0d0f14); }
+	screen.login { --ui-head: var(--ui-front, #333); --ui-head-ink: var(--ui-front-ink, #fff); --ui-back: var(--ui-login-back, light-dark(#eff, #12242a)); }
 }
 /* baseline: striped pane, glossy buttons that are raised at rest, lifted under the pointer and pressed in */
 @layer mlt.look.decor {
@@ -84,7 +92,10 @@
 
 	screen-head, modal-head { box-shadow: .1em .3em .75em rgb(0 0 0 / .5); }
 	screen-body { box-shadow: inset .35rem -.2rem .125rem -.3rem rgb(0 0 0 / .5); }
-	header-side > button[data-i]::before, header-logo, menu-head > button::before { filter: drop-shadow(0 0 .75pt currentColor); }
+	/* a shadow on a masked picture is cut by its mask, so it is given to the element around it */
+	header-side > button, header-logo { filter: drop-shadow(0 0 .75pt currentColor); } view-image[data-i] { filter: drop-shadow(.1em .1em .1em #000) drop-shadow(-.1em -.1em .1em #fff); }
+	screen-head input[type=search] { border-width: .1em; border-radius: 2em; }
+	modal-body form-row > :is(input:not([type=checkbox]), select, textarea) { border-width: .1em; border-radius: 1em; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); }
 	index-header { box-shadow: 0 0 .25em .2em var(--ui-back); }
 	menu-section > menu-head { border-style: solid; border-width: .1em 0 0 .1em; border-start-start-radius: .4rem; box-shadow: .1em .3em .75em rgb(0 0 0 / .5); } menu-section[data-menu=top] > menu-head { border-width: 0; box-shadow: none; }
 
@@ -108,7 +119,7 @@
 }
 /* baseline: the picture of a state in full */
 @layer mlt.look.element {
-	status-body::before { opacity: 1; }
+	view-image::before { opacity: 1; }
 }
 /* baseline: a head stands over the body it throws a shadow on */
 @layer mlt.look.layout {

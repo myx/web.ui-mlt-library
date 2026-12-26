@@ -34,6 +34,7 @@ export function brandProperties({ colourBack, colourFront, colourPane, colourInk
 		Object.assign(brandValues, {
 			"color-scheme": isDark ? "dark" : "light",
 			"--ui-back": colourBack,
+			"--ui-login-back": colourBack,
 			"--ui-raised": isDark ? mixColours(colourBack, "#ffffff", 0.06) : colourBack,
 			"--ui-sunken": mixColours(colourBack, inkCode, 0.08),
 			"--ui-ink": inkCode,

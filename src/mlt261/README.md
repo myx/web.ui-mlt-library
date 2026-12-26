@@ -151,6 +151,7 @@ model.addEventListener("change", () => menu.draw());
 | `id`, `label` | Its name. With no `label`, the head has the class `menu-<id>` for the stylesheet of the language |
 | `about` | An element that shows what the menu is about |
 | `blocks` | Lists of entries. An empty block, and an entry or a menu that is `null` or `false`, is left out |
+| `icon` | The `data-icon` of its head, for the application's stylesheet |
 | `clearCommand` | The command of a button in the head that drops the selection |
 | `hasNoHead` | A menu that is always there and never folds |
 
@@ -160,6 +161,7 @@ model.addEventListener("change", () => menu.draw());
 | `command`, `argument` | What a click raises, and the `data-arg` of its element. The command is the `id` where none is given |
 | `entries` | A function that gives the entries inside, to any depth. It is asked only while the entry is open |
 | `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is the `data-icon` for the application's stylesheet |
+| `isAsking` | It opens a box first. The entry ends with three dots, and a screen reader is told of the box |
 | `isHeading` | A line of text over the entries after it |
 
 - A head folds its menu. `keepOpen` gets the keys that differ from the start, and `openKeys` brings them back.

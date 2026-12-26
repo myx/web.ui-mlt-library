@@ -10,7 +10,10 @@
 
 	screen-head, modal-head { box-shadow: .1em .3em .75em rgb(0 0 0 / .5); }
 	screen-body { box-shadow: inset .35rem -.2rem .125rem -.3rem rgb(0 0 0 / .5); }
-	header-side > button[data-i]::before, header-logo, menu-head > button::before { filter: drop-shadow(0 0 .75pt currentColor); }
+	/* a shadow on a masked picture is cut by its mask, so it is given to the element around it */
+	header-side > button, header-logo { filter: drop-shadow(0 0 .75pt currentColor); } view-image[data-i] { filter: drop-shadow(.1em .1em .1em #000) drop-shadow(-.1em -.1em .1em #fff); }
+	screen-head input[type=search] { border-width: .1em; border-radius: 2em; }
+	modal-body form-row > :is(input:not([type=checkbox]), select, textarea) { border-width: .1em; border-radius: 1em; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); }
 	index-header { box-shadow: 0 0 .25em .2em var(--ui-back); }
 	menu-section > menu-head { border-style: solid; border-width: .1em 0 0 .1em; border-start-start-radius: .4rem; box-shadow: .1em .3em .75em rgb(0 0 0 / .5); } menu-section[data-menu=top] > menu-head { border-width: 0; box-shadow: none; }
 
