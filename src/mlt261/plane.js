@@ -3,26 +3,26 @@
 
 import { ScreenInitial } from "./screens.js";
 
-const INTERACTIVE = new Set(["BUTTON", "LABEL", "INPUT", "SELECT", "TEXTAREA", "A", "SUMMARY"]);
+const INTERACTIVE_TAGS = new Set(["BUTTON", "LABEL", "INPUT", "SELECT", "TEXTAREA", "A", "SUMMARY"]);
 
 /** Derive a command name from an empty `mlt-click`, as `click-<name>`. */
-function derivedCommand(node) {
-	const name = node.mltName || node.getAttribute("name") || node.classList[0];
-	return name ? `click-${name}` : null;
+function derivedCommand(commandNode) {
+	const nodeName = commandNode.mltName || commandNode.getAttribute("name") || commandNode.classList[0];
+	return nodeName ? `click-${nodeName}` : null;
 }
 
-function commandOf(node) {
-	if (node.mltClick) {
-		return node.mltClick;
+function commandOf(commandNode) {
+	if (commandNode.mltClick) {
+		return commandNode.mltClick;
 	}
-	if (!node.getAttribute) {
+	if (!commandNode.getAttribute) {
 		return null;
 	}
-	const attr = node.getAttribute("mlt-click");
-	if (attr) {
-		return attr;
+	const clickCommand = commandNode.getAttribute("mlt-click");
+	if (clickCommand) {
+		return clickCommand;
 	}
-	return node.hasAttribute("mlt-click") ? derivedCommand(node) : null;
+	return commandNode.hasAttribute("mlt-click") ? derivedCommand(commandNode) : null;
 }
 
 /**
@@ -30,56 +30,56 @@ function commandOf(node) {
  * Every screen it enters receives the plane through `activate`, never through a constructor.
  */
 export class Plane {
-	#controller = new AbortController();
+	#abortController = new AbortController();
 
-	constructor(element, { templates, contextTemplate = null } = {}) {
-		if (!element) {
+	constructor(rootElement, { templates: templateSet, contextTemplate = null } = {}) {
+		if (!rootElement) {
 			throw new TypeError("mlt: Plane needs its root element");
 		}
-		if (!templates) {
+		if (!templateSet) {
 			throw new TypeError("mlt: Plane needs a TemplateSet");
 		}
-		this.element = element;
-		this.templates = templates;
+		this.element = rootElement;
+		this.templates = templateSet;
 		this.view = null;
 		this.screen = null;
 		this.context = null;
 		this.contextBody = null;
 
-		if (element.mltInitialHTML === undefined) {
-			element.mltInitialHTML = element.innerHTML;
+		if (rootElement.mltInitialHTML === undefined) {
+			rootElement.mltInitialHTML = rootElement.innerHTML;
 		}
 
-		const first = element.firstElementChild;
-		if (first) {
-			this.view = new ScreenInitial(first);
+		const firstElement = rootElement.firstElementChild;
+		if (firstElement) {
+			this.view = new ScreenInitial(firstElement);
 			this.view.plane = this;
 			this.screen = this.view;
 		}
 
-		if (contextTemplate && templates.has(contextTemplate)) {
-			this.context = templates.get(contextTemplate);
+		if (contextTemplate && templateSet.has(contextTemplate)) {
+			this.context = templateSet.get(contextTemplate);
 			this.contextBody = this.context.querySelector("context-body");
-			element.append(this.context);
+			rootElement.append(this.context);
 		}
 
-		const signal = this.#controller.signal;
-		element.addEventListener("click", this.#onClick.bind(this), { capture: true, signal });
-		element.addEventListener("keydown", this.#onKeyDown.bind(this), { capture: true, signal });
+		const planeSignal = this.#abortController.signal;
+		rootElement.addEventListener("click", this.#onClick.bind(this), { capture: true, signal: planeSignal });
+		rootElement.addEventListener("keydown", this.#onKeyDown.bind(this), { capture: true, signal: planeSignal });
 	}
 
 	/** Passed to anything registering listeners that must die with this plane. */
 	get signal() {
-		return this.#controller.signal;
+		return this.#abortController.signal;
 	}
 
 	/** Remove every listener this plane registered and drop its stack. */
 	destroy() {
-		this.#controller.abort();
+		this.#abortController.abort();
 		while (this.view) {
-			const leaving = this.view;
-			this.view = leaving.parent || null;
-			leaving.dispose();
+			const leavingScreen = this.view;
+			this.view = leavingScreen.parent || null;
+			leavingScreen.dispose();
 		}
 		this.screen = null;
 		return this;
@@ -89,32 +89,32 @@ export class Plane {
 	 * Enter a screen. Every current view whose priority is at or below the entering
 	 * screen's is destroyed first -- this walk is the plane's, not the screen's.
 	 */
-	enter(screen) {
-		screen.plane = this;
-		screen.create();
+	enter(enteringScreen) {
+		enteringScreen.plane = this;
+		enteringScreen.create();
 
-		while (this.view && this.view.priority <= screen.priority) {
-			if (this.view === screen) {
-				screen.activate(this);
+		while (this.view && this.view.priority <= enteringScreen.priority) {
+			if (this.view === enteringScreen) {
+				enteringScreen.activate(this);
 				this.checkContext();
-				return screen;
+				return enteringScreen;
 			}
-			const leaving = this.view;
-			this.view = leaving.parent || null;
-			leaving.dispose();
+			const leavingScreen = this.view;
+			this.view = leavingScreen.parent || null;
+			leavingScreen.dispose();
 		}
 
-		if (screen.parent === null) {
-			screen.parent = this.view;
+		if (enteringScreen.parent === null) {
+			enteringScreen.parent = this.view;
 		}
-		screen.insert(this);
-		if (screen.isView) {
+		enteringScreen.insert(this);
+		if (enteringScreen.isView) {
 			this.view && this.view.leave();
-			this.view = screen;
+			this.view = enteringScreen;
 		}
-		screen.activate(this);
+		enteringScreen.activate(this);
 		this.checkContext();
-		return screen;
+		return enteringScreen;
 	}
 
 	/** Reset the plane to the markup the server sent. */
@@ -128,25 +128,25 @@ export class Plane {
 		return (this.screen && this.screen.focusedElement) || null;
 	}
 
-	focusElement(node = null) {
-		this.screen && this.screen.focusElement && this.screen.focusElement(node);
+	focusElement(focusNode = null) {
+		this.screen && this.screen.focusElement && this.screen.focusElement(focusNode);
 		return this;
 	}
 
 	/** Toggle a class on the context pane and its body at once. Returns the state applied. */
-	contextClass(name, active) {
-		for (const node of [this.context, this.contextBody]) {
-			node && node.classList.toggle(name, Boolean(active));
+	contextClass(className, isActive) {
+		for (const contextNode of [this.context, this.contextBody]) {
+			contextNode && contextNode.classList.toggle(className, Boolean(isActive));
 		}
-		return Boolean(active);
+		return Boolean(isActive);
 	}
 
 	/** Whether CSS is currently showing the context pane. The stylesheet decides, not JS. */
 	contextShown() {
-		const value = getComputedStyle(this.element)
+		const contextSize = getComputedStyle(this.element)
 			.getPropertyValue("--lt-right-context-sz")
 			.trim();
-		return value !== "" && value !== "0" ? value : false;
+		return contextSize !== "" && contextSize !== "0" ? contextSize : false;
 	}
 
 	checkContext() {
@@ -158,123 +158,123 @@ export class Plane {
 	 * Raise a command. The active screen gets first refusal; returning true stops it there.
 	 * Otherwise it leaves as a bubbling `mlt:command` event -- the consumer's seam.
 	 */
-	command(name, node = null, data = undefined) {
-		if (!name) {
+	command(commandName, targetNode = null, commandData = undefined) {
+		if (!commandName) {
 			return false;
 		}
-		const screen = this.view;
-		if (screen && screen.onEvent && screen.onEvent(name, data, node) === true) {
+		const activeScreen = this.view;
+		if (activeScreen && activeScreen.onEvent && activeScreen.onEvent(commandName, commandData, targetNode) === true) {
 			return true;
 		}
 		return this.element.dispatchEvent(new CustomEvent("mlt:command", {
-			detail: { command: name, target: node, data },
+			detail: { command: commandName, target: targetNode, data: commandData },
 			bubbles: true,
 			cancelable: true
 		}));
 	}
 
 	/** Listen for commands raised on this plane. Torn down with the plane. */
-	onCommand(handler) {
-		this.element.addEventListener("mlt:command", handler, { signal: this.signal });
+	onCommand(commandHandler) {
+		this.element.addEventListener("mlt:command", commandHandler, { signal: this.signal });
 		return this;
 	}
 
-	#applyClickFocus(node) {
-		if (!node.classList.contains("-lt-click-focus")) {
+	#applyClickFocus(clickedNode) {
+		if (!clickedNode.classList.contains("-lt-click-focus")) {
 			if (this.screen === this.view) {
 				this.focusElement(null);
 			}
 			return true;
 		}
-		for (let f = node; f && f !== this.element; f = f.parentElement) {
-			if (f.classList.contains("-lt-click-focus-element")) {
-				if (this.focusedElement === f) {
+		for (let focusNode = clickedNode; focusNode && focusNode !== this.element; focusNode = focusNode.parentElement) {
+			if (focusNode.classList.contains("-lt-click-focus-element")) {
+				if (this.focusedElement === focusNode) {
 					if (this.screen !== this.view) {
 						return false;
 					}
 					this.focusElement(null);
 					return true;
 				}
-				this.focusElement(f);
+				this.focusElement(focusNode);
 				return true;
 			}
-			if (f.classList.contains("-lt-screen-events")) {
+			if (focusNode.classList.contains("-lt-screen-events")) {
 				break;
 			}
 		}
 		return true;
 	}
 
-	#onClick(event) {
-		for (let node = event.mltClickTarget || event.target; node && node !== this.element; node = node.parentElement) {
-			const action = commandOf(node);
-			if (action) {
-				if (!this.#applyClickFocus(node)) {
+	#onClick(userEvent) {
+		for (let clickedNode = userEvent.mltClickTarget || userEvent.target; clickedNode && clickedNode !== this.element; clickedNode = clickedNode.parentElement) {
+			const clickAction = commandOf(clickedNode);
+			if (clickAction) {
+				if (!this.#applyClickFocus(clickedNode)) {
 					continue;
 				}
-				if (typeof action === "function") {
-					action.call(node, event);
+				if (typeof clickAction === "function") {
+					clickAction.call(clickedNode, userEvent);
 				} else {
-					this.command(action, node);
+					this.command(clickAction, clickedNode);
 				}
 				this.checkContext();
-				if (node.tagName === "LABEL") {
+				if (clickedNode.tagName === "LABEL") {
 					return;
 				}
-				event.preventDefault();
-				event.stopPropagation();
+				userEvent.preventDefault();
+				userEvent.stopPropagation();
 				return;
 			}
-			if (node.classList.contains("-lt-screen-events")) {
+			if (clickedNode.classList.contains("-lt-screen-events")) {
 				this.focusElement(null);
 				this.checkContext();
-				event.preventDefault();
-				event.stopPropagation();
+				userEvent.preventDefault();
+				userEvent.stopPropagation();
 				return;
 			}
-			if (INTERACTIVE.has(node.tagName)) {
+			if (INTERACTIVE_TAGS.has(clickedNode.tagName)) {
 				return;
 			}
 		}
 	}
 
-	#onKeyDown(event) {
-		if (event.defaultPrevented) {
+	#onKeyDown(keyEvent) {
+		if (keyEvent.defaultPrevented) {
 			return;
 		}
-		if (event.key === "Escape") {
-			this.command("click-button-close", event.target);
-			event.preventDefault();
-			event.stopPropagation();
+		if (keyEvent.key === "Escape") {
+			this.command("click-button-close", keyEvent.target);
+			keyEvent.preventDefault();
+			keyEvent.stopPropagation();
 			return;
 		}
-		if (event.key !== "Enter") {
+		if (keyEvent.key !== "Enter") {
 			return;
 		}
-		for (let node = event.target; node && node !== this.element; node = node.parentElement) {
-			const enter = node.mltEnter || (node.getAttribute && node.getAttribute("mlt-enter"));
-			if (enter) {
-				if (typeof enter === "function") {
-					enter.call(node, event);
+		for (let enteredNode = keyEvent.target; enteredNode && enteredNode !== this.element; enteredNode = enteredNode.parentElement) {
+			const enterAction = enteredNode.mltEnter || (enteredNode.getAttribute && enteredNode.getAttribute("mlt-enter"));
+			if (enterAction) {
+				if (typeof enterAction === "function") {
+					enterAction.call(enteredNode, keyEvent);
 				} else {
-					this.command(enter, node);
+					this.command(enterAction, enteredNode);
 				}
-				event.preventDefault();
-				event.stopPropagation();
+				keyEvent.preventDefault();
+				keyEvent.stopPropagation();
 				return;
 			}
-			const selector = node.mltEnterClick || (node.getAttribute && node.getAttribute("mlt-enter-click"));
-			if (selector && node.parentElement) {
-				const target = node.parentElement.querySelector(selector);
-				if (target) {
-					node.blur && node.blur();
-					target.focus && target.focus();
-					event.mltClickTarget = target;
-					this.#onClick(event);
+			const clickSelector = enteredNode.mltEnterClick || (enteredNode.getAttribute && enteredNode.getAttribute("mlt-enter-click"));
+			if (clickSelector && enteredNode.parentElement) {
+				const clickTarget = enteredNode.parentElement.querySelector(clickSelector);
+				if (clickTarget) {
+					enteredNode.blur && enteredNode.blur();
+					clickTarget.focus && clickTarget.focus();
+					keyEvent.mltClickTarget = clickTarget;
+					this.#onClick(keyEvent);
 					return;
 				}
 			}
-			if (commandOf(node) || INTERACTIVE.has(node.tagName)) {
+			if (commandOf(enteredNode) || INTERACTIVE_TAGS.has(enteredNode.tagName)) {
 				return;
 			}
 		}

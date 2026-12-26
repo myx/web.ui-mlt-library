@@ -6,83 +6,83 @@
  * Ids are `<prefix><name>`; the prefix keeps library names out of a consumer's id space.
  */
 export class TemplateSet {
-	#prefix;
-	#map = new Map();
+	#idPrefix;
+	#templateNodes = new Map();
 
-	constructor({ prefix = "mlt-" } = {}) {
-		this.#prefix = prefix;
+	constructor({ prefix: idPrefix = "mlt-" } = {}) {
+		this.#idPrefix = idPrefix;
 	}
 
 	get prefix() {
-		return this.#prefix;
+		return this.#idPrefix;
 	}
 
 	get size() {
-		return this.#map.size;
+		return this.#templateNodes.size;
 	}
 
 	get names() {
-		return [...this.#map.keys()].sort();
+		return [...this.#templateNodes.keys()].sort();
 	}
 
 	/**
-	 * Register every prefixed `<template>` found under `root`. Returns how many were added.
+	 * Register every prefixed `<template>` found under `rootNode`. Returns how many were added.
 	 * Call it again with another root to extend the set; later definitions win.
 	 */
-	adopt(root = document) {
-		let added = 0;
-		for (const node of root.querySelectorAll("template[id]")) {
-			if (!node.id.startsWith(this.#prefix)) {
+	adopt(rootNode = document) {
+		let addedCount = 0;
+		for (const templateNode of rootNode.querySelectorAll("template[id]")) {
+			if (!templateNode.id.startsWith(this.#idPrefix)) {
 				continue;
 			}
-			this.#map.set(node.id.slice(this.#prefix.length), node);
-			added += 1;
+			this.#templateNodes.set(templateNode.id.slice(this.#idPrefix.length), templateNode);
+			addedCount += 1;
 		}
-		return added;
+		return addedCount;
 	}
 
 	/** Register one template under an explicit name, bypassing the id convention. */
-	define(name, template) {
-		if (!(template instanceof HTMLTemplateElement)) {
-			throw new TypeError(`mlt: template '${name}' must be an HTMLTemplateElement`);
+	define(templateName, templateNode) {
+		if (!(templateNode instanceof HTMLTemplateElement)) {
+			throw new TypeError(`mlt: template '${templateName}' must be an HTMLTemplateElement`);
 		}
-		this.#map.set(name, template);
+		this.#templateNodes.set(templateName, templateNode);
 		return this;
 	}
 
-	has(name) {
-		return this.#map.has(name);
+	has(templateName) {
+		return this.#templateNodes.has(templateName);
 	}
 
 	/** Throw unless every named template is present -- a consumer's own start-up check. */
-	require(...names) {
-		const missing = names.filter((name) => !this.#map.has(name));
-		if (missing.length > 0) {
+	require(...templateNames) {
+		const missingNames = templateNames.filter((templateName) => !this.#templateNodes.has(templateName));
+		if (missingNames.length > 0) {
 			throw new Error(
-				`mlt: missing template(s) ${missing.join(", ")} ` +
-				`-- expected <template id="${this.#prefix}${missing[0]}"> in the page`
+				`mlt: missing template(s) ${missingNames.join(", ")} ` +
+				`-- expected <template id="${this.#idPrefix}${missingNames[0]}"> in the page`
 			);
 		}
 		return this;
 	}
 
-	/** A fresh DocumentFragment for `name`. */
-	fragment(name) {
-		const template = this.#map.get(name);
-		if (template === undefined) {
+	/** A fresh DocumentFragment for `templateName`. */
+	fragment(templateName) {
+		const templateNode = this.#templateNodes.get(templateName);
+		if (templateNode === undefined) {
 			throw new Error(
-				`mlt: no template '${name}' (adopted: ${this.names.join(", ") || "none"})`
+				`mlt: no template '${templateName}' (adopted: ${this.names.join(", ") || "none"})`
 			);
 		}
-		return document.importNode(template.content, true);
+		return document.importNode(templateNode.content, true);
 	}
 
-	/** The first element of a fresh clone of `name` -- the common case. */
-	get(name) {
-		const first = this.fragment(name).firstElementChild;
-		if (first === null) {
-			throw new Error(`mlt: template '${name}' holds no element`);
+	/** The first element of a fresh clone of `templateName` -- the common case. */
+	get(templateName) {
+		const firstElement = this.fragment(templateName).firstElementChild;
+		if (firstElement === null) {
+			throw new Error(`mlt: template '${templateName}' holds no element`);
 		}
-		return first;
+		return firstElement;
 	}
 }

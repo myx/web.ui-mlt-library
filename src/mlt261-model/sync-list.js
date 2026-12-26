@@ -36,10 +36,10 @@ function holdFocus(listNode) {
  * - `build(item)` returns the element of a row.
  * - `update(rowNode, item)` changes a row in place. Without it a changed row is built again, and what was typed in it is lost.
  */
-export function syncList(listNode, itemList, { key = (item) => item.id, stamp = (item) => item, build, update = null }) {
+export function syncList(listNode, itemList, { key: keyOf = (itemData) => itemData.id, stamp: stampOf = (itemData) => itemData, build: buildRow, update: updateRow = null }) {
 	const wantedKeys = new Set();
-	for (const item of itemList) {
-		const rowKey = key(item);
+	for (const itemData of itemList) {
+		const rowKey = keyOf(itemData);
 		if (wantedKeys.has(rowKey)) {
 			throw new Error(`mlt: two rows of one list have the key '${rowKey}'`);
 		}
@@ -66,21 +66,21 @@ export function syncList(listNode, itemList, { key = (item) => item.id, stamp = 
 		return foundNode;
 	};
 	let expectedNode = nextRow(listNode.firstElementChild);
-	for (const item of itemList) {
-		const rowKey = key(item);
-		const rowStamp = stamp(item);
+	for (const itemData of itemList) {
+		const rowKey = keyOf(itemData);
+		const rowStamp = stampOf(itemData);
 		let rowNode = oldNodes.get(rowKey);
 		if (rowNode === undefined) {
-			rowNode = build(item);
+			rowNode = buildRow(itemData);
 		} else if (drawnRows.get(rowNode).rowStamp !== rowStamp) {
-			if (update === null) {
-				const newNode = build(item);
+			if (updateRow === null) {
+				const newNode = buildRow(itemData);
 				drawnRows.set(newNode, { rowKey, rowStamp });
 				rowNode.replaceWith(newNode);
 				expectedNode = rowNode === expectedNode ? newNode : expectedNode;
 				rowNode = newNode;
 			} else {
-				update(rowNode, item);
+				updateRow(rowNode, itemData);
 			}
 		}
 		drawnRows.set(rowNode, { rowKey, rowStamp });

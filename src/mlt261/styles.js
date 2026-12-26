@@ -7,98 +7,101 @@
  * extension point: adding a look or a language is adding a stylesheet, never a code change.
  */
 export class StyleChannel {
-	#id;
-	#href;
-	#names;
-	#fallback;
-	#current = null;
+	#linkId;
+	#hrefOf;
+	#nameRecords;
+	#fallbackName;
+	#currentName = null;
+	#lastSwap = Promise.resolve();
 
-	constructor({ id, href, names, fallback = null }) {
-		if (!id || typeof href !== "function") {
+	constructor({ id: linkId, href: hrefOf, names: nameList, fallback: fallbackName = null }) {
+		if (!linkId || typeof hrefOf !== "function") {
 			throw new TypeError("mlt: StyleChannel needs { id, href(name), names }");
 		}
-		this.#id = id;
-		this.#href = href;
-		this.#names = new Map();
-		this.#fallback = fallback;
-		for (const entry of names || []) {
-			this.define(entry);
+		this.#linkId = linkId;
+		this.#hrefOf = hrefOf;
+		this.#nameRecords = new Map();
+		this.#fallbackName = fallbackName;
+		for (const nameEntry of nameList || []) {
+			this.define(nameEntry);
 		}
 	}
 
 	get id() {
-		return this.#id;
+		return this.#linkId;
 	}
 
 	get current() {
-		return this.#current;
+		return this.#currentName;
 	}
 
 	get names() {
-		return [...this.#names.keys()];
+		return [...this.#nameRecords.keys()];
 	}
 
 	/**
 	 * Declare a name. `{ name, use }` aliases one name onto another, so a consumer can
 	 * map "handheld" onto "simple" without shipping a second stylesheet.
 	 */
-	define(entry) {
-		const record = typeof entry === "string" ? { name: entry } : entry;
-		if (!record || !record.name) {
+	define(nameEntry) {
+		const nameRecord = typeof nameEntry === "string" ? { name: nameEntry } : nameEntry;
+		if (!nameRecord || !nameRecord.name) {
 			throw new TypeError("mlt: StyleChannel.define needs a name");
 		}
-		this.#names.set(record.name, record);
+		this.#nameRecords.set(nameRecord.name, nameRecord);
 		return this;
 	}
 
 	/** The name this one resolves to, following one `use` alias, or null when unknown. */
-	resolve(name) {
-		const record = this.#names.get(name);
-		if (record === undefined) {
+	resolve(wantedName) {
+		const nameRecord = this.#nameRecords.get(wantedName);
+		if (nameRecord === undefined) {
 			return null;
 		}
-		return record.use && this.#names.has(record.use) ? record.use : record.name;
+		return nameRecord.use && this.#nameRecords.has(nameRecord.use) ? nameRecord.use : nameRecord.name;
 	}
 
 	/**
 	 * Swap the stylesheet. Resolves once the new sheet has loaded, and only then removes
-	 * the old one, so the swap never flashes an unstyled frame.
+	 * the old one, so the swap never flashes an unstyled frame. Swaps wait for each other, so the last one asked for holds.
 	 */
-	apply(name) {
-		const resolved = this.resolve(name) || this.resolve(this.#fallback);
-		if (resolved === null) {
+	apply(wantedName) {
+		const resolvedName = this.resolve(wantedName) || this.resolve(this.#fallbackName);
+		if (resolvedName === null) {
 			throw new Error(
-				`mlt: ${this.#id}: unknown name '${name}' (known: ${this.names.join(", ")})`
+				`mlt: ${this.#linkId}: unknown name '${wantedName}' (known: ${this.names.join(", ")})`
 			);
 		}
-		const href = this.#href(resolved);
-		const existing = document.getElementById(this.#id);
-		if (existing && existing.getAttribute("href") === href) {
-			this.#current = resolved;
-			return Promise.resolve(resolved);
-		}
-		return new Promise((resolve, reject) => {
-			const link = document.createElement("link");
-			link.rel = "stylesheet";
-			link.id = existing ? `${this.#id}-pending` : this.#id;
-			link.href = href;
-			link.addEventListener("load", () => {
-				if (existing) {
-					existing.remove();
-					link.id = this.#id;
+		this.#lastSwap = this.#lastSwap.catch(() => {}).then(() => new Promise((resolveApply, rejectApply) => {
+			const sheetHref = this.#hrefOf(resolvedName);
+			const oldLink = document.getElementById(this.#linkId);
+			if (oldLink && oldLink.getAttribute("href") === sheetHref) {
+				this.#currentName = resolvedName;
+				resolveApply(resolvedName);
+				return;
+			}
+			const newLink = document.createElement("link");
+			newLink.rel = "stylesheet";
+			newLink.id = oldLink ? `${this.#linkId}-pending` : this.#linkId;
+			newLink.href = sheetHref;
+			newLink.addEventListener("load", () => {
+				if (oldLink) {
+					oldLink.remove();
+					newLink.id = this.#linkId;
 				}
-				this.#current = resolved;
-				resolve(resolved);
+				this.#currentName = resolvedName;
+				resolveApply(resolvedName);
 			}, { once: true });
-			link.addEventListener("error", () => {
-				link.remove();
-				reject(new Error(`mlt: ${this.#id}: failed to load ${href}`));
+			newLink.addEventListener("error", () => {
+				newLink.remove();
+				rejectApply(new Error(`mlt: ${this.#linkId}: failed to load ${sheetHref}`));
 			}, { once: true });
-			(existing ? existing.parentNode : document.head).insertBefore(
-				link,
-				existing ? existing.nextSibling : null
+			(oldLink ? oldLink.parentNode : document.head).insertBefore(
+				newLink,
+				oldLink ? oldLink.nextSibling : null
 			);
-		});
+		}));
+		return this.#lastSwap;
 	}
 }
 
@@ -106,33 +109,33 @@ export class StyleChannel {
  * The look channel. `mlt261` ships one reference look; a consumer declares whatever it
  * ships and gets the swap for free -- adding a look is adding a stylesheet.
  */
-export function looks({ id = "mltLookCss", base = "", names = ["normal"], fallback = "normal" } = {}) {
+export function looks({ id: linkId = "mltLookCss", base: basePath = "", names: nameList = ["normal"], fallback: fallbackName = "normal" } = {}) {
 	return new StyleChannel({
-		id,
-		fallback,
-		href: (name) => `${base}mlt-look-${name}.css`,
-		names: [...names, { name: "default", use: fallback }]
+		id: linkId,
+		fallback: fallbackName,
+		href: (lookName) => `${basePath}mlt-look-${lookName}.css`,
+		names: [...nameList, { name: "default", use: fallbackName }]
 	});
 }
 
 /** The language channel. Chrome text only -- data text never comes from a stylesheet. */
-export function languages({ id = "mltLanguageCss", base = "", names = ["en"], fallback = "en" } = {}) {
-	const channel = new StyleChannel({
-		id,
-		fallback,
-		href: (name) => `${base}mlt-lang-${name}.css`,
-		names
+export function languages({ id: linkId = "mltLanguageCss", base: basePath = "", names: nameList = ["en"], fallback: fallbackName = "en" } = {}) {
+	const languageChannel = new StyleChannel({
+		id: linkId,
+		fallback: fallbackName,
+		href: (languageName) => `${basePath}mlt-lang-${languageName}.css`,
+		names: nameList
 	});
-	channel.applyPreferred = function applyPreferred() {
-		for (const tag of navigator.languages || [navigator.language]) {
-			const hit = this.resolve(tag) || this.resolve(tag.split("-")[0]);
-			if (hit !== null) {
-				document.documentElement.lang = hit;
-				return this.apply(hit);
+	languageChannel.applyPreferred = function applyPreferred() {
+		for (const languageTag of navigator.languages || [navigator.language]) {
+			const knownName = this.resolve(languageTag) || this.resolve(languageTag.split("-")[0]);
+			if (knownName !== null) {
+				document.documentElement.lang = knownName;
+				return this.apply(knownName);
 			}
 		}
-		document.documentElement.lang = fallback;
-		return this.apply(fallback);
+		document.documentElement.lang = fallbackName;
+		return this.apply(fallbackName);
 	};
-	return channel;
+	return languageChannel;
 }

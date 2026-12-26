@@ -9,46 +9,46 @@ export class FieldGroup {
 	/** The element of each visible field, by its name. The form places them. */
 	nodes = new Map();
 
-	#fields = new Map();
+	#fieldEntries = new Map();
 
 	/** `formTools` holds `controls` and `records` of the form. `startValues` go before the defaults of the fields. */
 	constructor(fieldList, formTools, startValues = {}) {
 		for (const fieldData of fieldList) {
-			if (this.#fields.has(fieldData.name)) {
+			if (this.#fieldEntries.has(fieldData.name)) {
 				throw new Error(`mlt: two fields have the name '${fieldData.name}'`);
 			}
 			const startValue = startValues[fieldData.name] ?? fieldData.value ?? null;
 			if (fieldData.hidden) {
-				this.#fields.set(fieldData.name, { fieldData, startValue });
+				this.#fieldEntries.set(fieldData.name, { fieldData, startValue });
 				continue;
 			}
 			const createControl = formTools.controls.byName?.[fieldData.name] ?? formTools.controls.byKind?.[fieldData.kind] ?? FIELD_KINDS[fieldData.kind];
 			if (createControl === undefined) {
 				throw new Error(`mlt: the field '${fieldData.name}' is of an unknown kind '${fieldData.kind}'`);
 			}
-			const control = createControl(fieldData, formTools);
-			control.write(startValue);
-			this.#fields.set(fieldData.name, { fieldData, startValue, control, errorNode: this.#buildRow(fieldData, control) });
+			const fieldControl = createControl(fieldData, formTools);
+			fieldControl.write(startValue);
+			this.#fieldEntries.set(fieldData.name, { fieldData, startValue, fieldControl, errorNode: this.#buildRow(fieldData, fieldControl) });
 		}
 		this.#showFields();
 	}
 
 	/** The element of a field: label, control, hint and error. Returns the element of the error. */
-	#buildRow(fieldData, control) {
+	#buildRow(fieldData, fieldControl) {
 		lastNumber += 1;
 		const fieldId = `mlt-field-${lastNumber}`;
 		const labelNode = el("label", { id: `${fieldId}-label`, for: fieldId, class: fieldData.label ? null : `label-${fieldData.name}` }, fieldData.label);
 		const errorNode = el("form-error", { id: `${fieldId}-error`, role: "alert" });
-		control.node.id = fieldId;
-		control.node.setAttribute("aria-labelledby", labelNode.id);
-		control.node.setAttribute("aria-describedby", `${fieldId}-hint ${errorNode.id}`);
-		if (control.node.matches("input, select, textarea")) {
-			fieldData.required && control.node.setAttribute("aria-required", "true");
+		fieldControl.node.id = fieldId;
+		fieldControl.node.setAttribute("aria-labelledby", labelNode.id);
+		fieldControl.node.setAttribute("aria-describedby", `${fieldId}-hint ${errorNode.id}`);
+		if (fieldControl.node.matches("input, select, textarea")) {
+			fieldData.required && fieldControl.node.setAttribute("aria-required", "true");
 		} else {
-			control.node.setAttribute("role", "group");
+			fieldControl.node.setAttribute("role", "group");
 		}
 		if (fieldData.readOnly) {
-			for (const partNode of [control.node, ...control.node.querySelectorAll("*")]) {
+			for (const partNode of [fieldControl.node, ...fieldControl.node.querySelectorAll("*")]) {
 				if (partNode.matches("textarea, input:not([type=checkbox], [type=file])")) {
 					partNode.readOnly = true;
 				} else if (partNode.matches("input, select, button")) {
@@ -56,7 +56,7 @@ export class FieldGroup {
 				}
 			}
 		}
-		const rowNode = el("form-row", { "data-kind": fieldData.kind, class: fieldData.required ? "required" : null }, labelNode, control.node, el("form-hint", { id: `${fieldId}-hint` }, fieldData.hint), errorNode);
+		const rowNode = el("form-row", { "data-kind": fieldData.kind, class: fieldData.required ? "required" : null }, labelNode, fieldControl.node, el("form-hint", { id: `${fieldId}-hint` }, fieldData.hint), errorNode);
 		rowNode.addEventListener("input", () => {
 			this.#markField(fieldData.name, "");
 			this.#showFields();
@@ -67,32 +67,32 @@ export class FieldGroup {
 
 	/** A field with `when` is shown while the field it names is shown and has one of the values. That field is declared before it. */
 	#showFields() {
-		for (const fieldEntry of this.#fields.values()) {
+		for (const fieldEntry of this.#fieldEntries.values()) {
 			const showRule = fieldEntry.fieldData.when;
-			const askedEntry = showRule && this.#fields.get(showRule.field);
+			const askedEntry = showRule && this.#fieldEntries.get(showRule.field);
 			fieldEntry.isShown = !showRule || (askedEntry?.isShown === true && showRule.is.includes(this.#readField(askedEntry)));
-			if (fieldEntry.control) {
+			if (fieldEntry.fieldControl) {
 				this.nodes.get(fieldEntry.fieldData.name).hidden = !fieldEntry.isShown;
 			}
 		}
 	}
 
-	#readField({ fieldData, startValue, control }) {
-		return fieldData.hidden || fieldData.readOnly ? startValue : control.read();
+	#readField({ fieldData, startValue, fieldControl }) {
+		return fieldData.hidden || fieldData.readOnly ? startValue : fieldControl.read();
 	}
 
 	/** `faultCode` is a word of the stylesheet of the language, `faultText` a text of the service. Both empty: the field is right. */
 	#markField(fieldName, faultCode, faultText = "") {
-		const { control, errorNode } = this.#fields.get(fieldName);
+		const { fieldControl, errorNode } = this.#fieldEntries.get(fieldName);
 		errorNode.className = faultCode;
 		errorNode.textContent = faultText;
-		control.node.setAttribute("aria-invalid", String(faultCode !== "" || faultText !== ""));
+		fieldControl.node.setAttribute("aria-invalid", String(faultCode !== "" || faultText !== ""));
 	}
 
 	/** The values by field name. A field that is not shown has none. */
 	values() {
 		const groupValues = {};
-		for (const [fieldName, fieldEntry] of this.#fields) {
+		for (const [fieldName, fieldEntry] of this.#fieldEntries) {
 			const fieldValue = fieldEntry.isShown ? this.#readField(fieldEntry) : undefined;
 			if (fieldValue !== undefined) {
 				groupValues[fieldName] = fieldValue;
@@ -104,13 +104,13 @@ export class FieldGroup {
 	/** Mark every wrong field at itself. Returns whether all are right. */
 	check() {
 		let isRight = true;
-		for (const [fieldName, { fieldData, control, isShown }] of this.#fields) {
-			if (!isShown || !control || fieldData.readOnly) {
+		for (const [fieldName, { fieldData, fieldControl, isShown }] of this.#fieldEntries) {
+			if (!isShown || !fieldControl || fieldData.readOnly) {
 				continue;
 			}
-			const fieldValue = control.read();
+			const fieldValue = fieldControl.read();
 			const isEmpty = fieldValue === null || fieldValue === false || (typeof fieldValue === "string" && fieldValue.trim() === "") || (Array.isArray(fieldValue) && fieldValue.length === 0);
-			const faultCode = control.fault?.() || (fieldData.required && isEmpty ? "required" : "");
+			const faultCode = fieldControl.fault?.() || (fieldData.required && isEmpty ? "required" : "");
 			this.#markField(fieldName, faultCode);
 			isRight = isRight && faultCode === "";
 		}
@@ -121,7 +121,7 @@ export class FieldGroup {
 	refuse(faultTexts) {
 		const otherTexts = [];
 		for (const [fieldName, faultText] of Object.entries(faultTexts)) {
-			if (this.#fields.get(fieldName)?.isShown && this.nodes.has(fieldName)) {
+			if (this.#fieldEntries.get(fieldName)?.isShown && this.nodes.has(fieldName)) {
 				this.#markField(fieldName, "", faultText);
 			} else {
 				otherTexts.push(`${fieldName}: ${faultText}`);

@@ -7,7 +7,7 @@ export class Form {
 	/** The `<form>`, for the application to put on screen. */
 	node;
 
-	#group;
+	#fieldGroup;
 	#messageNode = el("form-message", { role: "alert" });
 	#commandList;
 	#sendValues;
@@ -15,32 +15,32 @@ export class Form {
 	/** What stands before a command that asks first: `{ commandName, reviewNode, wordGroup }`. */
 	#openReview = null;
 	#changeCount = 0;
-	#state = "open";
+	#formState = "open";
 	#isTouched = false;
 
 	/**
-	 * `declaration` is `{ id, title, fields, commands }`, as the service gives it.
+	 * `formData` is `{ id, title, fields, commands }`, as the service gives it.
 	 * `send(commandName, formValues)` does the work and returns a promise. It rejects with an Error that may carry `fields`: a text by field name.
 	 * `plan(planName, formValues)` gives what to show before a command that names a plan: an element or a list, or a promise of it.
 	 * `values` start the fields, as those of an earlier run. `templates` is a TemplateSet: `form-<id>` in it replaces the layout.
 	 * `controls` is `{ byName, byKind }`, and `records(collectionName)` gives the options of a field of the kind `record`.
 	 */
-	constructor(declaration, { send, plan, values = {}, templates = null, controls = {}, records = () => [] }) {
-		this.#sendValues = send;
-		this.#askPlan = plan;
-		this.#commandList = declaration.commands ?? [{ name: "confirm" }];
-		this.#group = new FieldGroup(declaration.fields, { controls, records }, values);
-		const commandNodes = this.#commandList.map(({ name, label, isDanger }) =>
-			el("button", { type: "submit", value: name, class: [label ? "" : `button-${name}`, isDanger ? "danger" : ""].filter(Boolean).join(" ") || null }, label));
+	constructor(formData, { send: sendValues, plan: askPlan, values: startValues = {}, templates: templateSet = null, controls: ownControls = {}, records: readRecords = () => [] }) {
+		this.#sendValues = sendValues;
+		this.#askPlan = askPlan;
+		this.#commandList = formData.commands ?? [{ name: "confirm" }];
+		this.#fieldGroup = new FieldGroup(formData.fields, { controls: ownControls, records: readRecords }, startValues);
+		const commandNodes = this.#commandList.map((commandData) =>
+			el("button", { type: "submit", value: commandData.name, class: [commandData.label ? "" : `button-${commandData.name}`, commandData.isDanger ? "danger" : ""].filter(Boolean).join(" ") || null }, commandData.label));
 		const freeNodes = new Map([
-			...[...this.#group.nodes].map(([fieldName, rowNode]) => [`form-field ${fieldName}`, rowNode]),
+			...[...this.#fieldGroup.nodes].map(([fieldName, rowNode]) => [`form-field ${fieldName}`, rowNode]),
 			["form-message", this.#messageNode],
 			["form-commands", el("form-commands", null, ...commandNodes)]
 		]);
-		const titleNode = declaration.title ? el("form-title", null, declaration.title) : null;
-		this.node = el("form", { novalidate: true, autocomplete: "off", "data-form": declaration.id });
-		if (templates?.has(`form-${declaration.id}`)) {
-			this.node.append(templates.get(`form-${declaration.id}`));
+		const titleNode = formData.title ? el("form-title", null, formData.title) : null;
+		this.node = el("form", { novalidate: true, autocomplete: "off", "data-form": formData.id });
+		if (templateSet?.has(`form-${formData.id}`)) {
+			this.node.append(templateSet.get(`form-${formData.id}`));
 			for (const placeNode of this.node.querySelectorAll("form-field, form-message, form-commands")) {
 				const placeKey = placeNode.matches("form-field") ? `form-field ${placeNode.getAttribute("name")}` : placeNode.localName;
 				placeNode.replaceWith(...(freeNodes.has(placeKey) ? [freeNodes.get(placeKey)] : []));
@@ -69,7 +69,7 @@ export class Form {
 
 	/** `open`, `busy` while a command is under way, `sent` once one has succeeded. */
 	get state() {
-		return this.#state;
+		return this.#formState;
 	}
 
 	/** Whether something is typed that no command has taken yet. A page asks it before it reloads. */
@@ -78,7 +78,7 @@ export class Form {
 	}
 
 	values() {
-		return this.#group.values();
+		return this.#fieldGroup.values();
 	}
 
 	/** Focus the first wrong field, or the first field where none is wrong. */
@@ -97,11 +97,11 @@ export class Form {
 	 * After a refusal or a broken connection everything typed stays, and the person may send it again.
 	 */
 	async submit(commandName) {
-		if (this.#state !== "open") {
+		if (this.#formState !== "open") {
 			return { isSent: false };
 		}
 		this.#messageNode.textContent = "";
-		if (!this.#group.check()) {
+		if (!this.#fieldGroup.check()) {
 			this.focus();
 			return { isSent: false };
 		}
@@ -117,14 +117,14 @@ export class Form {
 				await this.#showReview(commandData);
 				return { isSent: false };
 			}
-			const result = await this.#sendValues(commandName, this.values());
+			const sendResult = await this.#sendValues(commandName, this.values());
 			this.#isTouched = false;
 			this.#setState("sent");
-			return { isSent: true, result };
+			return { isSent: true, result: sendResult };
 		} catch (sendError) {
 			this.#setState("open");
 			this.#closeReview();
-			const otherTexts = this.#group.refuse(sendError.fields ?? {});
+			const otherTexts = this.#fieldGroup.refuse(sendError.fields ?? {});
 			this.#messageNode.textContent = (sendError.fields ? otherTexts : [sendError.detail ?? sendError.message]).join("\n");
 			sendError.fields && this.focus();
 			return { isSent: false };
@@ -158,7 +158,7 @@ export class Form {
 	}
 
 	#setState(newState) {
-		this.#state = newState;
+		this.#formState = newState;
 		this.node.dataset.state = newState;
 		this.node.setAttribute("aria-busy", String(newState === "busy"));
 		// not `disabled`, which would drop the focus from the button just pressed

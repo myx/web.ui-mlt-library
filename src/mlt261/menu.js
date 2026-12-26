@@ -10,7 +10,7 @@ export class MenuStack {
 	#openKeys;
 	#keepOpen;
 	#readMenus = () => [];
-	#cards = [];
+	#cardReaders = [];
 	#drawnText = null;
 
 	/**
@@ -24,7 +24,7 @@ export class MenuStack {
 		hostNode.addEventListener("click", (clickEvent) => {
 			const keyNode = clickEvent.target.closest("[data-menu-toggle]");
 			if (keyNode) {
-				this.#toggle(keyNode.dataset.menuToggle);
+				this.#toggleEntry(keyNode.dataset.menuToggle);
 			} else if (clickEvent.target.closest("[data-menu-back]")) {
 				this.back();
 			}
@@ -34,39 +34,39 @@ export class MenuStack {
 
 	/** How many cards stand over the stack. */
 	get depth() {
-		return this.#cards.length;
+		return this.#cardReaders.length;
 	}
 
 	/** `readMenus` returns the menus as they are now, the nearest first. It is asked again at every `draw`. */
 	show(readMenus) {
 		this.#readMenus = readMenus;
-		this.#cards = [];
+		this.#cardReaders = [];
 		this.draw();
 	}
 
 	/** One menu over the whole pane, with a way back. `readCard` returns it, or null once it is gone. */
 	openCard(readCard) {
-		this.#cards.push(readCard);
+		this.#cardReaders.push(readCard);
 		this.draw();
 		this.#hostNode.scrollTop = 0;
 	}
 
 	back() {
-		this.#cards.pop();
+		this.#cardReaders.pop();
 		this.draw();
 	}
 
 	/** Open an entry by its key, as `account/language`. */
 	open(entryKey) {
-		this.#openKeys.has(entryKey) || this.#toggle(entryKey);
+		this.#openKeys.has(entryKey) || this.#toggleEntry(entryKey);
 	}
 
 	/** Bring the pane up to date. Nothing is touched where nothing changed, and the focus and the scroll stay. */
 	draw() {
 		let cardMenu = null;
-		while (this.#cards.length > 0 && !cardMenu) {
-			cardMenu = this.#cards.at(-1)();
-			cardMenu || this.#cards.pop();
+		while (this.#cardReaders.length > 0 && !cardMenu) {
+			cardMenu = this.#cardReaders.at(-1)();
+			cardMenu || this.#cardReaders.pop();
 		}
 		const menuNodes = (cardMenu ? [cardMenu] : this.#readMenus().filter(Boolean)).map((menuData) => this.#buildMenu(menuData, cardMenu !== null));
 		const drawnText = menuNodes.map((menuNode) => menuNode.outerHTML).join("");
@@ -85,7 +85,7 @@ export class MenuStack {
 		return this.#hostNode.querySelector(`[data-menu-key="${CSS.escape(entryKey)}"]`);
 	}
 
-	#toggle(entryKey) {
+	#toggleEntry(entryKey) {
 		this.#openKeys.delete(entryKey) || this.#openKeys.add(entryKey);
 		this.#keepOpen([...this.#openKeys]);
 		this.draw();
@@ -147,7 +147,7 @@ export class MenuStack {
 			const keyNodes = [...this.#hostNode.querySelectorAll("[data-menu-key]")];
 			keyNodes[keyNodes.indexOf(focusedNode) + stepSize]?.focus();
 		} else if ((keyEvent.key === "ArrowRight" && isOpen === "false") || (keyEvent.key === "ArrowLeft" && isOpen === "true")) {
-			this.#toggle(focusedNode.dataset.menuToggle);
+			this.#toggleEntry(focusedNode.dataset.menuToggle);
 		} else if (keyEvent.key === "ArrowLeft") {
 			focusedNode.closest("menu-entries")?.parentNode.firstElementChild.focus();
 		} else {

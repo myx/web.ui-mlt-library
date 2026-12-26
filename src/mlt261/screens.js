@@ -11,24 +11,24 @@ export const PRIORITY = Object.freeze({
 });
 
 /** Wait for a node's own animations to finish, then remove it. Replaces a fixed timeout. */
-async function fadeAndRemove(node) {
-	node.classList.add("ui-disappear");
-	const animations = node.getAnimations ? node.getAnimations({ subtree: true }) : [];
-	if (animations.length > 0) {
-		await Promise.allSettled(animations.map((a) => a.finished));
+async function fadeAndRemove(screenNode) {
+	screenNode.classList.add("ui-disappear");
+	const nodeAnimations = screenNode.getAnimations ? screenNode.getAnimations({ subtree: true }) : [];
+	if (nodeAnimations.length > 0) {
+		await Promise.allSettled(nodeAnimations.map((nodeAnimation) => nodeAnimation.finished));
 	}
-	node.remove();
+	screenNode.remove();
 }
 
-function announce(node) {
-	node.classList.add("ui-appear");
-	const animations = node.getAnimations ? node.getAnimations({ subtree: true }) : [];
-	if (animations.length === 0) {
-		node.classList.remove("ui-appear");
+function announceNode(screenNode) {
+	screenNode.classList.add("ui-appear");
+	const nodeAnimations = screenNode.getAnimations ? screenNode.getAnimations({ subtree: true }) : [];
+	if (nodeAnimations.length === 0) {
+		screenNode.classList.remove("ui-appear");
 		return;
 	}
-	Promise.allSettled(animations.map((a) => a.finished)).then(() => {
-		node.classList.remove("ui-appear");
+	Promise.allSettled(nodeAnimations.map((nodeAnimation) => nodeAnimation.finished)).then(() => {
+		screenNode.classList.remove("ui-appear");
 	});
 }
 
@@ -78,11 +78,11 @@ export class ScreenAbstract {
 	}
 
 	/** Convenience: the plane owns the walk, so this forwards rather than implementing it. */
-	enter(plane) {
-		if (!plane) {
+	enter(ownerPlane) {
+		if (!ownerPlane) {
 			throw new TypeError(`mlt: ${this} cannot enter without a Plane`);
 		}
-		return plane.enter(this);
+		return ownerPlane.enter(this);
 	}
 
 	leave() {
@@ -106,13 +106,13 @@ export class ScreenAbstract {
 	}
 
 	/** Called by Plane. Attaches this screen's element; overridden where placement differs. */
-	insert(plane) {
-		plane.element.append(this.screen);
+	insert(ownerPlane) {
+		ownerPlane.element.append(this.screen);
 	}
 
 	/** Called by Plane once this screen is placed and is the current view. */
-	activate(plane) {
-		this.plane = plane;
+	activate(ownerPlane) {
+		this.plane = ownerPlane;
 		if (this.status === "initial") {
 			this.status = "ready";
 			this.onCreate();
@@ -135,19 +135,18 @@ export class ScreenAbstract {
 		if (!this.screen) {
 			return;
 		}
-		const allowed = this.viewElements;
-		const selector = "view-commands > button, header-side > button, view-text > span[name]";
-		for (const node of this.screen.querySelectorAll(selector)) {
-			node.mltName = node.mltName || node.getAttribute("name") || node.classList[0];
-			if (allowed && !allowed[node.mltName]) {
-				node.classList.add("ui-hide");
+		const allowedNames = this.viewElements;
+		for (const namedNode of this.screen.querySelectorAll("view-commands > button, header-side > button, view-text > span[name]")) {
+			namedNode.mltName = namedNode.mltName || namedNode.getAttribute("name") || namedNode.classList[0];
+			if (allowedNames && !allowedNames[namedNode.mltName]) {
+				namedNode.classList.add("ui-hide");
 			}
 		}
 	}
 
 	onEnter() {}
 
-	onEvent(command) {
+	onEvent(commandName) {
 		return undefined;
 	}
 
@@ -161,8 +160,8 @@ export class ScreenAbstract {
 		return this._focusedElement || null;
 	}
 
-	focusElement(node = null) {
-		this._focusedElement = node;
+	focusElement(focusNode = null) {
+		this._focusedElement = focusNode;
 		return this;
 	}
 
@@ -175,9 +174,9 @@ export class ScreenAbstract {
 export class ScreenFocuser extends ScreenAbstract {
 	focused = null;
 
-	constructor(templates) {
+	constructor(templateSet) {
 		super();
-		this.screen = templates.get("focus-plane");
+		this.screen = templateSet.get("focus-plane");
 	}
 
 	get priority() {
@@ -192,13 +191,13 @@ export class ScreenFocuser extends ScreenAbstract {
 		return "focuser";
 	}
 
-	insert(plane) {
-		(this.parent ? this.parent.screen : plane.element).append(this.screen);
+	insert(ownerPlane) {
+		(this.parent ? this.parent.screen : ownerPlane.element).append(this.screen);
 	}
 
 	onCreate() {
 		super.onCreate();
-		announce(this.screen);
+		announceNode(this.screen);
 		this.screen.addEventListener("click", () => {
 			this.parent && this.parent.focusElement(null);
 			this.plane && this.plane.checkContext();
@@ -216,12 +215,12 @@ export class ScreenFocuser extends ScreenAbstract {
 	}
 
 	checkFocused() {
-		const wanted = this.parent ? this.parent.focusedElement : null;
-		if (wanted === this.focused) {
+		const wantedElement = this.parent ? this.parent.focusedElement : null;
+		if (wantedElement === this.focused) {
 			return;
 		}
 		this.focused && this.focused.classList.remove("ui-focused", "-lt-focused");
-		this.focused = wanted;
+		this.focused = wantedElement;
 		this.focused && this.focused.classList.add("ui-focused", "-lt-focused");
 	}
 }
@@ -230,9 +229,9 @@ export class ScreenFocuser extends ScreenAbstract {
 export class ScreenBlocker extends ScreenAbstract {
 	focused = null;
 
-	constructor(templates) {
+	constructor(templateSet) {
 		super();
-		this.screen = templates.get("modal-plane");
+		this.screen = templateSet.get("modal-plane");
 	}
 
 	get priority() {
@@ -250,7 +249,7 @@ export class ScreenBlocker extends ScreenAbstract {
 	onCreate() {
 		super.onCreate();
 		this.checkFocused();
-		announce(this.screen);
+		announceNode(this.screen);
 	}
 
 	onEnter() {
@@ -264,14 +263,14 @@ export class ScreenBlocker extends ScreenAbstract {
 	}
 
 	checkFocused() {
-		const wanted = this.plane ? this.plane.focusedElement : null;
-		if (wanted === this.focused) {
+		const wantedElement = this.plane ? this.plane.focusedElement : null;
+		if (wantedElement === this.focused) {
 			return;
 		}
 		this.focused && this.focused.classList.remove("ui-exclusive");
-		this.screen.classList.toggle("ui-blocker-focused", Boolean(wanted));
-		this.screen.classList.toggle("ui-blocker-exclusive", Boolean(wanted));
-		this.focused = wanted;
+		this.screen.classList.toggle("ui-blocker-focused", Boolean(wantedElement));
+		this.screen.classList.toggle("ui-blocker-exclusive", Boolean(wantedElement));
+		this.focused = wantedElement;
 		this.focused && this.focused.classList.add("ui-exclusive");
 	}
 }
@@ -282,10 +281,10 @@ export class ScreenModal extends ScreenAbstract {
 	head = null;
 	body = null;
 
-	constructor(templates, templateName = "modal-center-box") {
+	constructor(templateSet, templateName = "modal-center-box") {
 		super();
-		this.templates = templates;
-		this.screen = templates.get(templateName);
+		this.templates = templateSet;
+		this.screen = templateSet.get(templateName);
 	}
 
 	get priority() {
@@ -300,34 +299,34 @@ export class ScreenModal extends ScreenAbstract {
 		return "screen-modal";
 	}
 
-	insert(plane) {
-		const below = this.parent;
-		if (below && below.isBlocker) {
-			this.blocker = below;
-			below.checkFocused();
+	insert(ownerPlane) {
+		const lowerScreen = this.parent;
+		if (lowerScreen && lowerScreen.isBlocker) {
+			this.blocker = lowerScreen;
+			lowerScreen.checkFocused();
 		} else {
-			const blocker = new ScreenBlocker(this.templates);
-			blocker.parent = below;
-			this.blocker = blocker;
-			this.parent = blocker;
-			plane.enter(blocker);
+			const newBlocker = new ScreenBlocker(this.templates);
+			newBlocker.parent = lowerScreen;
+			this.blocker = newBlocker;
+			this.parent = newBlocker;
+			ownerPlane.enter(newBlocker);
 		}
-		super.insert(plane);
+		super.insert(ownerPlane);
 	}
 
 	onCreate() {
 		super.onCreate();
 		this.head = this.screen.querySelector("modal-head");
 		this.body = this.screen.querySelector("modal-body");
-		for (const node of [this.screen, this.head]) {
-			node && node.classList.add(this.name);
+		for (const modalNode of [this.screen, this.head]) {
+			modalNode && modalNode.classList.add(this.name);
 		}
-		announce(this.screen);
+		announceNode(this.screen);
 	}
 
 	onEnter() {
-		const anchor = this.body && this.body.querySelector("a.-lt-modal-anchor");
-		anchor && anchor.focus();
+		const anchorNode = this.body && this.body.querySelector("a.-lt-modal-anchor");
+		anchorNode && anchorNode.focus();
 	}
 }
 
@@ -384,8 +383,8 @@ export class ScreenInitial extends ScreenFullView {
 
 	insert() {}
 
-	activate(plane) {
-		this.plane = plane;
+	activate(ownerPlane) {
+		this.plane = ownerPlane;
 		this.status = "active";
 		this.screen.classList.remove("ui-inactive");
 		return this;

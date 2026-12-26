@@ -25,19 +25,19 @@ function toBase64(byteArray) {
 export async function useStore(storeName, accessMode, makeRequest) {
 	const openRequest = indexedDB.open(storeName, 1);
 	openRequest.onupgradeneeded = () => openRequest.result.createObjectStore("keys");
-	const database = await new Promise((resolve, reject) => {
-		openRequest.onsuccess = () => resolve(openRequest.result);
-		openRequest.onerror = () => reject(openRequest.error);
+	const keyDatabase = await new Promise((resolveOpen, rejectOpen) => {
+		openRequest.onsuccess = () => resolveOpen(openRequest.result);
+		openRequest.onerror = () => rejectOpen(openRequest.error);
 	});
 	try {
-		return await new Promise((resolve, reject) => {
-			const transaction = database.transaction("keys", accessMode);
-			const storeRequest = makeRequest(transaction.objectStore("keys"));
-			transaction.oncomplete = () => resolve(storeRequest.result);
-			transaction.onabort = () => reject(transaction.error);
+		return await new Promise((resolveStore, rejectStore) => {
+			const storeTransaction = keyDatabase.transaction("keys", accessMode);
+			const storeRequest = makeRequest(storeTransaction.objectStore("keys"));
+			storeTransaction.oncomplete = () => resolveStore(storeRequest.result);
+			storeTransaction.onabort = () => rejectStore(storeTransaction.error);
 		});
 	} finally {
-		database.close();
+		keyDatabase.close();
 	}
 }
 
@@ -66,8 +66,8 @@ export class SshKey {
 		const messageDigest = new Uint8Array(await crypto.subtle.digest("SHA-512", textEncoder.encode(messageText)));
 		const signedParts = [namespaceName, "", "sha512"];
 		const magicBytes = textEncoder.encode("SSHSIG");
-		const signature = await this.signBytes(Uint8Array.of(...magicBytes, ...packParts(...signedParts, messageDigest)));
-		return toBase64(Uint8Array.of(...magicBytes, ...packParts(1, this.#publicBlob, ...signedParts, signature)));
+		const keySignature = await this.signBytes(Uint8Array.of(...magicBytes, ...packParts(...signedParts, messageDigest)));
+		return toBase64(Uint8Array.of(...magicBytes, ...packParts(1, this.#publicBlob, ...signedParts, keySignature)));
 	}
 }
 
@@ -75,13 +75,13 @@ export class SshKey {
  * Sign in with a key of either kind: the challenge of the service, then the proof.
  * The text that is signed is built here from its known fields, so a service cannot have any other text signed.
  */
-export async function signInWithKey(transport, sshKey, providerName = "key") {
-	const { arguments: challengeData } = await transport.ask("sign-in-challenge", { provider: providerName });
-	const fingerprint = await sshKey.fingerprint();
-	const proofFields = [challengeData.session, challengeData.nonce, fingerprint, challengeData.rig];
+export async function signInWithKey(frameTransport, sshKey, providerName = "key") {
+	const { arguments: challengeData } = await frameTransport.ask("sign-in-challenge", { provider: providerName });
+	const keyFingerprint = await sshKey.fingerprint();
+	const proofFields = [challengeData.session, challengeData.nonce, keyFingerprint, challengeData.rig];
 	if (!proofFields.every((fieldText) => /^[A-Za-z0-9.:_/+=-]+$/.test(fieldText))) {
 		throw new TypeError("mlt: the challenge has a wrong field");
 	}
-	const signature = await sshKey.sign(PROOF_NAMESPACE, `rig-client-auth 1\n${proofFields.join("\n")}\n`);
-	return transport.ask("sign-in-verify", { provider: providerName, nonce: challengeData.nonce, fingerprint, signature });
+	const proofSignature = await sshKey.sign(PROOF_NAMESPACE, `rig-client-auth 1\n${proofFields.join("\n")}\n`);
+	return frameTransport.ask("sign-in-verify", { provider: providerName, nonce: challengeData.nonce, fingerprint: keyFingerprint, signature: proofSignature });
 }

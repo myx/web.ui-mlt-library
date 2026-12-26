@@ -26,7 +26,7 @@ function isSame(oneValue, otherValue) {
  */
 export class Model extends EventTarget {
 	#keyFields;
-	#collections = new Map();
+	#recordMaps = new Map();
 	#changedKeys = null;
 
 	/** `keyFields` names the key of a collection where it is not `id`: `{ people: "address" }`. */
@@ -37,24 +37,24 @@ export class Model extends EventTarget {
 
 	/** The records of a collection, in their order. A collection nobody filled is empty. */
 	all(collectionName) {
-		return [...(this.#collections.get(collectionName)?.values() ?? [])];
+		return [...(this.#recordMaps.get(collectionName)?.values() ?? [])];
 	}
 
 	/** One record, or null. */
 	get(collectionName, recordKey) {
-		return this.#collections.get(collectionName)?.get(String(recordKey)) ?? null;
+		return this.#recordMaps.get(collectionName)?.get(String(recordKey)) ?? null;
 	}
 
 	/** Replace the whole model, as a new session does. A collection that `collectionData` does not name becomes empty. */
 	load(collectionData) {
-		for (const collectionName of new Set([...this.#collections.keys(), ...Object.keys(collectionData)])) {
+		for (const collectionName of new Set([...this.#recordMaps.keys(), ...Object.keys(collectionData)])) {
 			this.fill(collectionName, collectionData[collectionName] ?? []);
 		}
 	}
 
 	/** Replace one collection, in the order given. */
 	fill(collectionName, recordList) {
-		const oldRecords = this.#collection(collectionName);
+		const oldRecords = this.#recordsOf(collectionName);
 		const newRecords = new Map();
 		for (const recordData of recordList) {
 			const recordKey = this.#keyOf(collectionName, recordData);
@@ -68,7 +68,7 @@ export class Model extends EventTarget {
 		[...oldRecords.keys()].forEach((recordKey, recordIndex) => {
 			newOrder[recordIndex] === recordKey || this.#noteChange(collectionName, recordKey);
 		});
-		this.#collections.set(collectionName, newRecords);
+		this.#recordMaps.set(collectionName, newRecords);
 	}
 
 	/** Add a record, or merge the given fields into it. A field that is not given stays. */
@@ -79,23 +79,23 @@ export class Model extends EventTarget {
 		if (oldRecord !== null && isSame(oldRecord, newRecord)) {
 			return oldRecord;
 		}
-		this.#collection(collectionName).set(recordKey, Object.freeze(newRecord));
+		this.#recordsOf(collectionName).set(recordKey, Object.freeze(newRecord));
 		this.#noteChange(collectionName, recordKey);
 		return newRecord;
 	}
 
 	/** Remove a record. Returns whether there was one. */
 	drop(collectionName, recordKey) {
-		const wasThere = this.#collection(collectionName).delete(String(recordKey));
+		const wasThere = this.#recordsOf(collectionName).delete(String(recordKey));
 		wasThere && this.#noteChange(collectionName, String(recordKey));
 		return wasThere;
 	}
 
-	#collection(collectionName) {
-		if (!this.#collections.has(collectionName)) {
-			this.#collections.set(collectionName, new Map());
+	#recordsOf(collectionName) {
+		if (!this.#recordMaps.has(collectionName)) {
+			this.#recordMaps.set(collectionName, new Map());
 		}
-		return this.#collections.get(collectionName);
+		return this.#recordMaps.get(collectionName);
 	}
 
 	#keyOf(collectionName, recordData) {

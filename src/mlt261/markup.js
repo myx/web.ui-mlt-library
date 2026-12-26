@@ -1,73 +1,69 @@
 // Two authoring paths, deliberately different: `html` for static chrome, el/text for data. See README.
 
-const STATIC_SOURCES = new WeakSet();
-const PARSED = new WeakMap();
+const PARSED_TEMPLATES = new WeakMap();
 
-let policy = null;
+let trustedPolicy = null;
 
 /**
  * Trusted Types policy, when the engine has them. Chromium enforces, Safari does not,
  * so a violation is loud on Chromium and silent on Safari -- Chromium is the detector.
  */
-export function installTrustedTypes(name = "mlt-chrome") {
-	if (policy || typeof self.trustedTypes === "undefined") {
-		return policy;
+export function installTrustedTypes(policyName = "mlt-chrome") {
+	if (trustedPolicy || typeof self.trustedTypes === "undefined") {
+		return trustedPolicy;
 	}
-	policy = self.trustedTypes.createPolicy(name, {
-		createHTML(source) {
+	trustedPolicy = self.trustedTypes.createPolicy(policyName, {
+		createHTML(sourceText) {
 			throw new TypeError("mlt: createHTML is not a public path; use html`` or el()");
 		}
 	});
-	return policy;
+	return trustedPolicy;
 }
 
 /**
  * Static-only tagged template for library-authored chrome.
  * Any interpolation throws: that keeps the invariant greppable (`no ${ inside html``).
  */
-export function html(strings, ...values) {
-	if (values.length > 0) {
+export function html(templateStrings, ...insertedValues) {
+	if (insertedValues.length > 0) {
 		throw new TypeError(
 			"mlt: html`` takes no interpolation -- build data-bearing DOM with el()/text() instead"
 		);
 	}
-	if (!Array.isArray(strings) || !Array.isArray(strings.raw)) {
+	if (!Array.isArray(templateStrings) || !Array.isArray(templateStrings.raw)) {
 		throw new TypeError("mlt: html`` is a tag function, call it as html`<x></x>`");
 	}
-	let parsed = PARSED.get(strings);
-	if (parsed === undefined) {
-		const source = strings.raw[0];
-		STATIC_SOURCES.add(strings);
-		const template = document.createElement("template");
-		template.innerHTML = source;
-		parsed = template;
-		PARSED.set(strings, parsed);
+	let parsedTemplate = PARSED_TEMPLATES.get(templateStrings);
+	if (parsedTemplate === undefined) {
+		parsedTemplate = document.createElement("template");
+		parsedTemplate.innerHTML = templateStrings.raw[0];
+		PARSED_TEMPLATES.set(templateStrings, parsedTemplate);
 	}
-	return document.importNode(parsed.content, true);
+	return document.importNode(parsedTemplate.content, true);
 }
 
 /** A Text node. No markup context exists here, so nothing needs escaping. */
-export function text(value) {
-	return document.createTextNode(value === null || value === undefined ? "" : String(value));
+export function text(shownValue) {
+	return document.createTextNode(shownValue === null || shownValue === undefined ? "" : String(shownValue));
 }
 
 /** Replace a node's content with one text node. The only supported way to show data text. */
-export function setText(node, value) {
-	node.textContent = value === null || value === undefined ? "" : String(value);
-	return node;
+export function setText(targetNode, shownValue) {
+	targetNode.textContent = shownValue === null || shownValue === undefined ? "" : String(shownValue);
+	return targetNode;
 }
 
-function appendChild(node, child) {
-	if (child === null || child === undefined || child === false) {
+function appendChild(targetNode, childContent) {
+	if (childContent === null || childContent === undefined || childContent === false) {
 		return;
 	}
-	if (Array.isArray(child)) {
-		for (const one of child) {
-			appendChild(node, one);
+	if (Array.isArray(childContent)) {
+		for (const childPart of childContent) {
+			appendChild(targetNode, childPart);
 		}
 		return;
 	}
-	node.append(child instanceof Node ? child : text(child));
+	targetNode.append(childContent instanceof Node ? childContent : text(childContent));
 }
 
 const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "poster", "xlink:href"]);
@@ -77,79 +73,79 @@ const SAFE_SCHEMES = new Set(["https:", "mailto:", "tel:"]);
  * Reject javascript:/data: before they reach a URL-bearing attribute.
  * Relative values resolve against the document and are kept.
  */
-export function safeUrl(value) {
-	const raw = String(value === null || value === undefined ? "" : value).trim();
-	if (raw === "") {
+export function safeUrl(addressValue) {
+	const addressText = String(addressValue === null || addressValue === undefined ? "" : addressValue).trim();
+	if (addressText === "") {
 		return null;
 	}
-	let parsed;
+	let parsedUrl;
 	try {
-		parsed = new URL(raw, document.baseURI);
+		parsedUrl = new URL(addressText, document.baseURI);
 	} catch {
 		return null;
 	}
-	return SAFE_SCHEMES.has(parsed.protocol) ? parsed.href : null;
+	return SAFE_SCHEMES.has(parsedUrl.protocol) ? parsedUrl.href : null;
 }
 
 /**
  * Build an element. Attributes go through setAttribute, children through text nodes --
  * there is no markup context anywhere in this function, by construction.
  */
-export function el(tagName, props = null, ...children) {
-	const node = document.createElement(tagName);
-	if (props) {
-		for (const [key, value] of Object.entries(props)) {
-			if (value === null || value === undefined || value === false) {
+export function el(tagName, nodeProps = null, ...childList) {
+	const madeNode = document.createElement(tagName);
+	if (nodeProps) {
+		for (const [propName, propValue] of Object.entries(nodeProps)) {
+			if (propValue === null || propValue === undefined || propValue === false) {
 				continue;
 			}
-			if (key === "class") {
-				node.className = String(value);
-			} else if (key === "dataset") {
-				Object.assign(node.dataset, value);
-			} else if (key === "style" && typeof value === "object") {
-				for (const [prop, v] of Object.entries(value)) {
-					node.style.setProperty(prop, String(v));
+			if (propName === "class") {
+				madeNode.className = String(propValue);
+			} else if (propName === "dataset") {
+				Object.assign(madeNode.dataset, propValue);
+			} else if (propName === "style" && typeof propValue === "object") {
+				for (const [styleName, styleValue] of Object.entries(propValue)) {
+					madeNode.style.setProperty(styleName, String(styleValue));
 				}
-			} else if (key.startsWith("on") && typeof value === "function") {
-				node.addEventListener(key.slice(2).toLowerCase(), value);
-			} else if (URL_ATTRIBUTES.has(key)) {
-				const url = safeUrl(value);
-				if (url !== null) {
-					node.setAttribute(key, url);
+			} else if (propName.startsWith("on") && typeof propValue === "function") {
+				madeNode.addEventListener(propName.slice(2).toLowerCase(), propValue);
+			} else if (URL_ATTRIBUTES.has(propName)) {
+				const safeAddress = safeUrl(propValue);
+				if (safeAddress !== null) {
+					madeNode.setAttribute(propName, safeAddress);
 				}
-			} else if (value === true) {
-				node.setAttribute(key, "");
+			} else if (propValue === true) {
+				madeNode.setAttribute(propName, "");
 			} else {
-				node.setAttribute(key, String(value));
+				madeNode.setAttribute(propName, String(propValue));
 			}
 		}
 	}
-	for (const child of children) {
-		appendChild(node, child);
+	for (const childContent of childList) {
+		appendChild(madeNode, childContent);
 	}
-	return node;
+	return madeNode;
 }
 
 /** A DocumentFragment holding the given children. */
-export function frag(...children) {
-	const f = document.createDocumentFragment();
-	for (const child of children) {
-		appendChild(f, child);
+export function frag(...childList) {
+	const madeFragment = document.createDocumentFragment();
+	for (const childContent of childList) {
+		appendChild(madeFragment, childContent);
 	}
-	return f;
+	return madeFragment;
 }
 
 /** Replace a node's children in one operation. */
-export function replaceChildren(node, ...children) {
-	node.replaceChildren();
-	for (const child of children) {
-		appendChild(node, child);
+export function replaceChildren(targetNode, ...childList) {
+	targetNode.replaceChildren();
+	for (const childContent of childList) {
+		appendChild(targetNode, childContent);
 	}
-	return node;
+	return targetNode;
 }
 
 /** Remove a node from its parent, tolerating a detached or null node. */
-export function removeNode(node) {
-	node && node.remove();
-	return node;
+export function removeNode(targetNode) {
+	targetNode && targetNode.remove();
+	return targetNode;
 }

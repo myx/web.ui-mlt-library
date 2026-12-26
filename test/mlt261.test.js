@@ -378,6 +378,19 @@ const testCases = {
 		}
 	},
 
+	async "styles: of swaps that overlap the last one holds, with one stylesheet left"() {
+		const quickChannel = new StyleChannel({
+			id: "testQuickCss",
+			href: (styleName) => `../src/mlt261/mlt-look-normal.css?${styleName}`,
+			names: ["first", "second", "third"]
+		});
+		await Promise.all(["first", "second", "third", "second"].map((styleName) => quickChannel.apply(styleName)));
+		const leftLinks = [...document.querySelectorAll("[id^=testQuickCss]")];
+		leftLinks.forEach((leftLink) => leftLink.remove());
+		assertEqual(leftLinks.map((leftLink) => leftLink.getAttribute("href").split("?")[1]).join(" "), "second", "stylesheet links");
+		assertEqual(quickChannel.current, "second", "current style");
+	},
+
 	async "styles: a failed swap keeps the old stylesheet"() {
 		const swapChannel = new StyleChannel({
 			id: "testSwapCss",
