@@ -26,12 +26,13 @@ export const BLOCK_KINDS = {
 	/** A field is a pair of name and value, or a declaration as a form takes it, with its value in `values`. */
 	record: (blockData, blockPath, blockTools) => el("dl", null, ...blockData.fields.map((fieldEntry, fieldIndex) => {
 		const [fieldData, fieldValue] = Array.isArray(fieldEntry) ? [{ label: fieldEntry[0] }, fieldEntry[1]] : [fieldEntry, blockData.values?.[fieldEntry.name] ?? fieldEntry.value];
-		return !fieldData.hidden && [el("dt", null, fieldLabel(fieldData)), el("dd", null, placedNode(fieldValue, fieldData, `${blockPath}/${fieldIndex}`, blockTools))];
+		const valueContent = !fieldData.hidden && placedNode(fieldValue, fieldData, `${blockPath}/${fieldIndex}`, blockTools);
+		return !fieldData.hidden && (valueContent || !fieldValue?.kind) && [el("dt", null, fieldLabel(fieldData)), el("dd", null, valueContent)];
 	})),
 
 	/** A column is a name, or a declaration as a form takes it. A row is a list of cells, or `{ cells, menu }`, where `cells` may name the columns. */
 	table(blockData, blockPath, blockTools) {
-		const hasMenus = blockData.rows.some((tableRow) => tableRow.menu?.length), columnList = blockData.columns?.map((columnData) => typeof columnData === "object" ? columnData : { label: columnData });
+		const menuNodes = blockData.rows.map((tableRow, rowIndex) => (tableRow.menu?.length ? blockTools.menuNode(`${blockPath}/${rowIndex}`, tableRow) : null)), hasMenus = menuNodes.some(Boolean), columnList = blockData.columns?.map((columnData) => typeof columnData === "object" ? columnData : { label: columnData });
 		const drawCell = (cellValue, columnData, cellPath) => !columnData.hidden && el("td", { "data-column": fieldLabel(columnData), "data-kind": columnData.kind }, placedNode(cellValue, columnData, cellPath, blockTools));
 		return el("block-table", null, el("table", null,
 			columnList && el("thead", null, el("tr", null, ...columnList.map((columnData) => !columnData.hidden && el("th", { "data-kind": columnData.kind }, fieldLabel(columnData))), hasMenus && el("th"))),
@@ -39,19 +40,29 @@ export const BLOCK_KINDS = {
 				const rowCells = tableRow.cells ?? tableRow, cellValues = Array.isArray(rowCells) ? rowCells : columnList.map((columnData) => rowCells[columnData.name]);
 				return el("tr", null,
 					...cellValues.map((cellValue, cellIndex) => drawCell(cellValue, columnList?.[cellIndex] ?? {}, `${blockPath}/${rowIndex}/${cellIndex}`)),
-					hasMenus && el("td", { class: "row-menu" }, tableRow.menu?.length ? blockTools.menuNode(`${blockPath}/${rowIndex}`, tableRow) : null));
+					hasMenus && el("td", { class: "row-menu" }, menuNodes[rowIndex]));
 			}))));
 	},
 
-	menu: (blockData, blockPath, blockTools) => el("block-items", null, ...blockData.items.map((menuItem, itemIndex) => blockTools.itemNode(menuItem, `${blockPath}/${itemIndex}`))),
+	menu(blockData, blockPath, blockTools) {
+		const itemNodes = blockData.items.map((menuItem, itemIndex) => blockTools.itemNode(menuItem, `${blockPath}/${itemIndex}`));
+		return itemNodes.some(Boolean) ? el("block-items", null, ...itemNodes) : null;
+	},
 
 	/** With no name it does not fold. */
-	form: (blockData, blockPath, blockTools) => blockData.name ? el("details", { open: !blockData.isFolded }, el("summary", null, blockData.name), blockTools.formNode(blockData, blockPath)) : blockTools.formNode(blockData, blockPath),
+	form(blockData, blockPath, blockTools) {
+		const formNode = blockTools.formNode(blockData, blockPath);
+		return formNode && blockData.name ? el("details", { open: !blockData.isFolded }, el("summary", null, blockData.name), formNode) : formNode;
+	},
 
 	/** Several offers, each a block. The browser closes the open one as a person opens another. */
 	select(blockData, blockPath, blockTools) {
 		choiceNumber += 1;
-		return blockData.options.map((offerData, offerIndex) => el("details", { name: `mlt-select-${choiceNumber}`, open: offerData.isOpen }, el("summary", null, offerData.name), blockNode(offerData.block, `${blockPath}/${offerIndex}`, blockTools)));
+		const detailName = `mlt-select-${choiceNumber}`, offerNodes = blockData.options.map((offerData, offerIndex) => {
+			const innerNode = blockNode(offerData.block, `${blockPath}/${offerIndex}`, blockTools);
+			return innerNode && el("details", { name: detailName, open: offerData.isOpen }, el("summary", null, offerData.name), innerNode);
+		});
+		return offerNodes.some(Boolean) ? offerNodes : null;
 	},
 
 	figures: (blockData) => el("dl", null, ...blockData.items.map((figureData) => el("div", { "data-state": figureData.state },
@@ -67,9 +78,10 @@ export const BLOCK_KINDS = {
 	}
 };
 
-/** One block on screen: the drawing of the application for its `id`, then for its kind, then the one here. A kind nobody knows shows the text it carries, so a newer service stays readable. */
+/** One block on screen: the drawing of the application for its `id`, then for its kind, then the one here. A kind nobody knows shows the text it carries, so a newer service stays readable. Null where the drawing gives null. */
 export function blockNode(blockData, blockPath, blockTools) {
 	const { byId = {}, byKind } = blockTools.drawings ?? {}, kindTable = { ...BLOCK_KINDS, ...byKind };
 	const drawNode = Object.hasOwn(byId, blockData.id) ? byId[blockData.id] : Object.hasOwn(kindTable, blockData.kind) ? kindTable[blockData.kind] : BLOCK_KINDS.text;
-	return el("view-block", { "data-kind": blockData.kind, "data-id": blockData.id }, blockData.title && el("h2", null, blockData.title), drawNode(blockData, blockPath, blockTools));
+	const drawnContent = drawNode(blockData, blockPath, blockTools);
+	return drawnContent && el("view-block", { "data-kind": blockData.kind, "data-id": blockData.id }, blockData.title && el("h2", null, blockData.title), drawnContent);
 }

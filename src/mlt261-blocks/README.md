@@ -77,6 +77,8 @@ The library knows no command. The application makes what a person presses:
 | `formNode` | A `form` | The block, and its path |
 | `drawings` | Optional. `{ byId, byKind }`: the application's own drawings, by the `id` of a block or by a kind | The block, its path and the tools. An `id` goes before a kind, and both before the library's own |
 
+Each may give `null`, for an answer that is there to be read alone. The entry it stands for is then left out whole: the block, its field in a `record`, its offer in a `select`, the column of menus in a `table`. `blockNode` gives `null` for a block with nothing left in it.
+
 A path names one place in the answer. A block inside another adds its place to the path of the outer one:
 
 | Inside | Path of the inner block |

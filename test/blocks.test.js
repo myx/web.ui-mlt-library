@@ -135,6 +135,18 @@ const testCases = {
 		assertEqual(rowMenus.sort(), [["4/0", "Off"], ["4/0/1/0", "Mend"]], "the menus");
 	},
 
+	"what the application gives no node for leaves nothing behind"() {
+		const readTools = { itemNode: () => null, menuNode: () => null, formNode: () => null }, lampMenu = { kind: "menu", items: [{ name: "Off" }] }, lampForm = { kind: "form", name: "Add", command: "add" };
+		assertEqual([lampMenu, lampForm, { kind: "select", options: [{ name: "Add", block: lampForm }] }].map((blockData) => blockNode(blockData, 4, readTools)), [null, null, null], "a menu, a form and a choice of forms");
+		assertEqual(textsOf(drawBlock({ kind: "select", options: [{ name: "Add", block: lampForm }, { name: "Rules", block: { kind: "text", text: "None" } }] }, readTools), "summary"), ["Rules"], "a choice with a text in it");
+		const recordNode = drawBlock({ kind: "record", fields: [["Lamp", "Hall"], ["Note", null], ["Act", lampMenu]] }, readTools);
+		assertEqual([textsOf(recordNode, "dt"), textsOf(recordNode, "dd")], [["Lamp", "Note"], ["Hall", ""]], "a view, where an empty value stays");
+		assertEqual(drawBlock({ kind: "table", columns: ["Lamp"], rows: [{ cells: ["Hall"], menu: [{ name: "Off" }] }] }, readTools).querySelectorAll("th, td").length, 2, "a table with no column for menus");
+		const oneTools = { ...testTools, itemNode: (menuItem) => (menuItem.name === "Off" ? null : el("button", null, menuItem.name)), menuNode: (rowPath) => (rowPath === "4/0" ? null : el("button")) };
+		assertEqual(textsOf(drawBlock({ kind: "menu", items: [{ name: "On" }, { name: "Off" }] }, oneTools), "button"), ["On"], "a menu with one item left");
+		assertEqual(drawBlock({ kind: "table", columns: ["Lamp"], rows: [{ cells: ["Hall"], menu: [{ name: "Off" }] }, { cells: ["Office"], menu: [{ name: "On" }] }] }, oneTools).querySelectorAll("td.row-menu").length, 2, "a table with one menu left");
+	},
+
 	"a view of the application replaces one block by its id, nested or not, and no other"() {
 		const drawings = { byId: { "lamp-state": (blockData, blockPath) => el("b", null, `${blockPath} ${blockData.text}`) } }, blockTools = { ...testTools, drawings };
 		const stateBlock = { kind: "text", id: "lamp-state", title: "State", text: "on" };
