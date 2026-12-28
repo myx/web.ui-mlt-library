@@ -1,0 +1,6 @@
+/* heads: the head of a block has the tone of its kind, as the head of a menu has */
+@layer mlt.look.colour {
+	index-header, :is(.card, .card > view-block:first-child) > h2 { color: #111; background-color: var(--menu-tone, #0bc); }
+	index-header > small { background-color: rgb(255 255 255 / .45); }
+	index-menu > button[data-i]:hover:not([aria-pressed=true]) { color: light-dark(var(--tint-ink, #005), #fff); background-color: light-dark(var(--tint, #e5e5e5), color-mix(in srgb, var(--tint, #e5e5e5) 28%, #1c1f29)); }
+}

@@ -109,8 +109,8 @@ const testCases = {
 			[{ kind: "flag", label: "Lit" }, true, '<input type="checkbox" disabled="" checked="" aria-label="Lit">'], [{ kind: "flag", name: "lit" }, false, '<input type="checkbox" disabled="" aria-label="lit">'],
 			[{ kind: "choice", options: lampOptions }, "h", "Hall"], [{ kind: "choice", options: lampOptions }, "Office", "Office"], [{ kind: "choice", options: lampOptions }, "gone", "gone"], [{ kind: "record", collection: "lamps" }, "h", "h"],
 			[{ kind: "several", options: lampOptions }, ["h", "Office"], "Hall, Office"], [{ kind: "list" }, ["a", 1200], "a, 1,200"], [{ kind: "list" }, [], ""],
-			[{ kind: "link" }, "https://example.org/a", '<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">https://example.org/a</a>'],
-			[{ kind: "link" }, { address: "https://example.org/a", name: "Lamp <b>" }, '<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">Lamp &lt;b&gt;</a>'],
+			[{ kind: "link" }, "https://example.org/a", '<a href="https://example.org/a" rel="noreferrer">https://example.org/a</a>'],
+			[{ kind: "link" }, { address: "https://example.org/a", name: "Lamp <b>" }, '<a href="https://example.org/a" rel="noreferrer">Lamp &lt;b&gt;</a>'],
 			[{ kind: "link" }, { address: "javascript:alert(1)", name: "Lamp" }, '<span title="javascript:alert(1)">Lamp</span>'],
 			[{ kind: "code" }, "a <b>", "<code>a &lt;b&gt;</code>"],
 			[{ kind: "bytes" }, 512, "512 byte"], [{ kind: "bytes" }, 1500, "1.5 kB"], [{ kind: "bytes" }, 999999, "1 MB"], [{ kind: "bytes" }, 2e18, "2,000 PB"], [{ kind: "bytes" }, "many", "many"],
@@ -196,14 +196,29 @@ const testCases = {
 		}
 	},
 
+	async "plane: what waits outside it never moves it when it is brought in sight"() {
+		const layoutLink = await addLayout();
+		const testedPlane = createPlane();
+		const outsideNode = el("div", { style: "position: absolute; inset-inline-start: 100%; inline-size: 200px; block-size: 20px;" });
+		testedPlane.element.append(outsideNode);
+		try {
+			outsideNode.scrollIntoView({ block: "nearest", inline: "center" });
+			assertEqual(testedPlane.element.scrollLeft, 0, "how far the plane was moved");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	/** The rule is read, and not its effect: a machine may ask for less motion, and then there is none to see. */
-	async "styles: a box shrinks as it closes, where motion is wanted"() {
+	async "styles: a box grows as it opens and shrinks as it closes, where motion is wanted"() {
 		const layoutLink = await addLayout();
 		try {
 			const motionRules = [...layoutLink.sheet.cssRules].filter((layerRule) => layerRule.name === "mlt.motion").flatMap((layerRule) => [...layerRule.cssRules]);
-			const closingRule = motionRules.filter((mediaRule) => mediaRule.media?.mediaText === "(prefers-reduced-motion: no-preference)").flatMap((mediaRule) => [...mediaRule.cssRules]).find((styleRule) => styleRule.selectorText === "modal-screen.ui-disappear");
-			assertEqual(closingRule?.style.animationName, "mlt-shrink", "the motion of a closing box");
-			assertEqual(motionRules.some((frameRule) => frameRule.name === "mlt-shrink"), true, "its frames");
+			const wantedRules = motionRules.filter((mediaRule) => mediaRule.media?.mediaText === "(prefers-reduced-motion: no-preference)").flatMap((mediaRule) => [...mediaRule.cssRules]);
+			for (const [stateClass, frameName] of [["ui-appear", "mlt-grow"], ["ui-disappear", "mlt-shrink"]]) {
+				assertEqual(wantedRules.find((styleRule) => styleRule.selectorText === `modal-screen.${stateClass}`)?.style.animationName, frameName, `the motion of a box with ${stateClass}`);
+				assertEqual(motionRules.some((frameRule) => frameRule.name === frameName), true, `the frames of ${frameName}`);
+			}
 		} finally {
 			layoutLink.remove();
 		}
@@ -359,6 +374,24 @@ const testCases = {
 		menuList.unshift({ id: "window", blocks: [[{ id: "close" }]] });
 		menu.draw();
 		assertEqual([document.activeElement === key("account/leave"), hostNode.scrollTop].join(), "true,30", "focus and scroll");
+	},
+
+	"menu: a redraw keeps every element that stands for the same thing"() {
+		const menuList = TWO_MENUS();
+		const { menu, hostNode, key } = createMenu(menuList);
+		const [homeNode, leaveNode, leaveSection] = [key("index/home"), key("account/leave"), key("account/leave").closest("menu-section")];
+		menuList.unshift({ id: "window", blocks: [[{ id: "close" }]] });
+		menuList[1].blocks[0].push({ id: "added", label: "Added" });
+		menuList[1].blocks[0][0].isPressed = true;
+		menuList[1].blocks[0].splice(1, 1);
+		menu.draw();
+		menu.open("account/language");
+		assertEqual([key("index/home") === homeNode, key("account/leave") === leaveNode, leaveNode.closest("menu-section") === leaveSection].join(), "true,true,true", "same elements");
+		assertEqual(homeNode.getAttribute("aria-pressed"), "true", "what changed in a kept element");
+		assertEqual(hostNode.innerHTML, createMenu(menuList, { openKeys: ["account/language"] }).hostNode.innerHTML, "the pane, as drawn anew");
+		menuList.splice(0, 2);
+		menu.draw();
+		assertEqual([hostNode.children.length, hostNode.firstElementChild === leaveSection].join(), "1,true", "what is left");
 	},
 
 	"menu: a card takes the whole pane, goes back, and leaves when its subject is gone"() {

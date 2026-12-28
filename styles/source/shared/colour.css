@@ -27,12 +27,12 @@
 	menu-head { background-color: rgb(0 0 0 / .28); }
 	pane-block, .card, .tile, modal-screen { color: var(--ui-ink); background-color: var(--ui-raised); }
 	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { color: var(--ui-command-ink); background-color: var(--ui-command); }
-	:is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover { color: var(--ui-ink); background-color: var(--ui-raised); border-color: var(--ui-line); }
+	@media (hover: hover) { :is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover { color: var(--ui-ink); background-color: var(--ui-raised); border-color: var(--ui-line); } }
 	:is(.command, menu-block button).danger, :is(view-commands, form-commands) > button.danger { color: var(--ui-bad); background-color: var(--ui-bad-back); }
 	:is(view-commands > .main, form-commands > button[type=submit]:not(.danger)) { color: var(--ui-main-ink); background-color: var(--ui-main); }
 	index-header { color: var(--ui-title); background-color: var(--ui-back); }
 	index-menu > button[aria-pressed=true] { color: var(--ui-main-ink); background-color: var(--ui-main); } index-menu > button:hover:not([aria-pressed=true]) { background-color: var(--ui-sunken); }
 	.tile[aria-pressed=true] { background-color: var(--ui-pick); }
 	.log { background-color: var(--ui-sunken); } view-block p[data-level=error] { color: var(--ui-bad); } view-block p[data-level=warn] { color: var(--ui-ask); } .typed > b { color: var(--ui-ok); }
-	.state { color: var(--ui-calm); background-color: var(--ui-calm-back); } .state[data-state=running], .state[data-state=done] { color: var(--ui-ok); background-color: var(--ui-ok-back); } .state[data-state=waiting], .state[data-state=queued] { color: var(--ui-ask); background-color: var(--ui-ask-back); } .state[data-state=failed] { color: var(--ui-bad); background-color: var(--ui-bad-back); }
+	.state { color: var(--ui-calm); background-color: var(--ui-calm-back); } .state[data-state=running], .state[data-state=done] { color: var(--ui-ok); background-color: var(--ui-ok-back); } .state[data-state=waiting], .state[data-state=queued] { color: var(--ui-ask); background-color: var(--ui-ask-back); } .state[data-state=failed], .state[data-state=suspended] { color: var(--ui-bad); background-color: var(--ui-bad-back); }
 }

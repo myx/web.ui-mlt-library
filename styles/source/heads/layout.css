@@ -1,0 +1,6 @@
+/* heads: the head of a card fills its top from edge to edge */
+@layer mlt.look.layout {
+	index-header { padding-inline: .7em; margin-block-start: .35em; min-block-size: 2.2em; } index-header > small { padding: .1em .7em; }
+	.card:has(> :is(h2, index-header), > view-block:first-child > h2) { padding: 0 .8em .7em; }
+	.card > :is(h2, index-header), .card > view-block:first-child > h2 { display: flex; align-items: center; gap: .5em; margin: 0 -.8em .2em; padding: .35em .8em; }
+}

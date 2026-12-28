@@ -303,7 +303,7 @@ const testCases = {
 
 	async "a kind that nobody types is shown as a view shows it, and sent as it came"() {
 		const { form, sent } = createForm([{ name: "size", kind: "bytes", label: "Size" }, { name: "uptime", kind: "period", label: "Up", value: 5400 }, { name: "home", kind: "link", label: "Home" }, { name: "key", kind: "code", label: "Key" }, { name: "tags", kind: "list", label: "Tags", required: true }], { values: { size: 1500, home: "https://example.org/a", key: "k1", tags: ["a", "b"] } });
-		assertEqual(["Size", "Up", "Home", "Key", "Tags"].map((labelText) => rowOf(form, labelText).querySelector("form-value").innerHTML), ["1.5 kB", "1 hr 30 min", '<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">https://example.org/a</a>', "<code>k1</code>", "a, b"], "shown");
+		assertEqual(["Size", "Up", "Home", "Key", "Tags"].map((labelText) => rowOf(form, labelText).querySelector("form-value").innerHTML), ["1.5 kB", "1 hr 30 min", '<a href="https://example.org/a" rel="noreferrer">https://example.org/a</a>', "<code>k1</code>", "a, b"], "shown");
 		await form.submit("confirm");
 		assertEqual(sent, [["confirm", { size: 1500, uptime: 5400, home: "https://example.org/a", key: "k1", tags: ["a", "b"] }]], "sent");
 	},

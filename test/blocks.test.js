@@ -208,7 +208,7 @@ const testCases = {
 
 	"Markdown: marks inside a line"() {
 		assertEqual(markupOf("a **b** __c__ *d* _e_ ~~f~~ `g*h*` ``i`j``"), "<p>a <strong>b</strong> <strong>c</strong> <em>d</em> <em>e</em> <del>f</del> <code>g*h*</code> <code>i`j</code></p>", "marks");
-		assertEqual(markupOf("**a *b* c** and [**d**](https://example.org/)"), "<p><strong>a <em>b</em> c</strong> and <a href=\"https://example.org/\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>d</strong></a></p>", "one inside another");
+		assertEqual(markupOf("**a *b* c** and [**d**](https://example.org/)"), "<p><strong>a <em>b</em> c</strong> and <a href=\"https://example.org/\" rel=\"noreferrer\"><strong>d</strong></a></p>", "one inside another");
 		assertEqual(markupOf("some_file_name a_b_ 2 * 3 * 4 \\*x\\* `**`"), "<p>some_file_name a_b_ 2 * 3 * 4 *x* <code>**</code></p>", "no marks");
 	},
 

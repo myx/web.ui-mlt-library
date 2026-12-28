@@ -32,7 +32,7 @@ A style has a layer for each aspect. An aspect sets its own properties and no ot
 |---|---|
 | `mlt.look.element` | Weight, slant and opacity of texts and pictures |
 | `mlt.look.layout` | Sizes, spaces, columns, order |
-| `mlt.look.decor` | Corners, line widths, shadows, patterns, movement |
+| `mlt.look.decor` | Corners, line widths, shadows, patterns, and movement, which stands inside `@media (prefers-reduced-motion: no-preference)` |
 | `mlt.look.colour` | Colours and fonts, all as properties |
 
 The full order is `mlt.reset, mlt.metrics, mlt.layout, mlt.state, mlt.motion, mlt.app, mlt.look.element, mlt.look.layout, mlt.look.decor, mlt.look.colour, mlt.custom, mlt.lang`. Rules of a customer go in `mlt.custom`, and win over every style. State this order in the application's first own stylesheet.
@@ -44,9 +44,11 @@ The full order is `mlt.reset, mlt.metrics, mlt.layout, mlt.state, mlt.motion, ml
 ```css
 @layer mlt.app {
 	[data-i=person] { --tint: var(--tone-person); --tint-ink: var(--tone-person-ink); }
-	menu-section[data-menu=person] { --menu-tone: var(--tone-head-person); }
+	:is(menu-section[data-menu=person], :is(index-header, h2)[data-i=person]) { --menu-tone: var(--tone-head-person); }
 }
 ```
+
+In `baseline` and `simple`, `--menu-tone` colours the head of a block too: an `index-header` of a list, and an `h2` that stands first in a `.card` or in its `view-block`. A menu, a list and a card of one kind of thing then have one colour.
 
 A style with no tones paints all things alike, with no change in the application.
 

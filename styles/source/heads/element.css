@@ -1,0 +1,4 @@
+/* heads: a count beside a name is as strong as the name */
+@layer mlt.look.element {
+	index-header > small { opacity: 1; } :is(.card, .card > view-block:first-child) > h2 { font-weight: 600; }
+}

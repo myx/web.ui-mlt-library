@@ -21,8 +21,8 @@ async function fetchText(fileAddress) {
 /** What each aspect of a style may set. A property has one aspect, so replacing an aspect replaces all of it. */
 const ASPECT_PROPERTIES = {
 	"mlt.look.element": /^(font-(weight|style)|opacity|letter-spacing|text-decoration)/,
-	"mlt.look.layout": /^(display|grid|row-gap|column-gap|gap|padding|margin|min-|max-|inline-size|block-size|font-size|line-height|order|z-index)/,
-	"mlt.look.decor": /^(border-.*(width|style|radius)|box-shadow|background-image|filter|transform|--look-)/,
+	"mlt.look.layout": /^(display|align-|justify-|grid|row-gap|column-gap|gap|padding|margin|min-|max-|inline-size|block-size|font-size|line-height|order|z-index)/,
+	"mlt.look.decor": /^(border-.*(width|style|radius)|outline|box-shadow|background-image|filter|transform|translate|scale|transition|animation|--look-)/,
 	"mlt.look.colour": /^(color|background-color|border-.*color|scrollbar-color|font-family|--(ui|tone)-)/
 };
 
@@ -41,6 +41,26 @@ function* setProperties(ruleList, aspectName = "") {
 const styleRows = (await fetchText("../styles/styles.list")).trim().split("\n").map((listLine) => listLine.split(" "));
 
 const SLOW_PAINT = /gradient\(|[\s;{](backdrop-filter|filter|transform|rotate|scale|translate|animation[a-z-]*|transition[a-z-]*):|(box|text)-shadow:(?! (none|inset 0 0 0 ))/;
+
+/** Every rule that moves something, as `selector`, with those a wish for less motion does not reach. */
+function* restlessRules(ruleList, isWanted = false) {
+	for (const oneRule of ruleList) {
+		const isWantedHere = isWanted || oneRule.media?.mediaText === "(prefers-reduced-motion: no-preference)";
+		if (!isWantedHere && [...oneRule.style ?? []].some((propertyName) => /^(transform|translate|scale|transition|animation)/.test(propertyName))) {
+			yield oneRule.selectorText;
+		}
+		if (oneRule.cssRules) {
+			yield* restlessRules(oneRule.cssRules, isWantedHere);
+		}
+	}
+}
+
+/** The relative luminance of WCAG 2 for `#rgb` or `#rrggbb`. */
+const luminanceOf = (hexColour) => (hexColour.length < 7 ? [...hexColour.slice(1)].map((hexDigit) => hexDigit + hexDigit) : hexColour.slice(1).match(/../g))
+	.map((hexPair) => parseInt(hexPair, 16) / 255).map((lightPart) => lightPart <= .04045 ? lightPart / 12.92 : ((lightPart + .055) / 1.055) ** 2.4)
+	.reduce((lightSum, lightPart, partIndex) => lightSum + lightPart * [.2126, .7152, .0722][partIndex], 0);
+
+const readSheet = async (styleName) => new CSSStyleSheet().replace(await fetchText(`${libraryPath}/mlt-style-${styleName}.css`));
 
 const testCases = {
 	async "every style is one file, built from the parts as they stand"() {
@@ -64,6 +84,83 @@ const testCases = {
 			const foundProperties = [...setProperties(styleSheet.cssRules)];
 			assertEqual(foundProperties.length > 100, true, `${styleName} was read`);
 			assertEqual(foundProperties.filter(([aspectName, propertyName]) => !ASPECT_PROPERTIES[aspectName]?.test(propertyName)).map((foundProperty) => foundProperty.join(" ")), [], `${styleName}, set in a wrong aspect`);
+		}
+	},
+
+	async "no style names a pseudo-element inside :is(), where it matches nothing"() {
+		for (const [styleName] of styleRows) {
+			assertEqual((await fetchText(`${libraryPath}/mlt-style-${styleName}.css`)).match(/:(is|where|not|has)\([^()]*::[^)]*\)/g), null, styleName);
+		}
+	},
+
+	async "a style moves only where motion is wanted"() {
+		for (const [styleName] of styleRows) {
+			assertEqual([...restlessRules((await readSheet(styleName)).cssRules)], [], `${styleName}, moves without asking`);
+		}
+		const movedSelectors = [...restlessRules([...(await readSheet("baseline")).cssRules].flatMap((layerRule) => [...layerRule.cssRules ?? []]).filter((innerRule) => innerRule.media).flatMap((mediaRule) => [...mediaRule.cssRules]))].join();
+		for (const movedName of [".tile", "menu-block button", "menu-section", "index-menu > button"]) {
+			assertEqual(movedSelectors.includes(movedName), true, `baseline moves ${movedName}`);
+		}
+	},
+
+	async "a text is readable on its tone, and on the tone of a head"() {
+		const toneText = await fetchText("../styles/source/tones/colour.css");
+		const tonePairs = [...toneText.matchAll(/--tone-([a-z]+): (#[0-9a-f]+); --tone-\1-ink: (#[0-9a-f]+);/g)];
+		const headPairs = [...toneText.matchAll(/--tone-(head-[a-z]+): (#[0-9a-f]+);/g)].map((headMatch) => ["", headMatch[1], headMatch[2], "#111"]);
+		assertEqual([tonePairs.length > 10, headPairs.length > 5], [true, true], "the tones were read");
+		assertEqual([...tonePairs, ...headPairs].filter(([, , toneFill, toneInk]) => (luminanceOf(toneFill) + .05) / (luminanceOf(toneInk) + .05) < 4.5).map(([, toneName]) => toneName), [], "tones nobody could read");
+	},
+
+	async "the head of a block stands out from its screen and from its rows"() {
+		const blockNode = document.createElement("screen");
+		blockNode.style.cssText = "--menu-tone: #00cc99";
+		blockNode.innerHTML = "<index-header></index-header><button class='tile'></button><div class='card'><h2>head</h2></div><div class='card'><view-block><h2>head</h2></view-block></div>";
+		document.getElementById("testStage").append(blockNode);
+		try {
+			for (const styleName of ["baseline", "simple"]) {
+				document.adoptedStyleSheets = [await readSheet(styleName)];
+				for (const headSelector of ["index-header", ".card > h2", "view-block > h2"]) {
+					const headLook = getComputedStyle(blockNode.querySelector(headSelector));
+					assertEqual([headLook.color, headLook.backgroundColor], ["rgb(17, 17, 17)", "rgb(0, 204, 153)"], `${styleName}, ${headSelector}, the tone of the head of a menu`);
+				}
+			}
+		} finally {
+			document.adoptedStyleSheets = [];
+			blockNode.remove();
+		}
+	},
+
+	async "a finger leaves no button in the colours of the pointer"() {
+		const [restNode, tappedNode] = ["command", "command pointed"].map((className) => Object.assign(document.createElement("button"), { className }));
+		document.getElementById("testStage").append(restNode, tappedNode);
+		try {
+			for (const [styleName] of styleRows) {
+				// the class stands for the hover that a finger leaves behind, and the query for a screen with no pointer
+				document.adoptedStyleSheets = [await new CSSStyleSheet().replace((await fetchText(`${libraryPath}/mlt-style-${styleName}.css`)).replaceAll("(hover: hover)", "(width < 0px)").replaceAll(":hover", ".pointed").replace(/transition: [^;]+;/g, ""))];
+				assertEqual(["color", "backgroundColor", "borderColor"].map((lookName) => getComputedStyle(tappedNode)[lookName]), ["color", "backgroundColor", "borderColor"].map((lookName) => getComputedStyle(restNode)[lookName]), styleName);
+			}
+		} finally {
+			document.adoptedStyleSheets = [];
+			restNode.remove();
+			tappedNode.remove();
+		}
+	},
+
+	async "a button under the pointer has its own tone, turned round"() {
+		const buttonNode = document.createElement("button");
+		buttonNode.className = "command pointed";
+		buttonNode.style.cssText = "color-scheme: light; --tint: #eeddff; --tint-ink: #332255";
+		document.getElementById("testStage").append(buttonNode);
+		try {
+			for (const styleName of ["baseline", "simple", "desktop"]) {
+				// no test can point, so the class stands for the pointer
+				document.adoptedStyleSheets = [await new CSSStyleSheet().replace((await fetchText(`${libraryPath}/mlt-style-${styleName}.css`)).replaceAll(":hover", ".pointed").replace(/transition: [^;]+;/g, ""))];
+				const { color, backgroundColor } = getComputedStyle(buttonNode);
+				assertEqual([color, backgroundColor], ["rgb(238, 221, 255)", "rgb(51, 34, 85)"], styleName);
+			}
+		} finally {
+			document.adoptedStyleSheets = [];
+			buttonNode.remove();
 		}
 	},
 
