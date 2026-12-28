@@ -6,13 +6,241 @@ import { FieldGroup, faultLines } from "./field-group.js";
 
 let choiceNumber = 0;
 
-/** One option to tick or to pick: the input, the name, and the hint or the reason why it cannot be chosen. */
-function createOptionLabel(inputNode, optionData, isShort = false) {
+/** What an option shows: its name with its icon, and the hint or the reason why it cannot be chosen. */
+function createOptionParts(optionData, isShort = false) {
 	const noteText = optionData.refusal || optionData.hint;
-	inputNode.disabled = Boolean(optionData.refusal);
-	return el("label", null, inputNode,
+	return [
 		el("option-name", { "data-icon": optionData.icon, title: isShort && optionData.shortName ? optionName(optionData) : null }, isShort && optionData.shortName || optionName(optionData)),
-		noteText ? el("small", null, noteText) : null);
+		noteText ? el("small", null, noteText) : null
+	];
+}
+
+/** One option to tick or to pick: the input, then what the option shows. */
+function createOptionLabel(inputNode, optionData, isShort) {
+	inputNode.disabled = Boolean(optionData.refusal);
+	return el("label", null, inputNode, createOptionParts(optionData, isShort));
+}
+
+/** A text as the search compares it: case and accents left out. */
+const foldText = (plainText) => plainText.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Whether a `choice` or `several` is found by typing: asked for, or too long for its other shapes. */
+const takesSearch = (fieldData) => !fieldData.columns && (fieldData.shows ?? (fieldData.options.length > 20 ? "search" : null)) === "search";
+
+/** One control for `choice` and `several`: typed words narrow the list that stands under the input. See README, "Options found by typing". */
+function createSearchControl(fieldData, isSeveral) {
+	choiceNumber += 1;
+	const listName = `mlt-choice-${choiceNumber}`, entryByNode = new WeakMap(), entryById = new Map();
+	const inputNode = el("input", { type: "text", role: "combobox", "aria-expanded": "false", "aria-controls": listName, "aria-autocomplete": "list", "aria-required": fieldData.required ? "true" : null, autocomplete: "off", spellcheck: "false" });
+	// an empty text stands for no choice, as among the radios
+	const entryList = (isSeveral || fieldData.required ? fieldData.options : ["", ...fieldData.options]).map((optionData, optionIndex) => {
+		const isNone = !isSeveral && optionData === "";
+		const itemNode = el("list-option", { role: "option", id: `${listName}-${optionIndex}`, class: isNone ? "option-none" : null, "aria-disabled": optionData.refusal ? "true" : null },
+			isNone ? el("option-name") : createOptionParts(optionData));
+		const optionEntry = {
+			itemNode,
+			optionData,
+			takenId: isNone ? null : optionId(optionData),
+			foldedText: isNone ? "" : foldText([optionName(optionData), optionData.shortName, optionData.hint, optionId(optionData)].join(" "))
+		};
+		entryByNode.set(itemNode, optionEntry);
+		entryById.set(optionEntry.takenId, optionEntry);
+		return optionEntry;
+	});
+	// no stop of the Tab key, which a list that scrolls is in some browsers
+	const listNode = el("option-list", { role: "listbox", id: listName, tabindex: "-1", "aria-multiselectable": isSeveral ? "true" : null, hidden: true }, entryList.map((optionEntry) => optionEntry.itemNode));
+	const noneNode = el("search-none", { hidden: true });
+	const searchNode = el("form-search", null, inputNode, listNode, noneNode);
+	// in the order of the presses, which the chosen buttons keep
+	const takenIds = new Set();
+	let activeEntry = null, isOpen = false;
+
+	const readValue = () => {
+		const takenList = entryList.filter((optionEntry) => takenIds.has(optionEntry.takenId)).map((optionEntry) => optionEntry.takenId);
+		return isSeveral ? takenList : takenList[0] ?? null;
+	};
+	const openEntries = () => entryList.filter((optionEntry) => !optionEntry.itemNode.hidden && !optionEntry.optionData.refusal);
+	const markActive = (nextEntry) => {
+		activeEntry?.itemNode.classList.remove("active-option");
+		activeEntry = nextEntry;
+		if (!nextEntry) {
+			inputNode.removeAttribute("aria-activedescendant");
+			return;
+		}
+		nextEntry.itemNode.classList.add("active-option");
+		inputNode.setAttribute("aria-activedescendant", nextEntry.itemNode.id);
+		nextEntry.itemNode.scrollIntoView({ block: "nearest" });
+	};
+	const showFitting = (typedText) => {
+		const typedWords = foldText(typedText).split(/\s+/);
+		let shownCount = 0;
+		for (const { itemNode, foldedText } of entryList) {
+			itemNode.hidden = !typedWords.every((typedWord) => foldedText.includes(typedWord));
+			shownCount += !itemNode.hidden;
+		}
+		listNode.hidden = shownCount === 0;
+		noneNode.hidden = shownCount > 0;
+	};
+	const showTaken = () => {
+		for (const { itemNode, takenId } of entryList) {
+			itemNode.setAttribute("aria-selected", String(takenId === null ? takenIds.size === 0 : takenIds.has(takenId)));
+		}
+		if (!isSeveral) {
+			return;
+		}
+		for (const chosenNode of searchNode.querySelectorAll(":scope > button")) {
+			chosenNode.remove();
+		}
+		for (const takenId of takenIds) {
+			const optionEntry = entryById.get(takenId);
+			if (!optionEntry.chosenNode) {
+				optionEntry.chosenNode = el("button", { type: "button", class: "chosen-option", disabled: Boolean(optionEntry.optionData.refusal) }, optionName(optionEntry.optionData));
+				entryByNode.set(optionEntry.chosenNode, optionEntry);
+			}
+			inputNode.before(optionEntry.chosenNode);
+		}
+	};
+	// the text of a choice is selected, so typing replaces it
+	const restoreText = () => {
+		const chosenEntry = isSeveral ? undefined : entryById.get(readValue());
+		inputNode.value = chosenEntry?.takenId ? optionName(chosenEntry.optionData) : "";
+		inputNode === document.activeElement && inputNode.select();
+	};
+	// the plane takes Escape on its way down, so an open list takes it before that, at the window
+	const takeEscape = (keyEvent) => {
+		if (keyEvent.key === "Escape" && keyEvent.composedPath().includes(searchNode)) {
+			keyEvent.preventDefault();
+			keyEvent.stopPropagation();
+			closeList();
+			restoreText();
+		}
+	};
+	const openList = (typedText) => {
+		isOpen = true;
+		inputNode.setAttribute("aria-expanded", "true");
+		showFitting(typedText);
+		isSeveral || entryById.get(readValue())?.itemNode.scrollIntoView({ block: "nearest" });
+		window.addEventListener("keydown", takeEscape, true);
+	};
+	const closeList = () => {
+		isOpen = false;
+		inputNode.setAttribute("aria-expanded", "false");
+		listNode.hidden = true;
+		noneNode.hidden = true;
+		markActive(null);
+		window.removeEventListener("keydown", takeEscape, true);
+	};
+	const takeEntry = (optionEntry) => {
+		if (!optionEntry || optionEntry.optionData.refusal) {
+			return;
+		}
+		const { takenId } = optionEntry, isSame = !isSeveral && takenId === readValue();
+		if (isSeveral) {
+			takenIds.delete(takenId) || takenIds.add(takenId);
+		} else {
+			takenIds.clear();
+			takenId === null || takenIds.add(takenId);
+		}
+		showTaken();
+		if (!isSeveral) {
+			closeList();
+		} else if (isOpen) {
+			showFitting("");
+		}
+		restoreText();
+		if (!isSame) {
+			// a CustomEvent, to tell a change of the value from the typing of the person
+			inputNode.dispatchEvent(new CustomEvent("input", { bubbles: true }));
+			inputNode.dispatchEvent(new CustomEvent("change", { bubbles: true }));
+		}
+	};
+
+	searchNode.addEventListener("focusin", (focusEvent) => {
+		if (focusEvent.target !== inputNode) {
+			return;
+		}
+		// the field names and describes the control only after it is made
+		for (const attributeName of ["aria-labelledby", "aria-describedby"]) {
+			inputNode.setAttribute(attributeName, searchNode.getAttribute(attributeName));
+		}
+		listNode.setAttribute("aria-labelledby", searchNode.getAttribute("aria-labelledby"));
+		inputNode.select();
+	});
+	searchNode.addEventListener("focusout", (focusEvent) => {
+		if (!searchNode.contains(focusEvent.relatedTarget)) {
+			closeList();
+			restoreText();
+		}
+	});
+	searchNode.addEventListener("input", (inputEvent) => {
+		if (inputEvent instanceof CustomEvent) {
+			return;
+		}
+		// typed words are no value, so the form hears nothing of them
+		inputEvent.stopPropagation();
+		if (isOpen) {
+			showFitting(inputNode.value);
+		} else {
+			openList(inputNode.value);
+		}
+		markActive(openEntries()[0] ?? null);
+	});
+	searchNode.addEventListener("change", (changeEvent) => {
+		changeEvent instanceof CustomEvent || changeEvent.stopPropagation();
+	});
+	searchNode.addEventListener("click", (clickEvent) => {
+		if (clickEvent.target === inputNode) {
+			if (!isOpen && !inputNode.readOnly) {
+				openList("");
+				inputNode.select();
+			}
+			return;
+		}
+		const pressedNode = clickEvent.target.closest("list-option, button");
+		if (pressedNode) {
+			takeEntry(entryByNode.get(pressedNode));
+			inputNode.focus();
+		}
+	});
+	// the input keeps the focus at a press on the list
+	listNode.addEventListener("mousedown", (pressEvent) => pressEvent.preventDefault());
+	searchNode.addEventListener("keydown", (keyEvent) => {
+		// a key that an input method is composing with is its own
+		if (keyEvent.target !== inputNode || keyEvent.isComposing || inputNode.readOnly) {
+			return;
+		}
+		if (keyEvent.key === "ArrowDown" || keyEvent.key === "ArrowUp") {
+			keyEvent.preventDefault();
+			if (!isOpen) {
+				openList("");
+				return;
+			}
+			const shownEntries = openEntries(), activeIndex = shownEntries.indexOf(activeEntry);
+			const nextIndex = keyEvent.key === "ArrowDown" ? (activeIndex + 1) % shownEntries.length : (activeIndex > 0 ? activeIndex : shownEntries.length) - 1;
+			markActive(shownEntries[nextIndex] ?? null);
+		} else if (keyEvent.key === "Enter" && isOpen) {
+			keyEvent.preventDefault();
+			const shownEntries = openEntries();
+			takeEntry(activeEntry ?? (shownEntries.length === 1 ? shownEntries[0] : null));
+		} else if (keyEvent.key === "Backspace" && isOpen && isSeveral && inputNode.value === "") {
+			takeEntry(entryById.get([...takenIds].pop()));
+		}
+	});
+
+	return {
+		node: searchNode,
+		read: readValue,
+		write(newValue) {
+			const wantedIds = new Set((isSeveral ? newValue ?? [] : [newValue ?? ""]).map(String));
+			takenIds.clear();
+			// a value that is no option any more is left out
+			for (const { takenId } of entryList) {
+				wantedIds.has(takenId) && takenIds.add(takenId);
+			}
+			showTaken();
+			restoreText();
+		}
+	};
 }
 
 function createTextControl(inputNode, fieldData) {
@@ -63,7 +291,7 @@ function createOptionTable(columnList, optionList, inputNodes, allNode) {
 				return el("tr", null, el("td", { class: "row-pick" }, inputNode),
 					el("td", { colspan: shownColumns.length }, el("label", { class: "option-none" }, el("option-name", { id: `${inputNode.name}-none` }))));
 			}
-			const noteText = optionData.refusal || optionData.hint, rowCells = optionData.cells;
+			const noteText = optionData.refusal || optionData.hint, rowCells = optionData.cells ?? [optionData.name ?? optionId(optionData)];
 			const cellNodes = shownColumns.map((columnData, cellIndex) => {
 				const cellContent = valueNode(Array.isArray(rowCells) ? rowCells[columnData.columnIndex] : rowCells[columnData.name], columnData);
 				return el("td", { "data-column": columnData.label, "data-kind": columnData.kind },
@@ -211,6 +439,9 @@ export const FIELD_KINDS = {
 	},
 
 	choice(fieldData) {
+		if (takesSearch(fieldData)) {
+			return createSearchControl(fieldData, false);
+		}
 		const showsAs = fieldData.columns ? "table" : fieldData.shows ?? (fieldData.options.length <= 7 && fieldData.options.some((optionData) => optionData.hint || optionData.fields) ? "radio" : "menu");
 		if (showsAs === "menu") {
 			const selectNode = el("select", null, el("option", { value: "" }), ...fieldData.options.map((optionData) =>
@@ -230,6 +461,9 @@ export const FIELD_KINDS = {
 	},
 
 	several(fieldData) {
+		if (takesSearch(fieldData)) {
+			return createSearchControl(fieldData, true);
+		}
 		const inputNodes = fieldData.options.map((optionData) => el("input", { type: "checkbox", value: optionId(optionData) }));
 		const optionTable = fieldData.columns && createOptionTable(fieldData.columns, fieldData.options, inputNodes, el("input", { type: "checkbox" }));
 		return {

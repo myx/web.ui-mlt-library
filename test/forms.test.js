@@ -1,6 +1,7 @@
 // Runs in forms.html. A test passes when its function returns, and fails when it throws.
 
-import { TemplateSet, el } from "../src/mlt261/index.js";
+import { Plane, TemplateSet, el } from "../src/mlt261/index.js";
+import { ScreenModal } from "../src/mlt261/screens.js";
 
 const { Form, ScreenLink } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-forms"}/index.js`
@@ -936,6 +937,32 @@ testCases["the fields a row brings are shown, checked and sent below the table o
 	assertEqual(sent, [["confirm", { how: "now" }]], "neither checked nor sent");
 };
 
+testCases["an option with no cells is a row of its name, else of its id"] = () => {
+	const { form } = createForm([{ name: "rig", kind: "choice", label: "Table", required: true, columns: ["Rig", "Load"], options: [{ id: "a", name: "First" }, { id: "b" }, "c"] }]);
+	assertEqual(rowsOf(form, "Table").map((rowNode) => [...rowNode.cells].slice(1).map((cellNode) => cellNode.textContent)), [["First", ""], ["b", ""], ["c", ""]]);
+};
+
+testCases["an option with an id alone shows its id, in a menu, among radios and in a search"] = () => {
+	for (const [showsAs, namePlace] of [["menu", "select > option:last-child"], ["radio", "label:last-child > option-name"], ["search", "list-option:last-child > option-name"]]) {
+		const { form } = createForm([{ name: "rig", kind: "choice", label: "Rig", required: true, shows: showsAs, options: [{ id: "a", name: "First" }, { id: "b" }] }]);
+		assertEqual(rowOf(form, "Rig").querySelector(namePlace).textContent, "b", showsAs);
+	}
+};
+
+testCases["a search has the arrow of a menu"] = () => {
+	const { form } = createForm([{ name: "one", kind: "choice", label: "Menu", options: ["a"] }, { name: "two", kind: "choice", label: "Search", shows: "search", options: ["a"] }]);
+	const [menuArrow, searchArrow] = [rowOf(form, "Menu").querySelector("select"), comboOf(form, "Search")].map((controlNode) => { const { backgroundImage, backgroundPosition, paddingInlineEnd } = getComputedStyle(controlNode); return [backgroundImage, backgroundPosition, paddingInlineEnd]; });
+	assertEqual([menuArrow[0].startsWith("linear-gradient"), searchArrow], [true, menuArrow]);
+};
+
+testCases["a search opens where its chosen option is in sight"] = () => {
+	const { form } = createForm([{ name: "place", kind: "choice", label: "Place", options: PLACE_OPTIONS }], { values: { place: "p150" } });
+	comboOf(form, "Place").focus();
+	pressKey(form, "Place", "ArrowDown");
+	const [listBox, chosenBox] = ["option-list", "list-option[aria-selected=true]"].map((boxName) => searchOf(form, "Place").querySelector(boxName).getBoundingClientRect());
+	assertEqual([nameOf(searchOf(form, "Place").querySelector("list-option[aria-selected=true]")), chosenBox.top >= listBox.top, chosenBox.bottom <= listBox.bottom], ["Place 150", true, true]);
+};
+
 testCases["cells as a list and as a record are written by the kinds of their columns, and name their input"] = () => {
 	const columns = [{ name: "rig", label: "Rig" }, { name: "key", hidden: true }, { name: "since", label: "Since", kind: "day" }, { name: "load", label: "Load", kind: "number", digits: 2, unit: "kg" }, { name: "state", kind: "choice", options: [{ id: "up", name: "Running" }] }];
 	const { form } = createForm([{ name: "rig", kind: "choice", label: "Table", required: true, columns, options: [
@@ -982,7 +1009,8 @@ testCases["a long table scrolls in its own place with its head in sight, and mar
 		assertEqual([groupNode.scrollTop, Math.abs(headNode.getBoundingClientRect().top - groupNode.getBoundingClientRect().top) <= 2], [400, true], "the head stays");
 		assertEqual([...rowsOf(form, "Rigs").slice(0, 3), allOf(form, "Rigs").parentNode].map((pressedNode) => pressedNode.offsetHeight >= pressHeight(pressedNode) - 1), [true, true, true, true], "high enough to press");
 		const [, firstRow, chosenRow] = rowsOf(form, "Rig"), [firstInput, chosenInput] = [firstRow, chosenRow].map((rowNode) => rowNode.querySelector("input"));
-		assertEqual([Number(getComputedStyle(chosenRow.cells[1]).fontWeight) > Number(getComputedStyle(firstRow.cells[1]).fontWeight), chosenInput.checked, firstInput.checked], [true, true, false], "the weight");
+		const nameWeight = (rowNode) => Number(getComputedStyle(rowNode.querySelector("option-name")).fontWeight);
+		assertEqual([nameWeight(chosenRow) > nameWeight(firstRow), getComputedStyle(chosenRow.cells[2]).fontWeight === getComputedStyle(firstRow.cells[2]).fontWeight, chosenInput.checked, firstInput.checked], [true, true, true, false], "the weight of its name alone");
 		assertEqual([getComputedStyle(firstInput).appearance, firstInput.offsetWidth > 8], ["auto", true], "a radio is seen");
 	} finally {
 		testStage.style.width = "";
@@ -1024,6 +1052,273 @@ testCases["200 rows on a phone 320 px wide are cards with nothing over the side,
 	groupNode.scrollTop = 400;
 	assertEqual([groupNode.scrollTop, allNode.offsetHeight > 0, Math.abs(allNode.closest("thead").getBoundingClientRect().top - groupNode.getBoundingClientRect().top) <= 2, getComputedStyle(allNode.nextElementSibling).opacity], [400, true, true, "1"], "the box for all stays in sight, with its word");
 	assertEqual(createForm([{ name: "rigs", kind: "several", label: "Rigs", columns: TABLE_COLUMNS, options }], { values: { rigs: rowIds.slice().reverse() } }).form.values().rigs, rowIds, "200 written");
+};
+
+const PLACE_OPTIONS = [{ id: "zh", name: "Zürich Main", shortName: "ZRH", hint: "by the lake" }, ...Array.from({ length: 199 }, (_, placeIndex) => ({ id: `p${placeIndex + 1}`, name: `Place ${placeIndex + 1}` }))];
+
+const searchOf = (form, labelText) => rowOf(form, labelText).querySelector("form-search");
+const comboOf = (form, labelText) => searchOf(form, labelText).querySelector("input");
+const nameOf = (optionNode) => optionNode?.querySelector("option-name").textContent ?? null;
+const shownOptions = (form, labelText) => [...searchOf(form, labelText).querySelectorAll("list-option")].filter((optionNode) => optionNode.offsetHeight > 0);
+const optionNamed = (form, labelText, shownName) => [...searchOf(form, labelText).querySelectorAll("list-option")].find((optionNode) => nameOf(optionNode) === shownName);
+const activeName = (form, labelText) => nameOf(document.getElementById(comboOf(form, labelText).getAttribute("aria-activedescendant")));
+const chosenNames = (form, labelText) => [...searchOf(form, labelText).querySelectorAll("button.chosen-option")].map((chosenNode) => chosenNode.textContent);
+const isOpenOf = (form, labelText) => comboOf(form, labelText).getAttribute("aria-expanded") === "true";
+
+/** Type into the input of a search, as a person does. */
+function typeText(form, labelText, typedText) {
+	const inputNode = comboOf(form, labelText);
+	inputNode.focus();
+	inputNode.value = typedText;
+	inputNode.dispatchEvent(new InputEvent("input", { bubbles: true }));
+	inputNode.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+/** Press one key in the input of a search. Gives the event, which tells whether the browser still does its own work. */
+function pressKey(form, labelText, keyName) {
+	const keyEvent = new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true });
+	comboOf(form, labelText).dispatchEvent(keyEvent);
+	return keyEvent;
+}
+
+/** The `input` and `change` events that reach the form. */
+function hearForm(form) {
+	const heardNames = [];
+	for (const eventName of ["input", "change"]) {
+		form.node.addEventListener(eventName, () => heardNames.push(eventName));
+	}
+	return heardNames;
+}
+
+testCases["a choice and several are searched where asked, and with more than 20 options, and columns stay a table"] = () => {
+	const many = (optionCount) => Array.from({ length: optionCount }, (_, optionIndex) => `o${optionIndex}`);
+	const declaredFields = {
+		twenty: { kind: "choice", options: many(20) }, more: { kind: "choice", options: many(21) },
+		asked: { kind: "choice", shows: "search", options: many(2) }, menu: { kind: "choice", shows: "menu", options: many(21) },
+		table: { kind: "choice", columns: ["Rig"], options: many(21) }, record: { kind: "record", collection: "rigs" },
+		icon: { kind: "icon", options: many(21) },
+		few: { kind: "several", options: many(20) }, lot: { kind: "several", options: many(21) },
+		wanted: { kind: "several", shows: "search", options: many(2) }, rows: { kind: "several", columns: ["Rig"], options: many(21) }
+	};
+	const { form } = createForm(Object.entries(declaredFields).map(([fieldName, fieldData]) => ({ name: fieldName, label: fieldName, ...fieldData })), { records: () => many(21) });
+	assertEqual(Object.keys(declaredFields).map((fieldName) => {
+		const controlNode = rowOf(form, fieldName).querySelector(":scope > label").nextElementSibling;
+		return controlNode.dataset.shows ?? controlNode.localName;
+	}), ["select", "form-search", "form-search", "select", "table", "form-search", "radio", "form-options", "form-search", "form-search", "table"], "how each is shown");
+};
+
+testCases["200 options of a choice are used with no pointer: the keys open, move, take and close"] = () => {
+	const { form } = createForm([{ name: "place", kind: "choice", label: "Place", required: true, options: PLACE_OPTIONS }]);
+	const inputNode = comboOf(form, "Place"), listNode = searchOf(form, "Place").querySelector("option-list"), heardNames = hearForm(form);
+	inputNode.focus();
+	assertEqual([isOpenOf(form, "Place"), listNode.offsetHeight], [false, 0], "focus alone opens nothing");
+	assertEqual(["type", "role", "aria-autocomplete", "autocomplete", "spellcheck"].map((attributeName) => inputNode.getAttribute(attributeName)), ["text", "combobox", "list", "off", "false"], "the input");
+	assertEqual([inputNode.getAttribute("aria-controls") === listNode.id, listNode.getAttribute("role"), listNode.getAttribute("aria-multiselectable"), inputNode.getAttribute("aria-labelledby") === rowOf(form, "Place").querySelector("label").id], [true, "listbox", null, true], "the list and the name");
+	assertEqual([pressKey(form, "Place", "ArrowDown").defaultPrevented, isOpenOf(form, "Place"), shownOptions(form, "Place").length, activeName(form, "Place")], [true, true, 200, null], "opened");
+	pressKey(form, "Place", "ArrowDown");
+	assertEqual(activeName(form, "Place"), "Zürich Main", "the first");
+	pressKey(form, "Place", "ArrowUp");
+	assertEqual([activeName(form, "Place"), listNode.scrollTop > 0], ["Place 199", true], "round to the last, in sight");
+	pressKey(form, "Place", "ArrowDown");
+	assertEqual([activeName(form, "Place"), searchOf(form, "Place").querySelectorAll(".active-option").length], ["Zürich Main", 1], "round to the first");
+	typeText(form, "Place", "place 19");
+	assertEqual([shownOptions(form, "Place").map(nameOf).slice(0, 3), shownOptions(form, "Place").length, activeName(form, "Place"), heardNames], [["Place 19", "Place 119", "Place 190"], 12, "Place 19", []], "narrowed, and typed text is no value");
+	assertEqual([form.values().place, form.isTouched], [null, false], "nothing taken");
+	pressKey(form, "Place", "ArrowDown");
+	assertEqual([pressKey(form, "Place", "Enter").defaultPrevented, form.values().place, inputNode.value, isOpenOf(form, "Place"), document.activeElement === inputNode], [true, "p119", "Place 119", false, true], "taken");
+	assertEqual([heardNames, form.isTouched, optionNamed(form, "Place", "Place 119").getAttribute("aria-selected"), inputNode.hasAttribute("aria-activedescendant")], [["input", "change"], true, "true", false], "told once");
+	assertEqual([pressKey(form, "Place", "Enter").defaultPrevented, pressKey(form, "Place", "Escape").defaultPrevented], [false, false], "a closed one leaves both keys");
+	typeText(form, "Place", "lake");
+	assertEqual([pressKey(form, "Place", "Escape").defaultPrevented, isOpenOf(form, "Place"), inputNode.value, form.values().place], [true, false, "Place 119", "p119"], "closed, the text put back");
+	pressKey(form, "Place", "ArrowUp");
+	assertEqual([isOpenOf(form, "Place"), shownOptions(form, "Place").length], [true, 200], "an arrow shows all");
+};
+
+testCases["200 options of several are used with no pointer, and the values are in the order of the options"] = () => {
+	const { form } = createForm([{ name: "places", kind: "several", label: "Places", options: PLACE_OPTIONS }]);
+	const inputNode = comboOf(form, "Places"), heardNames = hearForm(form);
+	typeText(form, "Places", "place 77");
+	pressKey(form, "Places", "Enter");
+	assertEqual([form.values().places, isOpenOf(form, "Places"), inputNode.value, shownOptions(form, "Places").length, searchOf(form, "Places").querySelector("option-list").getAttribute("aria-multiselectable")], [["p77"], true, "", 200, "true"], "taken, and still open");
+	typeText(form, "Places", "place 3");
+	pressKey(form, "Places", "Enter");
+	assertEqual([form.values().places, chosenNames(form, "Places"), heardNames], [["p3", "p77"], ["Place 77", "Place 3"], ["input", "change", "input", "change"]], "in the order of the options");
+	typeText(form, "Places", "place 5");
+	assertEqual([pressKey(form, "Places", "Backspace").defaultPrevented, chosenNames(form, "Places").length], [false, 2], "Backspace in a text is the text's own");
+	typeText(form, "Places", "");
+	pressKey(form, "Places", "Backspace");
+	assertEqual([form.values().places, chosenNames(form, "Places"), optionNamed(form, "Places", "Place 3").getAttribute("aria-selected")], [["p77"], ["Place 77"], "false"], "the last chosen is out");
+	pressKey(form, "Places", "Escape");
+	assertEqual([isOpenOf(form, "Places"), inputNode.value, form.values().places], [false, "", ["p77"]], "closed");
+	const chosenNode = searchOf(form, "Places").querySelector("button.chosen-option");
+	assertEqual([chosenNode.type, getComputedStyle(chosenNode, "::after").content.includes("×")], ["button", true], "a chosen one is a button with a cross");
+	chosenNode.click();
+	assertEqual([form.values().places, chosenNames(form, "Places"), isOpenOf(form, "Places"), document.activeElement === inputNode], [[], [], false, true], "a press takes it out");
+};
+
+testCases["typed words are all found, in any order, with case and accents left out, and nothing found says so"] = () => {
+	const { form } = createForm([{ name: "place", kind: "choice", label: "Place", required: true, options: [...PLACE_OPTIONS, { id: "Ge-9", name: "Geneve" }] }]);
+	const foundBy = (typedText) => (typeText(form, "Place", typedText), shownOptions(form, "Place").map(nameOf));
+	assertEqual(["zur", "MAIN  zür", "lake main", "zrh", "zh", "genève", "ge-9"].map(foundBy), [["Zürich Main"], ["Zürich Main"], ["Zürich Main"], ["Zürich Main"], ["Zürich Main"], ["Geneve"], ["Geneve"]], "found");
+	const noneNode = searchOf(form, "Place").querySelector("search-none");
+	assertEqual([foundBy("zur lake nowhere"), noneNode.offsetHeight > 0, searchOf(form, "Place").querySelector("option-list").offsetHeight, getComputedStyle(noneNode, "::before").content], [[], true, 0, "\"Nothing found\""], "nothing found");
+	assertEqual([pressKey(form, "Place", "Enter").defaultPrevented, form.values().place, isOpenOf(form, "Place")], [true, null, true], "Enter takes nothing and sends nothing");
+	foundBy("zur");
+	assertEqual(noneNode.offsetHeight, 0, "found again");
+};
+
+testCases["a refused option is passed over by the arrows, is not taken, and says why"] = () => {
+	const options = [{ id: "a", name: "Ay" }, { id: "b", name: "Bee", refusal: "Full" }, { id: "c", name: "Sea" }];
+	const fieldList = [{ name: "one", kind: "choice", label: "One", shows: "search", required: true, options }, { name: "many", kind: "several", label: "Many", shows: "search", options }];
+	const { form } = createForm(fieldList);
+	for (const labelText of ["One", "Many"]) {
+		comboOf(form, labelText).focus();
+		pressKey(form, labelText, "ArrowDown");
+		pressKey(form, labelText, "ArrowDown");
+		pressKey(form, labelText, "ArrowDown");
+		assertEqual(activeName(form, labelText), "Sea", `${labelText}: passed over`);
+		const refusedNode = optionNamed(form, labelText, "Bee");
+		refusedNode.click();
+		assertEqual([refusedNode.getAttribute("aria-disabled"), refusedNode.querySelector("small").textContent, form.values()[labelText.toLowerCase()]?.length ?? 0], ["true", "Full", 0], `${labelText}: not taken`);
+		typeText(form, labelText, "bee");
+		pressKey(form, labelText, "Enter");
+		assertEqual([activeName(form, labelText), form.values()[labelText.toLowerCase()]?.length ?? 0], [null, 0], `${labelText}: not taken by Enter`);
+		pressKey(form, labelText, "Escape");
+	}
+	const keptForm = createForm(fieldList, { values: { one: "b", many: ["b"] } }).form;
+	searchOf(keptForm, "Many").querySelector("button.chosen-option").click();
+	typeText(keptForm, "Many", "");
+	pressKey(keptForm, "Many", "Backspace");
+	assertEqual(keptForm.values(), { one: "b", many: ["b"] }, "a chosen one stays chosen");
+};
+
+testCases["a searched choice that is not needed has None first, which is null"] = () => {
+	const { form } = createForm([{ name: "place", kind: "choice", label: "Place", value: "p2", options: PLACE_OPTIONS }, { name: "need", kind: "choice", label: "Need", required: true, options: PLACE_OPTIONS }]);
+	const [noneNode] = searchOf(form, "Place").querySelectorAll("list-option"), heardNames = hearForm(form);
+	assertEqual([noneNode.className, searchOf(form, "Need").querySelector(".option-none"), comboOf(form, "Place").value], ["option-none", null, "Place 2"], "the first entry");
+	comboOf(form, "Place").focus();
+	comboOf(form, "Place").click();
+	assertEqual([getComputedStyle(noneNode.querySelector("option-name"), "::before").content, shownOptions(form, "Place")[0] === noneNode], ["\"None\"", true], "its word");
+	noneNode.click();
+	assertEqual([form.values().place, comboOf(form, "Place").value, isOpenOf(form, "Place"), heardNames], [null, "", false, ["input", "change"]], "none");
+	typeText(form, "Place", "place");
+	assertEqual(noneNode.offsetHeight, 0, "typed words find no None");
+};
+
+testCases["a press opens with all options, takes one, and leaving puts the text back and keeps the value"] = () => {
+	const { form } = createForm([{ name: "place", kind: "choice", label: "Place", value: "p2", options: PLACE_OPTIONS }, { name: "places", kind: "several", label: "Places", options: PLACE_OPTIONS }, ...TWO_FIELDS]);
+	const inputNode = comboOf(form, "Place");
+	inputNode.focus();
+	assertEqual([inputNode.selectionStart, inputNode.selectionEnd], [0, 7], "the name is selected");
+	inputNode.click();
+	assertEqual([isOpenOf(form, "Place"), shownOptions(form, "Place").length], [true, 201], "all, whatever name stands");
+	const pressEvent = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+	optionNamed(form, "Place", "Place 5").dispatchEvent(pressEvent);
+	optionNamed(form, "Place", "Place 5").querySelector("option-name").click();
+	assertEqual([pressEvent.defaultPrevented, form.values().place, isOpenOf(form, "Place"), inputNode.value], [true, "p5", false, "Place 5"], "a press takes it");
+	typeText(form, "Place", "zur");
+	inputOf(form, "First").focus();
+	assertEqual([isOpenOf(form, "Place"), inputNode.value, form.values().place], [false, "Place 5", "p5"], "left");
+	typeText(form, "Places", "zur");
+	inputOf(form, "First").focus();
+	assertEqual([isOpenOf(form, "Places"), comboOf(form, "Places").value, form.values().places], [false, "", []], "left, several");
+};
+
+testCases["Escape in an open list goes no further, and in a closed one it does"] = () => {
+	const { form } = createForm([{ name: "place", kind: "choice", label: "Place", options: PLACE_OPTIONS }]);
+	const heardKeys = [], hearKey = (keyEvent) => heardKeys.push(keyEvent.key);
+	testStage.addEventListener("keydown", hearKey);
+	try {
+		typeText(form, "Place", "zur");
+		pressKey(form, "Place", "Escape");
+		assertEqual([heardKeys, isOpenOf(form, "Place")], [[], false], "open");
+		pressKey(form, "Place", "Escape");
+		assertEqual(heardKeys, ["Escape"], "closed");
+	} finally {
+		testStage.removeEventListener("keydown", hearKey);
+	}
+};
+
+testCases["Escape in an open list asks no dialog of the plane to close, and in a closed one it does"] = () => {
+	const planeElement = el("plane", null, el("screen", { class: "initial" }));
+	testStage.append(planeElement);
+	const testPlane = new Plane(planeElement, { templates: pageTemplates }), modalScreen = new ScreenModal(pageTemplates);
+	try {
+		const askedCommands = [];
+		testPlane.onCommand((commandEvent) => askedCommands.push(commandEvent.detail.command));
+		testPlane.enter(modalScreen);
+		const { form } = createForm([{ name: "place", kind: "choice", label: "Place", options: PLACE_OPTIONS }]);
+		modalScreen.body.append(form.node);
+		typeText(form, "Place", "zur");
+		pressKey(form, "Place", "Escape");
+		assertEqual([askedCommands, isOpenOf(form, "Place")], [[], false], "open: the dialog is not asked");
+		pressKey(form, "Place", "Escape");
+		assertEqual(askedCommands, ["click-button-close"], "closed: it is asked");
+	} finally {
+		testPlane.destroy();
+	}
+};
+
+testCases["a searched field is marked, focused and kept read only as the other shapes"] = async () => {
+	const { form, sent } = createForm([{ name: "place", kind: "choice", label: "Place", required: true, options: PLACE_OPTIONS }, { name: "places", kind: "several", label: "Places", required: true, options: PLACE_OPTIONS }]);
+	await form.submit("confirm");
+	assertEqual([faultOf(form, "Place"), faultOf(form, "Places"), sent, document.activeElement === comboOf(form, "Place")], ["required", "required", [], true], "needed, and focused");
+	assertEqual([searchOf(form, "Place").getAttribute("aria-invalid"), getComputedStyle(searchOf(form, "Place")).outlineStyle, comboOf(form, "Place").getAttribute("aria-required")], ["true", "solid", "true"], "marked");
+	typeText(form, "Place", "zur");
+	assertEqual(faultOf(form, "Place"), "required", "typing is no change");
+	pressKey(form, "Place", "Enter");
+	assertEqual(faultOf(form, "Place"), "", "taking is one");
+	const keptForm = createForm([{ name: "place", kind: "choice", label: "Place", readOnly: true, value: "p2", options: PLACE_OPTIONS }, { name: "places", kind: "several", label: "Places", readOnly: true, value: ["p2"], options: PLACE_OPTIONS }]).form;
+	for (const labelText of ["Place", "Places"]) {
+		comboOf(keptForm, labelText).focus();
+		comboOf(keptForm, labelText).click();
+		pressKey(keptForm, labelText, "ArrowDown");
+		assertEqual([comboOf(keptForm, labelText).readOnly, isOpenOf(keptForm, labelText)], [true, false], `${labelText}: read only`);
+	}
+	searchOf(keptForm, "Places").querySelector("button.chosen-option").click();
+	assertEqual(keptForm.values(), { place: "p2", places: ["p2"] }, "kept");
+};
+
+testCases["a searched field starts with its value and leaves out what is no option, and a taken option brings its fields"] = () => {
+	const options = [...PLACE_OPTIONS, { id: "own", name: "Own", fields: [{ name: "at", kind: "text", label: "At" }] }];
+	const { form } = createForm([{ name: "one", kind: "choice", label: "One", options }, { name: "gone", kind: "choice", label: "Gone", options: PLACE_OPTIONS }, { name: "many", kind: "several", label: "Many", options }], { values: { gone: "x", many: ["p9", "x", "zh"] } });
+	assertEqual([form.values(), comboOf(form, "Gone").value, chosenNames(form, "Many")], [{ one: null, gone: null, many: ["zh", "p9"] }, "", ["Zürich Main", "Place 9"]], "the start values");
+	assertEqual(shownLabels(form), ["One", "Gone", "Many"], "not brought yet");
+	typeText(form, "One", "own");
+	pressKey(form, "One", "Enter");
+	assertEqual([shownLabels(form), form.values().one, form.values().at], [["One", "At", "Gone", "Many"], "own", ""], "brought");
+};
+
+testCases["a script tag in a name, a hint or a reason of a searched option is text"] = () => {
+	const scriptText = "<script>window.mltRan = true</script>";
+	const { form } = createForm([{ name: "many", kind: "several", label: "Many", shows: "search", value: ["a"], options: [{ id: "a", name: scriptText, hint: "<img src=x onerror=alert(1)>" }, { id: "b", name: "B", refusal: scriptText }] }]);
+	const [firstNode, secondNode] = searchOf(form, "Many").querySelectorAll("list-option");
+	assertEqual([form.node.querySelector("script, img"), window.mltRan], [null, undefined], "nothing made of data");
+	assertEqual([nameOf(firstNode), firstNode.querySelector("small").textContent, secondNode.querySelector("small").textContent, chosenNames(form, "Many")], [scriptText, "<img src=x onerror=alert(1)>", scriptText, [scriptText]], "as written");
+};
+
+testCases["200 searched options have no listener each, stand within 320 px, and the active one has an outline"] = () => {
+	testStage.style.width = "320px";
+	const nativeListen = EventTarget.prototype.addEventListener, listenedNodes = [];
+	EventTarget.prototype.addEventListener = function (...listenWords) {
+		listenedNodes.push(this);
+		return nativeListen.apply(this, listenWords);
+	};
+	try {
+		const longText = "w".repeat(80);
+		const { form } = createForm([{ name: "places", kind: "several", label: "Places", value: ["long"], options: [{ id: "long", name: longText, hint: longText }, ...PLACE_OPTIONS] }]);
+		typeText(form, "Places", "");
+		pressKey(form, "Places", "ArrowDown");
+		const searchNode = searchOf(form, "Places"), listNode = searchNode.querySelector("option-list"), inputNode = comboOf(form, "Places");
+		assertEqual([...new Set(listenedNodes.filter((heardNode) => heardNode instanceof Element && heardNode.closest("form-search")).map((heardNode) => heardNode.localName))], ["form-search", "option-list"], "the listeners");
+		assertEqual([form.node.scrollWidth <= 320, listNode.scrollWidth <= listNode.clientWidth, searchNode.querySelector("button").offsetWidth <= 320], [true, true, true], "nothing over the side");
+		assertEqual([listNode.offsetHeight <= 14 * parseFloat(getComputedStyle(listNode).fontSize) + 1, listNode.scrollHeight > listNode.clientHeight, listNode.offsetTop >= inputNode.offsetTop + inputNode.offsetHeight], [true, true, true], "at most 14em, under the input");
+		assertEqual([searchNode.querySelector("button"), inputNode, ...shownOptions(form, "Places").slice(0, 3)].map((pressedNode) => pressedNode.offsetHeight >= pressHeight(pressedNode) - 1), [true, true, true, true, true], "high enough to press");
+		assertEqual(getComputedStyle(searchNode.querySelector(".active-option")).outlineStyle, "solid", "the active one");
+	} finally {
+		EventTarget.prototype.addEventListener = nativeListen;
+		testStage.style.width = "";
+	}
 };
 
 for (const [caseName, caseBody] of Object.entries(sharedCases)) {

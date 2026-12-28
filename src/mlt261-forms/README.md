@@ -55,8 +55,8 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `isTyped` | Of `code`: it is typed in a field of fixed width, which scrolls inside itself. The key Tab leaves it as any other |
 | `language` | Of `code`: the `data-language` of the field and of the written `code`, for the application's own stylesheet or drawing |
 | `options` | Of `choice`, `several` and `icon`: texts, or records with `id` and `name`, see the next table |
-| `shows` | Of `choice`, `record`, `person` and `team`: `menu`, `tabs` or `radio`. With none it is `radio` where an option has a `hint` or `fields` and there are at most seven options, else `menu` |
-| `columns` | Of `choice` and `several`: the options are the rows of a table, see "Options in a table". `shows` then holds nothing |
+| `shows` | Of `choice`, `record`, `person` and `team`: `menu`, `tabs`, `radio` or `search`. With none it is `search` where there are more than 20 options, else `radio` where an option has a `hint` or `fields` and there are at most seven options, else `menu`. Of `several`: `search`, which it also is with none and more than 20 options, see "Options found by typing" |
+| `columns` | Of `choice` and `several`: the options are the rows of a table, see "Options in a table". `shows` then holds nothing, and no number of options makes it a search |
 | `collection` | Of `record`. Of `person` and `team` it is `people` and `groups` where the field names none |
 | `fields` | Of `rows`: the fields of one row. Of `group`: its fields |
 
@@ -80,7 +80,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `phone` | Digits, spaces, `+`, `-`, `.`, `(`, `)`, with three digits at least, or `null` |
 | `flag` | `true` or `false`. With `isOpen`, `true`, `false` or `null`, picked by radios with the classes `option-yes` and `option-no` |
 | `map` | A record of texts by name, `{}` where empty. It is typed as rows of a name and a value, whose labels have the classes `label-mapName` and `label-mapValue`. A row with neither is left out. The second of two equal names, and a value with no name, are wrong |
-| `choice`, `record` | The `id` as a text, or `null`. `radio` and `tabs` that are not `required` have a first option "None", the class `option-none` |
+| `choice`, `record` | The `id` as a text, or `null`. `radio`, `tabs` and `search` that are not `required` have a first option "None", the class `option-none` |
 | `several` | A list of `id` |
 | `person`, `team` | As `record`: the `id` as a text, or `null` |
 | `icon` | The name of an icon, or `null`. It is picked among radios over the `options` |
@@ -98,6 +98,27 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 
 A `group` and each row of `rows` hold fields of their own, to any depth, and `readOnly` on the outer field holds for all inside. The `fields` of an option are fields beside their `choice`, not inside it: they stand right after it, in the order of the options, and are shown, checked and sent only while that option is chosen, under their own names. Each gets that rule as its `when`; a `when` of its own names another field of the same option. An option of such a field may bring fields again, and two fields of one name are still an error.
 
+## Options found by typing
+
+`shows: "search"` of a `choice` or `several`, and so of `record`, `person` and `team`, is a text input with a list under it, in a `form-search`. With no `shows` and no `columns`, a field of more than 20 options is one too.
+
+- Typed words, split at blanks, must all stand in the `name`, `shortName`, `hint` or `id` of an option, in any order. Case and accents do not count. Where nothing fits, a `search-none` says so.
+- A press on the input, typing, or an arrow key opens the list. The focus alone does not. The list of a `choice` opens where the chosen option is in sight. Leaving the field closes it and puts the text back.
+- A `choice` shows the name of the chosen option in the input. `several` shows each chosen one as a button before the input, in the order they were taken, and a press takes it out.
+- The value of `several` is in the order of the options. Text that is typed and not taken is no value.
+- A refused option is not taken, and one chosen already stays chosen.
+
+| Key | While the list is open |
+|---|---|
+| Down, Up | The next or the one before among the shown, round at the ends, past the refused |
+| Enter | Takes the active one, or the only one shown. It never sends the form |
+| Escape | Closes the list and puts the text back. A dialog around stays open |
+| Backspace | Of `several`, in an empty input: takes out the last chosen one |
+
+While the list is closed, Down and Up open it, and Enter and Escape do what they do in any text field.
+
+The page's own stylesheet of the language gives the words of `list-option.option-none > option-name` and of `search-none`.
+
 ## Options in a table
 
 ```js
@@ -111,7 +132,7 @@ A `group` and each row of `rows` hold fields of their own, to any depth, and `re
 
 - A column is as that of a `table` block of `mlt261-blocks`: a text, or `{ name, label, kind, hidden }` with what its kind takes. A record of `cells` finds a column by its `name`.
 - A cell is written by the kind of its column, as a view writes a value. A block and a table of `rows` are not drawn in a cell.
-- An option is `{ id, name, cells, refusal, hint, fields }`. The `name` is no cell: it is the accessible name of the input of the row, and with none that is the text of the first cell shown.
+- An option is `{ id, name, cells, refusal, hint, fields }`. The `name` is no cell: it is the accessible name of the input of the row, and with none that is the text of the first cell shown. An option with no `cells` is a row with its name in the first column.
 - `choice` has a radio first in each row, and one that is not `required` has a first row "None". `several` has a box first in each row, and one in the head for all, the class `option-all`. It takes no row that cannot be chosen.
 - A press anywhere on a row takes it. A press on a link or a button in a cell does that alone.
 - The `hint`, or the `refusal` in its place, stands below the first cell.
