@@ -52,19 +52,25 @@ Every block has a `kind`, and may have a `title` and an `id`. The `id` names the
 
 | Kind of the field | Value | Written as |
 |---|---|---|
-| `number` | A number | As the language of the page writes it |
+| `number` | A number | As the language of the page writes it, with the `digits` and the `unit` of the field |
+| `day`, `clock` | `YYYY-MM-DD`, `HH:MM` | A date or a time alone, as the language of the page writes it. No time zone shifts it |
 | `moment` | `{ time }` or a number, in seconds since 1970, or a text in UTC | Date and time where the person is |
-| `flag` | `true` or `false` | A box, checked or not, that cannot be changed |
+| `flag` | `true` or `false` | A box, checked or not, that cannot be changed. With `isOpen`, `null` is the words "Not answered" |
+| `mail`, `phone` | A text | A link that writes to it or calls it |
+| `map` | A record of texts | The names with their values |
 | `choice`, `record` | The `id` of an option | Its name, or the `id` where no option has it |
 | `several`, `list` | A list | The names or values, with commas |
 | `link` | An address, or `{ address, name }` | A link, for `https`, `mailto` and `tel` alone |
-| `code` | A text | Code |
+| `code` | A text | Code, with the `language` of the field as `data-language` |
+| `person`, `team` | An `id`, or `{ id, name }` | The name, in a `value-name` with `data-icon` `person` or `group`. The name is that of the option of the field, else the `name` of the value, else the text of the value |
+| `icon` | The name of an icon | A `value-icon` with `data-icon`, and the name as its `title` and its accessible name. An option of the field gives its own `icon` and `name` |
+| `image` | `{ address, text }`, or an address | An `img` with the `text` as `alt`, loaded late, with no referrer, never wider than its place. Only an `https:`, a `blob:` or a `data:image/` address that is not SVG is loaded. Any other is written as the `text`, or else as the address, and nothing is loaded |
 | `bytes` | A number of bytes | In the unit that fits, a thousand to each step |
 | `period` | A number of seconds | In the greatest unit that fits and the one after it |
 | `password` | A text | Six dots, whatever it is |
 | `rows` | A list of records | A table, by the `fields` of the field |
 
-Any other kind is a plain text, and so is a value that is not what its kind takes. `null` is written as nothing.
+Any other kind is a plain text, and so is a value that is not what its kind takes. `null` is written as nothing, but for an open `flag`.
 
 ## What the application gives
 

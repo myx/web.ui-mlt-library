@@ -69,6 +69,42 @@ const testCases = {
 		assertEqual([...tableNode.querySelectorAll("tr:first-child > *")].slice(0, 5).map((cellNode) => [cellNode.dataset.kind, cellNode.dataset.column ?? null, getComputedStyle(cellNode).textAlign]), [["bytes", null, "end"], ["flag", null, "start"], ["choice", null, "start"], ["bytes", "Size", "end"], ["flag", "lit", "start"]], "sizes stand at the end");
 	},
 
+	"a record and a table write the new kinds, and an open flag with no answer in words"() {
+		const fieldList = [{ name: "born", kind: "day" }, { name: "call", kind: "phone" }, { name: "weight", kind: "number", unit: "kg", digits: 1 }, { name: "seen", kind: "flag", isOpen: true }, { name: "tags", kind: "map" }];
+		const shownValues = { born: "2026-03-01", call: "+1 555", weight: 2, seen: null, tags: { constructor: "c", kind: "text" } };
+		const expectedTexts = [new Date(Date.UTC(2026, 2, 1)).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" }), "+1 555", "2.0 kg", "", "constructorckindtext"];
+		for (const [drawnNode, cellSelector] of [[drawBlock({ kind: "record", fields: fieldList, values: shownValues }), "dd:not(dd dd)"], [drawBlock({ kind: "table", columns: fieldList, rows: [{ cells: shownValues }] }), "td"]]) {
+			assertEqual(textsOf(drawnNode, cellSelector), expectedTexts, cellSelector);
+			assertEqual([drawnNode.querySelector("input"), getComputedStyle(drawnNode.querySelector(".flag-unanswered"), "::after").content], [null, '"Not answered"'], "no empty box");
+		}
+	},
+
+	"a record and a table write a person, a team, an icon, an image and code alike"() {
+		const fieldList = [{ name: "owner", kind: "person" }, { name: "crew", kind: "team", options: [{ id: "g", name: "Night" }] }, { name: "mark", kind: "icon" }, { name: "photo", kind: "image" }, { name: "plan", kind: "image" }, { name: "run", kind: "code", language: "sh" }];
+		const shownValues = { owner: { id: "a", name: "Ada" }, crew: "g", mark: "disk", photo: { address: "data:image/png;base64,iVBORw0KGgo=", text: "A lamp" }, plan: { address: "data:image/svg+xml,x", text: "No plan" }, run: "ls" };
+		const expectedMarkup = ['<value-name data-icon="person">Ada</value-name>', '<value-name data-icon="group">Night</value-name>', '<value-icon data-icon="disk" role="img" title="disk" aria-label="disk"></value-icon>',
+			'<img alt="A lamp" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="data:image/png;base64,iVBORw0KGgo=">', "No plan", '<code data-language="sh">ls</code>'];
+		for (const [drawnNode, cellSelector] of [[drawBlock({ kind: "record", fields: fieldList, values: shownValues }), "dd"], [drawBlock({ kind: "table", columns: fieldList, rows: [{ cells: shownValues }] }), "td"]]) {
+			assertEqual([...drawnNode.querySelectorAll(cellSelector)].map((cellNode) => cellNode.innerHTML), expectedMarkup, cellSelector);
+		}
+	},
+
+	async "an image is never wider than its place"() {
+		const widePicture = el("canvas", { width: 1000, height: 10 }).toDataURL(), fieldList = [{ name: "photo", label: "Photo", kind: "image" }];
+		for (const blockData of [{ kind: "record", fields: fieldList, values: { photo: widePicture } }, { kind: "table", columns: fieldList, rows: [[widePicture]] }]) {
+			for (const planeSize of ["320px", "700px"]) {
+				const planeNode = el("div", { style: { "inline-size": planeSize, "container": "plane / inline-size" } });
+				planeNode.append(blockNode(blockData, 0, testTools));
+				testStage.append(planeNode);
+				const imageNode = planeNode.querySelector("img");
+				// a lazy image of a place out of sight is never loaded, so it is asked for at once
+				imageNode.loading = "eager";
+				await imageNode.decode();
+				assertEqual([imageNode.offsetWidth > 100, imageNode.getBoundingClientRect().right <= planeNode.getBoundingClientRect().right + 1], [true, true], `${blockData.kind} at ${planeSize}`);
+			}
+		}
+	},
+
 	"a declared field may hold a block, or rows of fields"() {
 		const drawnNode = drawBlock({ kind: "record", fields: [{ name: "act", kind: "text" }, { name: "lamps", kind: "rows", fields: [{ name: "name", label: "Lamp", kind: "text" }, { name: "use", label: "Use", kind: "period" }] }], values: { act: { kind: "menu", items: [{ name: "Off" }] }, lamps: [{ name: "Hall", use: 60 }] } });
 		assertEqual([drawnNode.querySelector("[data-path]").dataset.path, textsOf(drawnNode, "th"), textsOf(drawnNode, "td")], ["4/0/0", ["Lamp", "Use"], ["Hall", "1 min"]], "inside");

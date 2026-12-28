@@ -54,7 +54,8 @@ export class FieldGroup {
 		const errorNode = el("form-error", { id: `${fieldId}-error`, role: "alert" });
 		fieldControl.node.id = fieldId;
 		fieldControl.node.setAttribute("aria-labelledby", labelNode.id);
-		fieldControl.node.setAttribute("aria-describedby", `${fieldId}-hint ${errorNode.id}`);
+		const unitNode = fieldData.unit && el("form-unit", { id: `${fieldId}-unit` }, fieldData.unit);
+		fieldControl.node.setAttribute("aria-describedby", `${unitNode ? `${unitNode.id} ` : ""}${fieldId}-hint ${errorNode.id}`);
 		if (fieldControl.node.matches("input, select, textarea")) {
 			fieldData.required && fieldControl.node.setAttribute("aria-required", "true");
 		} else {
@@ -69,7 +70,7 @@ export class FieldGroup {
 				}
 			}
 		}
-		const rowNode = el("form-row", { "data-kind": fieldData.kind, class: fieldData.required ? "required" : null }, labelNode, fieldControl.node, el("form-hint", { id: `${fieldId}-hint` }, fieldData.hint), errorNode);
+		const rowNode = el("form-row", { "data-kind": fieldData.kind, class: fieldData.required ? "required" : null }, labelNode, fieldControl.node, unitNode, el("form-hint", { id: `${fieldId}-hint` }, fieldData.hint), errorNode);
 		rowNode.addEventListener("input", () => {
 			this.#markField(fieldData.name, "");
 			this.#showFields();
@@ -114,16 +115,17 @@ export class FieldGroup {
 		return groupValues;
 	}
 
-	/** Mark every wrong field at itself. Returns whether all are right. */
-	check() {
+	/** Mark every wrong field at itself. `knownFaults` holds the codes that the holder of this group found, by field name. Returns whether all are right. */
+	check(knownFaults = {}) {
 		let isRight = true;
 		for (const [fieldName, { fieldData, fieldControl, isShown }] of this.#fieldEntries) {
 			if (!isShown || !fieldControl || fieldData.readOnly) {
 				continue;
 			}
 			const fieldValue = fieldControl.read();
-			const isEmpty = fieldValue === null || fieldValue === false || (typeof fieldValue === "string" && fieldValue.trim() === "") || (Array.isArray(fieldValue) && fieldValue.length === 0);
-			const faultCode = fieldControl.fault?.() || (fieldData.required && isEmpty ? "required" : "");
+			// `false` answers an open flag, and leaves a plain one empty
+			const isEmpty = fieldValue === null || (fieldValue === false && !fieldData.isOpen) || (typeof fieldValue === "string" && fieldValue.trim() === "") || (Array.isArray(fieldValue) && fieldValue.length === 0) || (fieldData.kind === "map" && Object.keys(fieldValue).length === 0);
+			const faultCode = knownFaults[fieldName] || fieldControl.fault?.() || (fieldData.required && isEmpty ? "required" : "");
 			this.#markField(fieldName, faultCode);
 			isRight = isRight && faultCode === "";
 		}

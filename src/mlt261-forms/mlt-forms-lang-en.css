@@ -20,4 +20,10 @@
 	form-copy.blocked::after { content: "The browser opened no tab, so the address is copied."; }
 	form-copy.refused::after { content: "Selected. Copy it with the keyboard."; }
 	label.option-none > option-name::before { content: "None"; }
+	label.option-yes > option-name::before { content: "Yes"; }
+	label.option-no > option-name::before { content: "No"; }
+	label.option-all > option-name::before { content: "All"; }
+
+	label.label-mapName::before { content: "Name"; }
+	label.label-mapValue::before { content: "Value"; }
 }

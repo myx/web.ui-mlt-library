@@ -42,15 +42,22 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `name`, `kind` | Required. Two fields of one name are an error, and so is an unknown kind |
 | `label`, `hint` | Texts of the service. With no `label`, the label has the class `label-<name>` for the stylesheet of the language |
 | `value` | The value it starts with |
-| `required` | It cannot stay empty. A `flag` must be on |
+| `required` | It cannot stay empty. A `flag` must be on. An open `flag` must be answered, and No is an answer. A `map` needs one name |
 | `readOnly` | Shown and sent, and cannot be changed |
 | `hidden` | Sent and not shown |
 | `when` | `{ field, is: [values] }`: shown and sent only while that field, declared before it, has one of the values |
-| `min`, `max` | The limits of a `number`. For a text, `max` is its length |
+| `min`, `max` | The limits of a `number`. For a text, a `mail` and a `phone`, `max` is its length |
+| `step` | Of `number`: a value off the step, counted from `min` or from 0, is wrong |
+| `digits` | Of `number`: the digits after the point where the value is written for a person, no more and no fewer |
+| `unit` | Of `number`: a text after the input, in an element `form-unit`, and after the number in a view |
+| `isOpen` | Of `flag`: it is a choice of Yes and No with no answer at the start |
 | `pattern` | An expression the whole text must match |
-| `options` | Of `choice` and `several`: texts, or records with `id` and `name`, see the next table |
-| `shows` | Of `choice` and `record`: `menu`, `tabs` or `radio`. With none it is `radio` where an option has a `hint` or `fields` and there are at most seven options, else `menu` |
-| `collection` | Of `record` |
+| `isTyped` | Of `code`: it is typed in a field of fixed width, which scrolls inside itself. The key Tab leaves it as any other |
+| `language` | Of `code`: the `data-language` of the field and of the written `code`, for the application's own stylesheet or drawing |
+| `options` | Of `choice`, `several` and `icon`: texts, or records with `id` and `name`, see the next table |
+| `shows` | Of `choice`, `record`, `person` and `team`: `menu`, `tabs` or `radio`. With none it is `radio` where an option has a `hint` or `fields` and there are at most seven options, else `menu` |
+| `columns` | Of `choice` and `several`: the options are the rows of a table, see "Options in a table". `shows` then holds nothing |
+| `collection` | Of `record`. Of `person` and `team` it is `people` and `groups` where the field names none |
 | `fields` | Of `rows`: the fields of one row. Of `group`: its fields |
 
 | Of an option | Meaning |
@@ -58,28 +65,57 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `id`, `name` | The value, and the text shown |
 | `hint` | Shown under the name. In a `menu` it is the `title` |
 | `refusal` | Why it cannot be chosen now. The option is disabled, and the text stands in place of the hint. In a `menu` it follows the name in brackets. A value that is chosen already stays chosen |
-| `icon` | The `data-icon` of `option-name`, for the application's stylesheet. Not in a `menu` |
+| `icon` | The `data-icon` of `option-name`, for the application's stylesheet. Not in a `menu`. In a field of the kind `icon`, an option with none has its `id` as the icon |
 | `shortName` | What `tabs` show, with the name as `title` |
 | `fields` | Of `choice` alone: see "Fields inside fields" |
+| `cells` | With `columns`: the values of its row, a list in the order of the columns or a record by their names |
 
 | Kind | Value |
 |---|---|
 | `text`, `long`, `password` | A text |
 | `number` | A number or `null` |
-| `flag` | `true` or `false` |
+| `day` | A date alone as `YYYY-MM-DD`, or `null`. No time zone shifts it |
+| `clock` | A time of day alone as `HH:MM`, or `null` |
+| `mail` | An address with one `@`, a text on both sides of it and no space, or `null` |
+| `phone` | Digits, spaces, `+`, `-`, `.`, `(`, `)`, with three digits at least, or `null` |
+| `flag` | `true` or `false`. With `isOpen`, `true`, `false` or `null`, picked by radios with the classes `option-yes` and `option-no` |
+| `map` | A record of texts by name, `{}` where empty. It is typed as rows of a name and a value, whose labels have the classes `label-mapName` and `label-mapValue`. A row with neither is left out. The second of two equal names, and a value with no name, are wrong |
 | `choice`, `record` | The `id` as a text, or `null`. `radio` and `tabs` that are not `required` have a first option "None", the class `option-none` |
 | `several` | A list of `id` |
+| `person`, `team` | As `record`: the `id` as a text, or `null` |
+| `icon` | The name of an icon, or `null`. It is picked among radios over the `options` |
+| `image` | `{ address, text }`, an address alone, or `null`. Nobody types it: it is shown as `mlt261-blocks` writes it |
+| `code` | With `isTyped`, a text or `null`. `max` and `pattern` hold as for a `text`. Without it, see `link` |
 | `moment` | Date and time in UTC, or `null`. The person sees local time. It may start as seconds since 1970, a number or `{ time }` |
 | `colour` | A colour as `#rrggbb`, or `null`. The person picks it or types its code |
 | `file` | A `File` or `null` |
 | `rows` | A list of records |
 | `group` | A record by the names of its fields |
 | `copy` | None. It shows a text with an icon button that copies it, and a line below then says so. An `https:` address is a link too: a click opens a tab, and where the browser blocks it, the address is copied and the control says so. Where the clipboard is refused or missing, the text stays selected, the control gets the class `refused` and says so |
-| `link`, `code`, `bytes`, `period`, `list` | As it came. It is shown as `mlt261-blocks` writes it, and nobody types it |
+| `link`, `code` with no `isTyped`, `bytes`, `period`, `list` | As it came. It is shown as `mlt261-blocks` writes it, and nobody types it |
 
 ## Fields inside fields
 
 A `group` and each row of `rows` hold fields of their own, to any depth, and `readOnly` on the outer field holds for all inside. The `fields` of an option are fields beside their `choice`, not inside it: they stand right after it, in the order of the options, and are shown, checked and sent only while that option is chosen, under their own names. Each gets that rule as its `when`; a `when` of its own names another field of the same option. An option of such a field may bring fields again, and two fields of one name are still an error.
+
+## Options in a table
+
+```js
+{ name: "rigs", kind: "several", label: "Rigs",
+	columns: ["Rig", { name: "since", label: "Since", kind: "day" }, { name: "load", label: "Load", kind: "number", unit: "kg" }],
+	options: [
+		{ id: "a", cells: ["Ada", "2026-03-01", 12] },
+		{ id: "b", name: "Old rig", cells: { since: "2025-01-09", load: 7 }, refusal: "In repair" }
+	] }
+```
+
+- A column is as that of a `table` block of `mlt261-blocks`: a text, or `{ name, label, kind, hidden }` with what its kind takes. A record of `cells` finds a column by its `name`.
+- A cell is written by the kind of its column, as a view writes a value. A block and a table of `rows` are not drawn in a cell.
+- An option is `{ id, name, cells, refusal, hint, fields }`. The `name` is no cell: it is the accessible name of the input of the row, and with none that is the text of the first cell shown.
+- `choice` has a radio first in each row, and one that is not `required` has a first row "None". `several` has a box first in each row, and one in the head for all, the class `option-all`. It takes no row that cannot be chosen.
+- A press anywhere on a row takes it. A press on a link or a button in a cell does that alone.
+- The `hint`, or the `refusal` in its place, stands below the first cell.
+- A long table scrolls inside its own place, under its head. Under 480 pixels each row is a card with the input at its start, as in a table block. This needs the `plane` container of `mlt261`.
 
 ## A command that asks first
 

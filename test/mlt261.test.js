@@ -125,6 +125,67 @@ const testCases = {
 		}
 	},
 
+	"a day, a clock, a mail, a phone, a number with a unit, an open flag and a map are written by their kind"() {
+		try {
+			for (const pageLanguage of ["ru", "en"]) {
+				document.documentElement.lang = pageLanguage;
+				assertEqual(writtenValue("2026-03-01", { kind: "day" }), `<time datetime="2026-03-01">${new Date(Date.UTC(2026, 2, 1)).toLocaleDateString(pageLanguage, { dateStyle: "medium", timeZone: "UTC" })}</time>`, `a day in ${pageLanguage}`);
+				assertEqual(writtenValue("23:05", { kind: "clock" }), `<time datetime="23:05">${new Date(Date.UTC(1970, 0, 1, 23, 5)).toLocaleTimeString(pageLanguage, { timeStyle: "short", timeZone: "UTC" })}</time>`, `a clock in ${pageLanguage}`);
+			}
+		} finally {
+			document.documentElement.lang = "en";
+		}
+		for (const [fieldData, shownValue, expectedText] of [
+			[{ kind: "day" }, "soon", "soon"], [{ kind: "day" }, "2026-02-30", "2026-02-30"], [{ kind: "day" }, "2026-03", "2026-03"], [{ kind: "day" }, "2026-03-01T10:00Z", "2026-03-01T10:00Z"],
+			[{ kind: "clock" }, "soon", "soon"], [{ kind: "clock" }, "24:00", "24:00"], [{ kind: "clock" }, "9:05", "9:05"],
+			[{ kind: "mail" }, "a.b+c@rig", '<a href="mailto:a.b+c@rig" rel="noreferrer">a.b+c@rig</a>'], [{ kind: "mail" }, "a?subject=x@rig", '<a href="mailto:a%3Fsubject=x@rig" rel="noreferrer">a?subject=x@rig</a>'], [{ kind: "mail" }, "nobody <b>", "nobody <b>"],
+			[{ kind: "phone" }, "+372 (5) 12.34-56", '<a href="tel:+3725123456" rel="noreferrer">+372 (5) 12.34-56</a>'], [{ kind: "phone" }, "(+44) 20 7946", '<a href="tel:+44207946" rel="noreferrer">(+44) 20 7946</a>'], [{ kind: "phone" }, "555-0100+2", '<a href="tel:55501002" rel="noreferrer">555-0100+2</a>'], [{ kind: "phone" }, "ask <b>", "ask <b>"],
+			[{ kind: "number" }, 1234.5, "1,234.5"], [{ kind: "number", digits: 2 }, 1234.5, "1,234.50"], [{ kind: "number", digits: 0 }, 2.7, "3"], [{ kind: "number", unit: "kg" }, 0, "0 kg"], [{ kind: "number", digits: 1, unit: "%" }, 45, "45.0 %"], [{ kind: "number", unit: "kg" }, "many", "many"],
+			[{ kind: "flag", isOpen: true }, null, '<span class="flag-unanswered"></span>'], [{ kind: "flag", isOpen: true }, undefined, '<span class="flag-unanswered"></span>'], [{ kind: "flag", isOpen: true, label: "Lit" }, false, '<input type="checkbox" disabled="" aria-label="Lit">'], [{ kind: "flag" }, null, ""],
+			[{ kind: "map" }, JSON.parse('{"__proto__": "<b>", "constructor": "c"}'), "<dl><dt>__proto__</dt><dd>&lt;b&gt;</dd><dt>constructor</dt><dd>c</dd></dl>"], [{ kind: "map" }, {}, "<dl></dl>"], [{ kind: "map" }, "none", "none"]]) {
+			assertEqual(writtenValue(shownValue, fieldData), expectedText, `${fieldData.kind} of ${JSON.stringify(shownValue)}`);
+		}
+	},
+
+	"a person, a team, an icon and code are written by their kind"() {
+		const crewOptions = [{ id: 1, name: "Ada" }, "Night"], lampOptions = [{ id: "lamp", name: "Lamp", icon: "bulb" }, "disk"];
+		const iconMarkup = (iconName, shownName) => `<value-icon data-icon="${iconName}" role="img" title="${shownName}" aria-label="${shownName}"></value-icon>`;
+		for (const [fieldData, shownValue, expectedText] of [
+			[{ kind: "person", options: crewOptions }, 1, '<value-name data-icon="person">Ada</value-name>'],
+			[{ kind: "person", options: crewOptions }, { id: "1", name: "Old name" }, '<value-name data-icon="person">Ada</value-name>'],
+			[{ kind: "person" }, { id: "7", name: "Bo <b>" }, '<value-name data-icon="person">Bo &lt;b&gt;</value-name>'],
+			[{ kind: "person", options: crewOptions }, "gone", '<value-name data-icon="person">gone</value-name>'],
+			[{ kind: "person" }, { id: "7" }, '<value-name data-icon="person">7</value-name>'],
+			[{ kind: "team", options: crewOptions }, "Night", '<value-name data-icon="group">Night</value-name>'],
+			[{ kind: "team" }, 1200, '<value-name data-icon="group">1200</value-name>'],
+			[{ kind: "icon" }, "disk", iconMarkup("disk", "disk")],
+			[{ kind: "icon", options: lampOptions }, "lamp", iconMarkup("bulb", "Lamp")],
+			[{ kind: "icon", options: lampOptions }, "disk", iconMarkup("disk", "disk")],
+			[{ kind: "code", language: "sh" }, "ls <b>", '<code data-language="sh">ls &lt;b&gt;</code>']]) {
+			assertEqual(writtenValue(shownValue, fieldData), expectedText, `${fieldData.kind} of ${JSON.stringify(shownValue)}`);
+		}
+		for (const fieldKind of ["person", "team", "icon", "image"]) {
+			assertEqual(writtenValue(null, { kind: fieldKind }), "", `no value of ${fieldKind}`);
+		}
+	},
+
+	"an image of an https, a blob or a data:image address is loaded, and of no other"() {
+		const blobAddress = URL.createObjectURL(new Blob(["x"], { type: "image/png" }));
+		try {
+			for (const imageAddress of ["https://127.0.0.1:9/x.png", "HTTPS://127.0.0.1:9/x.png", "data:image/png;base64,iVBORw0KGgo=", "data:image/gif,x", blobAddress]) {
+				const [namedNode, bareNode] = [valueNode({ address: imageAddress, text: "A <b>" }, { kind: "image" }), valueNode(imageAddress, { kind: "image" })];
+				assertEqual(["alt", "loading", "decoding", "referrerpolicy", "src"].map((attributeName) => namedNode.getAttribute?.(attributeName)).join(" "), `A <b> lazy async no-referrer ${imageAddress}`, `the image of ${imageAddress}`);
+				assertEqual(`${bareNode.localName} ${bareNode.getAttribute?.("alt")}`, "img ", `an address alone, ${imageAddress}`);
+			}
+		} finally {
+			URL.revokeObjectURL(blobAddress);
+		}
+		for (const imageAddress of ["http://127.0.0.1:9/x.png", "javascript:alert(1)", "data:text/html,<b>", "data:image/svg+xml,<svg></svg>", "data:IMAGE/SVG+xml,x", "data:image/sv\ng+xml,x", "x.png", "//127.0.0.1:9/x.png", "https:x.png", " https://127.0.0.1:9/x.png"]) {
+			assertEqual(valueNode(imageAddress, { kind: "image" }), imageAddress, "the address in plain letters");
+			assertEqual(valueNode({ address: imageAddress, text: "A <b>" }, { kind: "image" }), "A <b>", `the text of ${imageAddress}`);
+		}
+	},
+
 	"a moment is shown in the time of the browser, with the original on hover"() {
 		const momentTime = Date.UTC(2026, 11, 20, 22, 36) / 1000, momentIso = "2026-12-20T22:36:00.000Z";
 		const shownText = new Date(momentIso).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });

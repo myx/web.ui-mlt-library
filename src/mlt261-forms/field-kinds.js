@@ -1,7 +1,7 @@
 // The controls of the known kinds of field. See README, "A control of your own", for what a control is.
 
 import { el, openTab, replaceChildren } from "../mlt261/markup.js";
-import { momentDate, optionId, optionName, valueNode } from "../mlt261/values.js";
+import { CLOCK_SHAPE, DAY_SHAPE, MAIL_SHAPE, PHONE_SHAPE, momentDate, optionId, optionName, valueNode } from "../mlt261/values.js";
 import { FieldGroup, faultLines } from "./field-group.js";
 
 let choiceNumber = 0;
@@ -34,6 +34,93 @@ function createTextControl(inputNode, fieldData) {
 	};
 }
 
+/** A control of one text that is `null` where empty, and wrong where it is not written in the shape of its kind. */
+function createShapedControl(inputNode, fieldData, valueShape) {
+	const textControl = createTextControl(inputNode, fieldData);
+	return {
+		...textControl,
+		read: () => inputNode.value || null,
+		// what a person has typed only in part is no value, and only `badInput` tells of it
+		fault: () => (inputNode.validity.badInput ? "wrong" : textControl.fault() || (inputNode.value !== "" && !valueShape.test(inputNode.value) ? "wrong" : ""))
+	};
+}
+
+/** The options as rows of a table, by columns as a `table` block takes them, each input in the first cell of its row. `allNode` is the box for all, which `showAll` ticks by the rows. */
+function createOptionTable(columnList, optionList, inputNodes, allNode) {
+	const shownColumns = columnList.map((columnData, columnIndex) => {
+		const columnFields = typeof columnData === "object" ? columnData : { label: columnData };
+		return { ...columnFields, label: columnFields.label ?? columnFields.name, columnIndex };
+	}).filter((columnData) => !columnData.hidden);
+	const tableNode = el("table", null,
+		el("thead", null, el("tr", null,
+			el("th", { class: "row-pick" }, allNode && el("label", { class: "option-all" }, allNode, el("option-name"))),
+			shownColumns.map((columnData) => el("th", { "data-kind": columnData.kind }, columnData.label)))),
+		el("tbody", null, optionList.map((optionData, optionIndex) => {
+			const inputNode = inputNodes[optionIndex];
+			// the row of no choice: its word comes from the stylesheet of the language, and names its radio
+			if (optionData === "") {
+				inputNode.setAttribute("aria-labelledby", `${inputNode.name}-none`);
+				return el("tr", null, el("td", { class: "row-pick" }, inputNode),
+					el("td", { colspan: shownColumns.length }, el("label", { class: "option-none" }, el("option-name", { id: `${inputNode.name}-none` }))));
+			}
+			const noteText = optionData.refusal || optionData.hint, rowCells = optionData.cells;
+			const cellNodes = shownColumns.map((columnData, cellIndex) => {
+				const cellContent = valueNode(Array.isArray(rowCells) ? rowCells[columnData.columnIndex] : rowCells[columnData.name], columnData);
+				return el("td", { "data-column": columnData.label, "data-kind": columnData.kind },
+					cellIndex === 0 ? [el("option-name", null, cellContent), noteText ? el("small", null, noteText) : null] : cellContent);
+			});
+			inputNode.disabled = Boolean(optionData.refusal);
+			inputNode.setAttribute("aria-label", optionData.name ?? cellNodes[0]?.firstElementChild.textContent ?? "");
+			return el("tr", null, el("td", { class: "row-pick" }, inputNode), cellNodes);
+		})));
+	const showAll = () => {
+		if (!allNode) {
+			return;
+		}
+		let openCount = 0, takenCount = 0;
+		for (const inputNode of inputNodes) {
+			if (!inputNode.disabled) {
+				openCount += 1;
+				takenCount += inputNode.checked;
+			}
+		}
+		allNode.checked = takenCount > 0 && takenCount === openCount;
+		allNode.indeterminate = takenCount > 0 && takenCount < openCount;
+	};
+	tableNode.addEventListener("click", (clickEvent) => {
+		if (clickEvent.target === allNode) {
+			for (const inputNode of inputNodes) {
+				inputNode.disabled || (inputNode.checked = allNode.checked);
+			}
+		} else if (!clickEvent.target.matches("input")) {
+			// a link and a button in a cell do their own work alone
+			const pressedPart = clickEvent.target.closest("a, button, tbody > tr");
+			pressedPart?.matches("tr") && pressedPart.querySelector("input").click();
+			return;
+		}
+		showAll();
+	});
+	return { tableNode, showAll };
+}
+
+/** Native radios of one name, so the arrow keys work with no code; tabs and the rows of a table are the same ones, drawn by the stylesheet. */
+function createRadioControl(optionList, showsAs, isRequired, columnList) {
+	choiceNumber += 1;
+	const inputNodes = optionList.map((optionData) => el("input", { type: "radio", name: `mlt-choice-${choiceNumber}`, value: optionId(optionData), required: isRequired }));
+	const choiceNode = el("form-choice", { "data-shows": showsAs }, columnList
+		? createOptionTable(columnList, optionList, inputNodes).tableNode
+		: optionList.map((optionData, optionIndex) => createOptionLabel(inputNodes[optionIndex], optionData, showsAs === "tabs")));
+	return {
+		node: choiceNode,
+		read: () => inputNodes.find((inputNode) => inputNode.checked)?.value || null,
+		write(newValue) {
+			for (const inputNode of inputNodes) {
+				inputNode.checked = inputNode.value === String(newValue ?? "");
+			}
+		}
+	};
+}
+
 /** For a kind that nobody types: the value is shown as a view shows it, and sent as it came. */
 function createShownControl(fieldData) {
 	const shownNode = el("form-value");
@@ -50,7 +137,7 @@ function createShownControl(fieldData) {
 
 export const FIELD_KINDS = {
 	link: createShownControl,
-	code: createShownControl,
+	image: createShownControl,
 	bytes: createShownControl,
 	period: createShownControl,
 	list: createShownControl,
@@ -61,8 +148,26 @@ export const FIELD_KINDS = {
 
 	long: (fieldData) => createTextControl(el("textarea", { rows: 4 }), fieldData),
 
+	/** Typed only where the field says `isTyped`, else shown. */
+	code(fieldData) {
+		if (!fieldData.isTyped) {
+			return createShownControl(fieldData);
+		}
+		const codeNode = el("textarea", { rows: 8, wrap: "off", spellcheck: "false", autocomplete: "off", autocapitalize: "off", "data-language": fieldData.language });
+		return { ...createTextControl(codeNode, fieldData), read: () => codeNode.value || null };
+	},
+
+	day: (fieldData) => createShapedControl(el("input", { type: "date" }), fieldData, DAY_SHAPE),
+
+	clock: (fieldData) => createShapedControl(el("input", { type: "time" }), fieldData, CLOCK_SHAPE),
+
+	mail: (fieldData) => createShapedControl(el("input", { type: "email", inputmode: "email", autocomplete: "off" }), fieldData, MAIL_SHAPE),
+
+	phone: (fieldData) => createShapedControl(el("input", { type: "tel", autocomplete: "off" }), fieldData, PHONE_SHAPE),
+
 	number(fieldData) {
-		const inputNode = el("input", { type: "number", step: "any" });
+		// with a step the browser counts it from the min of the input, or from 0
+		const inputNode = el("input", { type: "number", step: fieldData.step ?? "any", min: fieldData.step === undefined ? null : fieldData.min });
 		return {
 			node: inputNode,
 			read: () => (inputNode.value === "" ? null : inputNode.valueAsNumber),
@@ -76,12 +181,25 @@ export const FIELD_KINDS = {
 				if (inputNode.value === "") {
 					return "";
 				}
-				return inputNode.valueAsNumber < fieldData.min ? "low" : inputNode.valueAsNumber > fieldData.max ? "high" : "";
+				return inputNode.valueAsNumber < fieldData.min ? "low" : inputNode.valueAsNumber > fieldData.max ? "high" : inputNode.validity.stepMismatch ? "wrong" : "";
 			}
 		};
 	},
 
-	flag() {
+	flag(fieldData) {
+		if (fieldData.isOpen) {
+			const radioControl = createRadioControl([{ id: true, name: "" }, { id: false, name: "" }], "radio", fieldData.required);
+			// the words Yes and No come from the stylesheet of the language
+			radioControl.node.firstElementChild.classList.add("option-yes");
+			radioControl.node.lastElementChild.classList.add("option-no");
+			return {
+				...radioControl,
+				read() {
+					const chosenText = radioControl.read();
+					return chosenText === null ? null : chosenText === "true";
+				}
+			};
+		}
 		const inputNode = el("input", { type: "checkbox" });
 		return {
 			node: inputNode,
@@ -93,7 +211,7 @@ export const FIELD_KINDS = {
 	},
 
 	choice(fieldData) {
-		const showsAs = fieldData.shows ?? (fieldData.options.length <= 7 && fieldData.options.some((optionData) => optionData.hint || optionData.fields) ? "radio" : "menu");
+		const showsAs = fieldData.columns ? "table" : fieldData.shows ?? (fieldData.options.length <= 7 && fieldData.options.some((optionData) => optionData.hint || optionData.fields) ? "radio" : "menu");
 		if (showsAs === "menu") {
 			const selectNode = el("select", null, el("option", { value: "" }), ...fieldData.options.map((optionData) =>
 				el("option", { value: optionId(optionData), title: optionData.hint, disabled: Boolean(optionData.refusal) }, optionData.refusal ? `${optionName(optionData)} (${optionData.refusal})` : optionName(optionData))));
@@ -106,35 +224,25 @@ export const FIELD_KINDS = {
 				}
 			};
 		}
-		// native radios of one name, so the arrow keys work with no code; tabs are the same ones, drawn by the stylesheet
-		choiceNumber += 1;
-		const inputNodes = [];
-		const choiceNode = el("form-choice", { "data-shows": showsAs }, (fieldData.required ? fieldData.options : ["", ...fieldData.options]).map((optionData) => {
-			const inputNode = el("input", { type: "radio", name: `mlt-choice-${choiceNumber}`, value: optionId(optionData), required: fieldData.required });
-			inputNodes.push(inputNode);
-			return createOptionLabel(inputNode, optionData, showsAs === "tabs");
-		}));
-		fieldData.required || choiceNode.firstElementChild.classList.add("option-none");
-		return {
-			node: choiceNode,
-			read: () => inputNodes.find((inputNode) => inputNode.checked)?.value || null,
-			write(newValue) {
-				for (const inputNode of inputNodes) {
-					inputNode.checked = inputNode.value === String(newValue ?? "");
-				}
-			}
-		};
+		const radioControl = createRadioControl(fieldData.required ? fieldData.options : ["", ...fieldData.options], showsAs, fieldData.required, fieldData.columns);
+		fieldData.required || fieldData.columns || radioControl.node.firstElementChild.classList.add("option-none");
+		return radioControl;
 	},
 
 	several(fieldData) {
 		const inputNodes = fieldData.options.map((optionData) => el("input", { type: "checkbox", value: optionId(optionData) }));
+		const optionTable = fieldData.columns && createOptionTable(fieldData.columns, fieldData.options, inputNodes, el("input", { type: "checkbox" }));
 		return {
-			node: el("form-options", null, ...fieldData.options.map((optionData, optionIndex) => createOptionLabel(inputNodes[optionIndex], optionData))),
+			node: optionTable
+				? el("form-options", { "data-shows": "table" }, optionTable.tableNode)
+				: el("form-options", null, ...fieldData.options.map((optionData, optionIndex) => createOptionLabel(inputNodes[optionIndex], optionData))),
 			read: () => inputNodes.filter((inputNode) => inputNode.checked).map((inputNode) => inputNode.value),
 			write(newValue) {
+				const takenIds = new Set((newValue ?? []).map(String));
 				for (const inputNode of inputNodes) {
-					inputNode.checked = (newValue ?? []).map(String).includes(inputNode.value);
+					inputNode.checked = takenIds.has(inputNode.value);
 				}
+				optionTable?.showAll();
 			}
 		};
 	},
@@ -188,8 +296,21 @@ export const FIELD_KINDS = {
 	/** One record of the collection the field names. The application gives the records. */
 	record: (fieldData, formTools) => FIELD_KINDS.choice({ ...fieldData, options: formTools.records(fieldData.collection) }),
 
-	/** A list of rows, each with the fields of `fieldData.fields`. */
-	rows(fieldData, formTools) {
+	/** A record of `people`, or of the collection the field names. */
+	person: (fieldData, formTools) => FIELD_KINDS.record({ ...fieldData, collection: fieldData.collection ?? "people" }, formTools),
+
+	/** A record of `groups`, or of the collection the field names. */
+	team: (fieldData, formTools) => FIELD_KINDS.record({ ...fieldData, collection: fieldData.collection ?? "groups" }, formTools),
+
+	/** Radios over the options, each drawn by its icon: its `icon`, or its `id`. */
+	icon: (fieldData) => FIELD_KINDS.choice({
+		...fieldData,
+		shows: "radio",
+		options: fieldData.options.map((optionData) => ({ ...(typeof optionData === "object" ? optionData : { id: optionData, name: optionData }), icon: optionData.icon ?? optionId(optionData) }))
+	}),
+
+	/** A list of rows, each with the fields of `fieldData.fields`. `findFaults` gets the values of all rows and gives the faults that only they together show. */
+	rows(fieldData, formTools, findFaults) {
 		const listNode = el("form-list");
 		const rowGroups = new Map();
 		const addRow = (rowValues) => {
@@ -220,14 +341,40 @@ export const FIELD_KINDS = {
 				listNode.replaceChildren();
 				(newValue ?? []).forEach(addRow);
 			},
-			// every row is checked, so each wrong field is marked at once
-			fault: () => ([...rowGroups.values()].filter((rowGroup) => !rowGroup.check()).length > 0 ? "inside" : ""),
+			fault() {
+				const shownGroups = [...rowGroups.values()];
+				const foundFaults = findFaults?.(shownGroups.map((rowGroup) => rowGroup.values())) ?? [];
+				// every row is checked, so each wrong field is marked at once
+				return shownGroups.filter((rowGroup, rowIndex) => !rowGroup.check(foundFaults[rowIndex])).length > 0 ? "inside" : "";
+			},
 			// by the number of the row, from 0
 			refuse(faultTexts) {
 				const shownGroups = [...rowGroups.values()];
 				return Object.entries(faultTexts).flatMap(([rowNumber, rowTexts]) => shownGroups[rowNumber] && typeof rowTexts === "object" && rowTexts !== null
 					? shownGroups[rowNumber].refuse(rowTexts).map((faultLine) => `${rowNumber}.${faultLine}`)
 					: faultLines(rowNumber, rowTexts));
+			}
+		};
+	},
+
+	/** Names with values, typed as rows. The value is a record of texts by name. */
+	map(fieldData, formTools) {
+		// the names of the two fields are the map's own, so the words of their labels reach no field of a service
+		const rowsControl = FIELD_KINDS.rows({ ...fieldData, fields: [{ name: "mapName", kind: "text" }, { name: "mapValue", kind: "text" }] }, formTools, (rowList) => {
+			const takenNames = new Set();
+			return rowList.map(({ mapName, mapValue }) => {
+				const isWrong = mapName === "" ? mapValue !== "" : takenNames.has(mapName);
+				takenNames.add(mapName);
+				return isWrong ? { mapName: "wrong" } : {};
+			});
+		});
+		return {
+			node: rowsControl.node,
+			fault: rowsControl.fault,
+			// `Object.fromEntries` and `Object.entries` keep `__proto__` a name like any other
+			read: () => Object.fromEntries(rowsControl.read().filter(({ mapName }) => mapName !== "").map(({ mapName, mapValue }) => [mapName, mapValue])),
+			write(newValue) {
+				rowsControl.write(Object.entries(newValue ?? {}).map(([mapName, mapValue]) => ({ mapName, mapValue })));
 			}
 		};
 	},

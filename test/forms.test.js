@@ -83,8 +83,8 @@ const NESTED_FIELDS = [
 ];
 const NESTED_VALUES = { site: { title: "t", address: { city: "c" } }, ports: [{ port: 1 }, { port: 2 }] };
 
-const HINTED = [{ id: "a", name: "Ay", hint: "first" }, { id: "b", name: "Bee", hint: "second" }];
-const REFUSED = [{ id: "a", name: "Ay", hint: "first" }, { id: "b", name: "Bee", hint: "second", refusal: "Full" }];
+const HINTED_OPTIONS = [{ id: "a", name: "Ay", hint: "first" }, { id: "b", name: "Bee", hint: "second" }];
+const REFUSED_OPTIONS = [{ id: "a", name: "Ay", hint: "first" }, { id: "b", name: "Bee", hint: "second", refusal: "Full" }];
 
 const TWO_FIELDS = [{ name: "first", kind: "text", label: "First", required: true }, { name: "second", kind: "text", label: "Second" }];
 
@@ -399,11 +399,11 @@ const testCases = {
 	},
 
 	async "read only holds for all inside a group"() {
-		const frozen = { line: "x", pick: "a", deep: { flag: true } };
-		const { form, sent } = createForm([{ name: "frozen", kind: "group", label: "Frozen", readOnly: true, value: frozen, fields: [{ name: "line", kind: "text", required: true }, { name: "pick", kind: "choice", options: HINTED }, { name: "deep", kind: "group", fields: [{ name: "flag", kind: "flag" }] }] }]);
+		const frozenRecord = { line: "x", pick: "a", deep: { flag: true } };
+		const { form, sent } = createForm([{ name: "frozen", kind: "group", label: "Frozen", readOnly: true, value: frozenRecord, fields: [{ name: "line", kind: "text", required: true }, { name: "pick", kind: "choice", options: HINTED_OPTIONS }, { name: "deep", kind: "group", fields: [{ name: "flag", kind: "flag" }] }] }]);
 		assertEqual([...form.node.querySelectorAll("input")].map((inputNode) => inputNode.readOnly || inputNode.disabled), [true, true, true, true, true], "nothing can be changed");
 		await form.submit("confirm");
-		assertEqual(sent, [["confirm", { frozen }]], "sent");
+		assertEqual(sent, [["confirm", { frozen: frozenRecord }]], "sent");
 	},
 
 	async "what the service refuses reaches an inner field, and a row, and the rest has its whole path"() {
@@ -449,24 +449,24 @@ const testCases = {
 		pickOption(form, "How", "now");
 		await form.submit("confirm");
 		assertEqual(sent, [["confirm", { how: "now", after: "" }]], "neither checked nor sent");
-		const kept = createForm([{ name: "one", kind: "choice", readOnly: true, value: 1, options: [{ id: 1, name: "One", fields: [{ name: "part", kind: "text", value: "p" }] }] }]);
-		assertEqual(kept.form.values(), { one: 1, part: "p" }, "a read-only choice with a number as its id");
+		const keptForm = createForm([{ name: "one", kind: "choice", readOnly: true, value: 1, options: [{ id: 1, name: "One", fields: [{ name: "part", kind: "text", value: "p" }] }] }]);
+		assertEqual(keptForm.form.values(), { one: 1, part: "p" }, "a read-only choice with a number as its id");
 		assertThrows(() => createForm([{ name: "a", kind: "choice", options: [{ id: 1, name: "One", fields: [{ name: "b", kind: "text" }] }, { id: 2, name: "Two", fields: [{ name: "b", kind: "text" }] }] }]), /two fields have the name 'b'/, "one name in two options");
 	},
 
 	"a choice is a menu, radios or tabs, as it says or as its options need"() {
 		const many = (optionCount) => Array.from({ length: optionCount }, (_, optionIndex) => ({ id: optionIndex, name: `n${optionIndex}`, hint: "h" }));
-		const declared = {
-			plain: { options: ["x", "y"] }, hinted: { options: HINTED }, bringing: { options: [{ id: 1, name: "One", fields: [] }] },
+		const declaredChoices = {
+			plain: { options: ["x", "y"] }, hinted: { options: HINTED_OPTIONS }, bringing: { options: [{ id: 1, name: "One", fields: [] }] },
 			seven: { options: many(7) }, eight: { options: many(8) },
-			menu: { shows: "menu", options: HINTED }, radio: { shows: "radio", options: ["x", "y"] }, tabs: { shows: "tabs", options: many(8) },
+			menu: { shows: "menu", options: HINTED_OPTIONS }, radio: { shows: "radio", options: ["x", "y"] }, tabs: { shows: "tabs", options: many(8) },
 			record: { kind: "record", collection: "rigs" }
 		};
-		const { form } = createForm(Object.entries(declared).map(([name, fieldData]) => ({ name, kind: "choice", label: name, ...fieldData })), { records: () => HINTED });
-		assertEqual(Object.keys(declared).map((name) => rowOf(form, name).querySelector(":scope > select, :scope > form-choice").dataset.shows ?? "menu"), ["menu", "radio", "radio", "radio", "menu", "menu", "radio", "tabs", "radio"], "how each is shown");
+		const { form } = createForm(Object.entries(declaredChoices).map(([fieldName, fieldData]) => ({ name: fieldName, kind: "choice", label: fieldName, ...fieldData })), { records: () => HINTED_OPTIONS });
+		assertEqual(Object.keys(declaredChoices).map((fieldName) => rowOf(form, fieldName).querySelector(":scope > select, :scope > form-choice").dataset.shows ?? "menu"), ["menu", "radio", "radio", "radio", "menu", "menu", "radio", "tabs", "radio"], "how each is shown");
 		const labelNode = rowOf(form, "hinted").querySelector("form-choice > label:nth-child(2)");
 		assertEqual([[...labelNode.children].map((partNode) => partNode.localName), labelNode.textContent], [["input", "option-name", "small"], "Ayfirst"], "the parts of an option");
-		const groupNames = ["hinted", "radio"].map((name) => [...new Set([...rowOf(form, name).querySelectorAll("input[type=radio]")].map((inputNode) => inputNode.name))]);
+		const groupNames = ["hinted", "radio"].map((fieldName) => [...new Set([...rowOf(form, fieldName).querySelectorAll("input[type=radio]")].map((inputNode) => inputNode.name))]);
 		assertEqual([groupNames[0].length, groupNames[1].length, groupNames[0][0] !== groupNames[1][0]], [1, 1, true], "one name a control");
 		assertEqual(labelNode.offsetHeight >= 2.4 * parseFloat(getComputedStyle(labelNode).fontSize) - 1, true, "high enough to press");
 		const radioNode = labelNode.querySelector("input");
@@ -492,7 +492,7 @@ const testCases = {
 	},
 
 	async "a choice that is not needed has None among its radios, and may be left empty"() {
-		const { form, sent } = createForm([{ name: "free", kind: "choice", label: "Free", options: HINTED }, { name: "need", kind: "choice", label: "Need", required: true, options: HINTED }]);
+		const { form, sent } = createForm([{ name: "free", kind: "choice", label: "Free", options: HINTED_OPTIONS }, { name: "need", kind: "choice", label: "Need", required: true, options: HINTED_OPTIONS }]);
 		const noneLabel = rowOf(form, "Free").querySelector("form-choice > label");
 		assertEqual([noneLabel.className, noneLabel.querySelector("input").value, noneLabel.querySelector("input").checked, getComputedStyle(noneLabel.querySelector("option-name"), "::before").content], ["option-none", "", true, "\"None\""], "the first option");
 		assertEqual([rowOf(form, "Need").querySelector("label.option-none"), form.values()], [null, { free: null, need: null }], "none where one is needed");
@@ -507,12 +507,20 @@ const testCases = {
 		assertEqual(sent, [["confirm", { free: null, need: "a" }]], "sent");
 	},
 
+	async "the focus goes to the first wrong field, a choice too, and to the option that is chosen"() {
+		const { form } = createForm([{ name: "free", kind: "choice", label: "Free", options: HINTED_OPTIONS, value: "b" }, { name: "need", kind: "choice", label: "Need", required: true, options: HINTED_OPTIONS }, ...TWO_FIELDS]);
+		form.focus();
+		assertEqual([document.activeElement.type, document.activeElement.value, document.activeElement.checked], ["radio", "b", true], "the chosen option");
+		await form.submit("confirm");
+		assertEqual([faultOf(form, "Need"), faultOf(form, "First"), document.activeElement === inputOf(form, "Need")], ["required", "required", true], "the choice stands before the text");
+	},
+
 	async "an option that cannot be chosen says why, and one chosen already stays chosen"() {
-		const fieldList = [{ name: "radio", kind: "choice", label: "Radio", options: REFUSED }, { name: "menu", kind: "choice", label: "Menu", shows: "menu", options: REFUSED }, { name: "many", kind: "several", label: "Many", options: REFUSED }];
-		const empty = createForm(fieldList).form;
-		pickOption(empty, "Radio", "b");
-		pickOption(empty, "Many", "b");
-		assertEqual(empty.values(), { radio: null, menu: null, many: [] }, "cannot be chosen");
+		const fieldList = [{ name: "radio", kind: "choice", label: "Radio", options: REFUSED_OPTIONS }, { name: "menu", kind: "choice", label: "Menu", shows: "menu", options: REFUSED_OPTIONS }, { name: "many", kind: "several", label: "Many", options: REFUSED_OPTIONS }];
+		const emptyForm = createForm(fieldList).form;
+		pickOption(emptyForm, "Radio", "b");
+		pickOption(emptyForm, "Many", "b");
+		assertEqual(emptyForm.values(), { radio: null, menu: null, many: [] }, "cannot be chosen");
 		const { form, sent } = createForm(fieldList, { values: { radio: "b", menu: "b", many: ["b"] } });
 		assertEqual(["Radio", "Many"].map((labelText) => rowOf(form, labelText).querySelector("input[value=b]").disabled), [true, true], "disabled");
 		assertEqual(["Radio", "Many"].map((labelText) => [...rowOf(form, labelText).querySelectorAll("small")].map((smallNode) => smallNode.textContent)), [["first", "Full"], ["first", "Full"]], "the reason in place of the hint");
@@ -522,8 +530,8 @@ const testCases = {
 	},
 
 	"an option has its icon, its hint and its short name"() {
-		const options = [{ id: "a", name: "Alpha long", shortName: "A", icon: "disk", hint: "first" }, "plain"];
-		const { form } = createForm([{ name: "tabs", kind: "choice", label: "Tabs", shows: "tabs", required: true, options }, { name: "radio", kind: "choice", label: "Radio", required: true, options }, { name: "many", kind: "several", label: "Many", options, value: ["a"] }]);
+		const shownOptions = [{ id: "a", name: "Alpha long", shortName: "A", icon: "disk", hint: "first" }, "plain"];
+		const { form } = createForm([{ name: "tabs", kind: "choice", label: "Tabs", shows: "tabs", required: true, options: shownOptions }, { name: "radio", kind: "choice", label: "Radio", required: true, options: shownOptions }, { name: "many", kind: "several", label: "Many", options: shownOptions, value: ["a"] }]);
 		const shownName = (labelText) => [...rowOf(form, labelText).querySelectorAll("option-name")].map((nameNode) => [nameNode.textContent, nameNode.title, nameNode.dataset.icon ?? null]);
 		assertEqual(shownName("Tabs"), [["A", "Alpha long", "disk"], ["plain", "", null]], "tabs");
 		assertEqual(shownName("Radio"), [["Alpha long", "", "disk"], ["plain", "", null]], "radios");
@@ -533,8 +541,8 @@ const testCases = {
 
 	async "a clipboard that is refused or missing is told, and a later press that works takes it back"() {
 		const { form } = createForm([{ name: "link", kind: "copy", label: "Link", value: "https://rig.example/i/1" }]);
-		const copyNode = form.node.querySelector("form-copy"), copyButton = copyNode.querySelector("button"), unhandled = [], nativeOpen = window.open;
-		const noteUnhandled = (rejectionEvent) => unhandled.push(String(rejectionEvent.reason));
+		const copyNode = form.node.querySelector("form-copy"), copyButton = copyNode.querySelector("button"), unhandledReasons = [], nativeOpen = window.open;
+		const noteUnhandled = (rejectionEvent) => unhandledReasons.push(String(rejectionEvent.reason));
 		const pressWith = async (clipboardValue, pressedNode = copyButton) => {
 			Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboardValue });
 			getSelection().removeAllRanges();
@@ -542,21 +550,130 @@ const testCases = {
 			await nextTurn();
 			return [copyNode.className, copyButton.dataset.i, String(getSelection())];
 		};
-		const refusing = { writeText: () => Promise.reject(new Error("not allowed")) }, working = { writeText: async () => {} };
+		const refusingClipboard = { writeText: () => Promise.reject(new Error("not allowed")) }, workingClipboard = { writeText: async () => {} };
 		addEventListener("unhandledrejection", noteUnhandled);
 		window.open = () => null;
 		try {
-			assertEqual(await pressWith(refusing), ["refused", "copy", "https://rig.example/i/1"], "refused");
+			assertEqual(await pressWith(refusingClipboard), ["refused", "copy", "https://rig.example/i/1"], "refused");
 			assertEqual(getComputedStyle(copyNode, "::after").content, "\"Selected. Copy it with the keyboard.\"", "the line below");
-			assertEqual(await pressWith(working), ["copied", "check", "https://rig.example/i/1"], "a later press that works");
+			assertEqual(await pressWith(workingClipboard), ["copied", "check", "https://rig.example/i/1"], "a later press that works");
 			assertEqual(await pressWith(undefined), ["refused", "copy", "https://rig.example/i/1"], "no clipboard, after a copy");
-			assertEqual(await pressWith(refusing, copyNode.querySelector("a")), ["refused", "copy", "https://rig.example/i/1"], "a blocked tab and a refused clipboard");
+			assertEqual(await pressWith(refusingClipboard, copyNode.querySelector("a")), ["refused", "copy", "https://rig.example/i/1"], "a blocked tab and a refused clipboard");
 			await nextTurn();
-			assertEqual(unhandled, [], "no promise left");
+			assertEqual(unhandledReasons, [], "no promise left");
 		} finally {
 			removeEventListener("unhandledrejection", noteUnhandled);
 			window.open = nativeOpen;
 			delete navigator.clipboard;
+		}
+	},
+
+	async "a number with a step is wrong off it, counted from its min or from 0, and its unit stands after the input"() {
+		const { form, sent } = createForm([
+			{ name: "weight", kind: "number", label: "Weight", min: 0.25, step: 0.5, digits: 2, unit: "kg" },
+			{ name: "count", kind: "number", label: "Count", step: 5, value: 10 },
+			{ name: "plain", kind: "number", label: "Plain", min: 1 },
+			{ name: "kept", kind: "number", label: "Kept", step: 5, value: 7, readOnly: true }
+		]);
+		assertEqual(["Weight", "Count", "Plain"].map((labelText) => [inputOf(form, labelText).step, inputOf(form, labelText).min]), [["0.5", "0.25"], ["5", ""], ["any", ""]], "the step and the min of the input");
+		assertEqual(form.values(), { weight: null, count: 10, plain: null, kept: 7 }, "the start values");
+		const unitNode = inputOf(form, "Weight").nextElementSibling;
+		assertEqual([unitNode.localName, unitNode.textContent, inputOf(form, "Weight").getAttribute("aria-describedby").split(" ").includes(unitNode.id), rowOf(form, "Plain").querySelector("form-unit")], ["form-unit", "kg", true, null], "the unit");
+		assertEqual([unitNode.offsetLeft > inputOf(form, "Weight").offsetLeft, unitNode.offsetTop < inputOf(form, "Weight").offsetTop + inputOf(form, "Weight").offsetHeight], [true, true], "on the line of the input");
+		enterValue(form, "Weight", "1");
+		enterValue(form, "Count", "7");
+		enterValue(form, "Plain", "1.2345");
+		await form.submit("confirm");
+		assertEqual([["Weight", "Count", "Plain", "Kept"].map((labelText) => faultOf(form, labelText)), sent], [["wrong", "wrong", "", ""], []], "off the step");
+		enterValue(form, "Weight", "0");
+		await form.submit("confirm");
+		assertEqual(faultOf(form, "Weight"), "low", "under the min");
+		enterValue(form, "Weight", "1.25");
+		enterValue(form, "Count", "");
+		await form.submit("confirm");
+		assertEqual(sent, [["confirm", { weight: 1.25, count: null, plain: 1.2345, kept: 7 }]], "sent");
+	},
+
+	async "a flag that is open has Yes and No and no answer at the start, and No is an answer"() {
+		const { form, sent } = createForm([
+			{ name: "answer", kind: "flag", isOpen: true, label: "Answer", required: true },
+			{ name: "why", kind: "text", label: "Why", when: { field: "answer", is: [false] } },
+			{ name: "free", kind: "flag", isOpen: true, label: "Free" },
+			{ name: "kept", kind: "flag", isOpen: true, label: "Kept", value: false, readOnly: true },
+			{ name: "told", kind: "flag", isOpen: true, label: "Told", value: true }
+		]);
+		const radioList = [...rowOf(form, "Answer").querySelectorAll(":scope > form-choice[data-shows=radio] > label > input[type=radio]")];
+		assertEqual([radioList.map((inputNode) => [inputNode.value, inputNode.checked, inputNode.required]), radioList.map((inputNode) => getComputedStyle(inputNode.nextElementSibling, "::before").content)], [[["true", false, true], ["false", false, true]], ['"Yes"', '"No"']], "the two radios");
+		assertEqual([radioList[0].name === radioList[1].name, radioList[0].parentNode.offsetHeight >= 2.4 * parseFloat(getComputedStyle(radioList[0].parentNode).fontSize) - 1], [true, true], "one group, high enough to press");
+		const groupNode = rowOf(form, "Answer").querySelector("form-choice");
+		assertEqual([groupNode.getAttribute("role"), groupNode.getAttribute("aria-labelledby") === rowOf(form, "Answer").querySelector("label").id, groupNode.getAttribute("aria-describedby").endsWith("-error")], ["group", true, true], "named and described");
+		assertEqual([...rowOf(form, "Kept").querySelectorAll("input")].map((inputNode) => [inputNode.disabled, inputNode.checked]), [[true, false], [true, true]], "read only");
+		assertEqual(form.values(), { answer: null, free: null, kept: false, told: true }, "the start values");
+		await form.submit("confirm");
+		assertEqual([faultOf(form, "Answer"), faultOf(form, "Free"), sent], ["required", "", []], "no answer");
+		pickOption(form, "Answer", "false");
+		await form.submit("confirm");
+		assertEqual(sent, [["confirm", { answer: false, why: "", free: null, kept: false, told: true }]], "No is sent");
+	},
+
+	async "a map is rows of names and values, and gives a record with any name"() {
+		const { form, sent } = createForm([{ name: "tags", kind: "map", label: "Tags", value: JSON.parse('{"__proto__": "p", "constructor": "c"}') }, { name: "none", kind: "map", label: "None" }]);
+		const inputList = () => [...rowOf(form, "Tags").querySelectorAll("form-item input")];
+		assertEqual(inputList().map((inputNode) => inputNode.value), ["__proto__", "p", "constructor", "c"], "the start rows");
+		assertEqual([...rowOf(form, "Tags").querySelector("form-item").querySelectorAll("label")].map((labelNode) => getComputedStyle(labelNode, "::before").content), ['"Name"', '"Value"'], "the labels");
+		assertEqual(JSON.stringify(form.values()), '{"tags":{"__proto__":"p","constructor":"c"},"none":{}}', "the record");
+		rowOf(form, "None").querySelector(".button-add").click();
+		await form.submit("confirm");
+		assertEqual(JSON.stringify(sent), '[["confirm",{"tags":{"__proto__":"p","constructor":"c"},"none":{}}]]', "a row with neither is left out");
+	},
+
+	async "a map marks the second of two names and a value with no name, at the name"() {
+		const { form, sent } = createForm([{ name: "tags", kind: "map", label: "Tags", required: true }]);
+		await form.submit("confirm");
+		assertEqual([faultOf(form, "Tags"), sent], ["required", []], "needed");
+		for (const rowTexts of [["__proto__", "a"], ["__proto__", "b"], ["", "c"], ["constructor", ""], ["", ""]]) {
+			rowOf(form, "Tags").querySelector(".button-add").click();
+			[...rowOf(form, "Tags").querySelector("form-item:last-child").querySelectorAll("input")].forEach((inputNode, inputIndex) => {
+				inputNode.value = rowTexts[inputIndex];
+				inputNode.dispatchEvent(new Event("input", { bubbles: true }));
+			});
+		}
+		await form.submit("confirm");
+		const errorList = [...rowOf(form, "Tags").querySelectorAll("form-item form-error")];
+		assertEqual([faultOf(form, "Tags"), errorList.map((errorNode) => errorNode.className), sent], ["inside", ["", "", "wrong", "", "wrong", "", "", "", "", ""], []], "the second and the nameless");
+		assertEqual(document.activeElement === rowOf(form, "Tags").querySelectorAll("form-item input")[2], true, "focus");
+		for (const rowNode of [...rowOf(form, "Tags").querySelectorAll("form-item")].slice(1, 3)) {
+			rowNode.querySelector(".button-remove").click();
+		}
+		await form.submit("confirm");
+		assertEqual(JSON.stringify(sent), '[["confirm",{"tags":{"__proto__":"a","constructor":""}}]]', "sent");
+	},
+
+	async "a map that is read only is sent as it was, and a refusal of one of its names keeps its path"() {
+		const { form, sent } = createForm([{ name: "kept", kind: "map", label: "Kept", readOnly: true, value: { a: "1" } }]);
+		assertEqual([[...form.node.querySelectorAll("form-item input")].map((inputNode) => inputNode.readOnly), [...form.node.querySelectorAll("form-rows button")].map((buttonNode) => buttonNode.disabled)], [[true, true], [true, true]], "nothing can be changed");
+		await form.submit("confirm");
+		assertEqual(sent, [["confirm", { kept: { a: "1" } }]], "sent");
+		const created = createForm([{ name: "tags", kind: "map", label: "Tags", value: { a: "1" } }]);
+		created.answer = () => Promise.reject(Object.assign(new Error("refused"), { fields: { tags: { 0: { mapName: "Odd" }, color: "Unknown" } } }));
+		await created.form.submit("confirm");
+		assertEqual(messageOf(created.form), "tags.0.mapName: Odd\ntags.color: Unknown", "by name, never by the number of a row");
+	},
+
+	"the new kinds keep within 320 px, and their inputs are high enough to press"() {
+		testStage.style.width = "320px";
+		try {
+			const longText = "w".repeat(80);
+			const { form } = createForm([
+				...["day", "clock", "mail", "phone"].map((kind) => ({ name: kind, kind, label: kind })),
+				{ name: "weight", kind: "number", label: "Weight", unit: longText },
+				{ name: "answer", kind: "flag", isOpen: true, label: "Answer" },
+				{ name: "tags", kind: "map", label: "Tags", value: { [longText]: longText } }
+			]);
+			assertEqual([form.node.scrollWidth <= 320, inputOf(form, "Weight").offsetWidth > 100], [true, true], "nothing over the side");
+			assertEqual(["day", "clock", "mail", "phone"].map((labelText) => inputOf(form, labelText).offsetHeight >= 2.4 * parseFloat(getComputedStyle(inputOf(form, labelText)).fontSize) - 1), [true, true, true, true], "high");
+		} finally {
+			testStage.style.width = "";
 		}
 	},
 
@@ -565,6 +682,350 @@ const testCases = {
 		assertThrows(() => createForm([{ name: "a", kind: "shade" }]), /'a' is of an unknown kind 'shade'/, "an unknown kind");
 	}
 };
+/** A kind typed or picked as one text: its input, a right value, and values it marks as wrong. */
+for (const [fieldKind, inputType, rightValue, wrongValues] of [
+	["day", "date", "2026-03-01", ["12026-03-01"]],
+	["clock", "time", "23:05", ["23:05:10"]],
+	["mail", "email", "a.b+c@rig", ["a.b", "a@", "@rig", "a@b@c", "a b@rig"]],
+	["phone", "tel", "+372 (5) 12.34-56", ["12", "+() -", "12a456", "123/456"]]
+]) {
+	testCases[`the kind ${fieldKind} starts with its value, marks a wrong one, sends it, and is null where empty`] = async () => {
+		const { form, sent } = createForm([{ name: "one", kind: fieldKind, label: "One", value: rightValue }, { name: "none", kind: fieldKind, label: "None" }, { name: "kept", kind: fieldKind, label: "Kept", value: rightValue, readOnly: true }]);
+		assertEqual([inputOf(form, "One").type, inputOf(form, "One").value, inputOf(form, "Kept").readOnly, inputOf(form, "None").autocomplete], [inputType, rightValue, true, inputType === "email" || inputType === "tel" ? "off" : ""], "the input");
+		assertEqual(form.values(), { one: rightValue, none: null, kept: rightValue }, "the values");
+		for (const wrongValue of wrongValues) {
+			enterValue(form, "One", wrongValue);
+			await form.submit("confirm");
+			assertEqual([faultOf(form, "One"), sent], ["wrong", []], `of '${wrongValue}'`);
+		}
+		enterValue(form, "One", rightValue);
+		await form.submit("confirm");
+		assertEqual(sent, [["confirm", { one: rightValue, none: null, kept: rightValue }]], "sent");
+		const needed = createForm([{ name: "need", kind: fieldKind, label: "Need", required: true }]);
+		await needed.form.submit("confirm");
+		assertEqual(faultOf(needed.form, "Need"), "required", "needed");
+		// what a person has typed only in part is no value, and only the browser knows it
+		Object.defineProperty(inputOf(needed.form, "Need"), "validity", { configurable: true, value: { badInput: true } });
+		await needed.form.submit("confirm");
+		assertEqual(faultOf(needed.form, "Need"), "wrong", "typed in part");
+	};
+}
+
+testCases["the kind mail keeps its max and its pattern, and has a keyboard of its own"] = async () => {
+	const { form } = createForm([{ name: "long", kind: "mail", label: "Long", max: 5, value: "abc@rig" }, { name: "odd", kind: "mail", label: "Odd", pattern: ".+@rig", value: "a@sea" }]);
+	await form.submit("confirm");
+	assertEqual([faultOf(form, "Long"), faultOf(form, "Odd"), inputOf(form, "Long").inputMode], ["long", "wrong", "email"], "words");
+};
+
+/** A kind that chooses a record: the kind, and the collection it takes where the field names none. */
+for (const [fieldKind, collectionName] of [["person", "people"], ["team", "groups"]]) {
+	testCases[`the kind ${fieldKind} is chosen of ${collectionName} or of a named collection, sends the id, and is null where empty`] = async () => {
+		const askedNames = [];
+		const { form, sent } = createForm([{ name: "one", kind: fieldKind, label: "One", value: 7 }, { name: "none", kind: fieldKind, label: "None" }, { name: "named", kind: fieldKind, label: "Named", collection: "rigs" }, { name: "kept", kind: fieldKind, label: "Kept", value: "b", readOnly: true }, { name: "need", kind: fieldKind, label: "Need", required: true }], { records: (askedName) => (askedNames.push(askedName), [{ id: 7, name: "Ada" }, { id: "b", name: "Bo" }]) });
+		assertEqual(askedNames, [collectionName, collectionName, "rigs", collectionName, collectionName], "the collections");
+		assertEqual(form.values(), { one: "7", none: null, named: null, kept: "b", need: null }, "the start values");
+		assertEqual([[...inputOf(form, "One").options].map((optionNode) => optionNode.textContent), inputOf(form, "Kept").disabled, inputOf(form, "One").getAttribute("aria-labelledby") === rowOf(form, "One").querySelector("label").id], [["", "Ada", "Bo"], true, true], "the menu");
+		await form.submit("confirm");
+		assertEqual([faultOf(form, "Need"), sent], ["required", []], "needed");
+		enterValue(form, "Need", "b");
+		enterValue(form, "One", "");
+		await form.submit("confirm");
+		assertEqual(sent, [["confirm", { one: null, none: null, named: null, kept: "b", need: "b" }]], "sent");
+	};
+}
+
+testCases["the kind icon is picked among radios, each with its icon, sends its name, and is null where empty"] = async () => {
+	const options = ["disk", { id: "lamp", name: "Lamp", icon: "bulb" }, { id: "fan", name: "Fan" }];
+	const { form, sent } = createForm([{ name: "one", kind: "icon", label: "One", options, value: "lamp" }, { name: "none", kind: "icon", label: "None", options, shows: "menu" }, { name: "kept", kind: "icon", label: "Kept", options, value: "disk", readOnly: true }, { name: "need", kind: "icon", label: "Need", options, required: true }]);
+	const shownNames = (labelText) => [...rowOf(form, labelText).querySelectorAll("form-choice[data-shows=radio] option-name")].map((nameNode) => [nameNode.textContent, nameNode.dataset.icon ?? null]);
+	assertEqual([shownNames("None"), shownNames("Need")], [[["", null], ["disk", "disk"], ["Lamp", "bulb"], ["Fan", "fan"]], [["disk", "disk"], ["Lamp", "bulb"], ["Fan", "fan"]]], "the radios");
+	assertEqual([...rowOf(form, "Kept").querySelectorAll("input")].map((inputNode) => inputNode.disabled), [true, true, true, true], "read only");
+	assertEqual(form.values(), { one: "lamp", none: null, kept: "disk", need: null }, "the start values");
+	await form.submit("confirm");
+	assertEqual([faultOf(form, "Need"), sent], ["required", []], "needed");
+	pickOption(form, "Need", "fan");
+	await form.submit("confirm");
+	assertEqual(sent, [["confirm", { one: "lamp", none: null, kept: "disk", need: "fan" }]], "sent");
+};
+
+testCases["the kind image is shown as a view shows it, sent as it came, and is null where empty"] = async () => {
+	const lampPicture = { address: "data:image/png;base64,iVBORw0KGgo=", text: "A lamp" };
+	const { form, sent } = createForm([{ name: "one", kind: "image", label: "One", value: lampPicture }, { name: "none", kind: "image", label: "None" }, { name: "kept", kind: "image", label: "Kept", value: lampPicture.address, readOnly: true }]);
+	assertEqual(["One", "None", "Kept"].map((labelText) => rowOf(form, labelText).querySelector("form-value > img")?.alt ?? null), ["A lamp", null, ""], "shown");
+	assertEqual([form.node.querySelector("input, textarea, select"), rowOf(form, "One").querySelector("form-value").getAttribute("aria-labelledby") === rowOf(form, "One").querySelector("label").id], [null, true], "nobody types it");
+	await form.submit("confirm");
+	assertEqual(sent, [["confirm", { one: lampPicture, none: null, kept: lampPicture.address }]], "sent");
+};
+
+testCases["the kind code is typed where the field says so, keeps its max and its pattern, sends it, and is null where empty"] = async () => {
+	const { form, sent } = createForm([{ name: "one", kind: "code", label: "One", isTyped: true, language: "sh", value: "a\n\tb" }, { name: "none", kind: "code", label: "None", isTyped: true }, { name: "kept", kind: "code", label: "Kept", isTyped: true, value: "k", readOnly: true }, { name: "shown", kind: "code", label: "Shown", language: "sh", value: "k1" }, { name: "long", kind: "code", label: "Long", isTyped: true, max: 3, value: "abcd" }, { name: "odd", kind: "code", label: "Odd", isTyped: true, pattern: "[a-z]+", value: "A1" }]);
+	const codeNode = inputOf(form, "One");
+	assertEqual([codeNode.localName, ...["spellcheck", "autocomplete", "autocapitalize", "wrap", "data-language"].map((attributeName) => codeNode.getAttribute(attributeName))], ["textarea", "false", "off", "off", "off", "sh"], "the field");
+	assertEqual([inputOf(form, "None").hasAttribute("data-language"), inputOf(form, "Kept").readOnly, rowOf(form, "Shown").querySelector("form-value").innerHTML], [false, true, '<code data-language="sh">k1</code>'], "no language, read only, not typed");
+	assertEqual(codeNode.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true })), true, "Tab is left to the browser");
+	assertEqual(form.values(), { one: "a\n\tb", none: null, kept: "k", shown: "k1", long: "abcd", odd: "A1" }, "the start values");
+	await form.submit("confirm");
+	assertEqual([faultOf(form, "Long"), faultOf(form, "Odd"), sent], ["long", "wrong", []], "words");
+	enterValue(form, "Long", "abc");
+	enterValue(form, "Odd", "");
+	await form.submit("confirm");
+	assertEqual(sent, [["confirm", { one: "a\n\tb", none: null, kept: "k", shown: "k1", long: "abc", odd: null }]], "sent");
+	const needed = createForm([{ name: "need", kind: "code", label: "Need", isTyped: true, required: true }]);
+	await needed.form.submit("confirm");
+	assertEqual(faultOf(needed.form, "Need"), "required", "needed");
+};
+
+testCases["a person, a team, an icon, an image and code keep within 320 px, and are high enough to press"] = async () => {
+	testStage.style.width = "320px";
+	try {
+		const longText = "w".repeat(200);
+		const { form } = createForm([{ name: "person", kind: "person", label: "Person" }, { name: "team", kind: "team", label: "Team" }, { name: "icon", kind: "icon", label: "Icon", options: ["disk"] }, { name: "image", kind: "image", label: "Image", value: el("canvas", { width: 1000, height: 10 }).toDataURL() }, { name: "code", kind: "code", label: "Code", isTyped: true, value: longText }], { records: () => [{ id: "a", name: longText }] });
+		const codeNode = inputOf(form, "Code"), imageNode = form.node.querySelector("img");
+		await imageNode.decode();
+		assertEqual([form.node.scrollWidth <= 320, imageNode.offsetWidth > 200 && imageNode.offsetWidth <= 320], [true, true], "nothing over the side");
+		assertEqual([codeNode.offsetWidth <= 320, codeNode.scrollWidth > codeNode.clientWidth, getComputedStyle(codeNode).fontFamily.includes("monospace")], [true, true, true], "code scrolls inside its field, in a fixed width");
+		assertEqual([inputOf(form, "Person"), inputOf(form, "Team"), inputOf(form, "Icon").parentNode, codeNode].map((pressedNode) => pressedNode.offsetHeight >= 2.4 * parseFloat(getComputedStyle(pressedNode).fontSize) - 1), [true, true, true, true], "high");
+		assertEqual([...form.node.querySelectorAll("select")].map((selectNode) => getComputedStyle(selectNode).minBlockSize.endsWith("px") && parseFloat(getComputedStyle(selectNode).minBlockSize) >= 2.4 * parseFloat(getComputedStyle(selectNode).fontSize) - 1), [true, true], "the floor of a menu");
+	} finally {
+		testStage.style.width = "";
+	}
+};
+
+testCases["a menu has an arrow at its inline end, room kept for it, and the height of a text input"] = () => {
+	const manyNode = () => ({ node: el("select", { multiple: true }), read: () => null, write() {} });
+	const { form } = createForm([{ name: "menu", kind: "choice", label: "Menu", options: ["a"] }, { name: "person", kind: "person", label: "Person" }, { name: "text", kind: "text", label: "Text" }, { name: "many", kind: "text", label: "Many" }], { records: () => [], controls: { byName: { many: manyNode } } });
+	for (const textDirection of ["ltr", "rtl"]) {
+		form.node.dir = textDirection;
+		for (const labelText of ["Menu", "Person"]) {
+			const menuNode = inputOf(form, labelText), menuStyle = getComputedStyle(menuNode), endRoom = parseFloat(menuStyle.paddingInlineEnd);
+			assertEqual([menuStyle.backgroundImage.split("gradient(").length - 1, menuStyle.backgroundImage.includes("url("), menuStyle.backgroundRepeat.startsWith("no-repeat"), menuStyle.backgroundPosition.includes("100%")], [2, false, true, textDirection === "ltr"], `the arrow of ${labelText}, ${textDirection}`);
+			assertEqual([endRoom >= parseFloat(menuStyle.paddingInlineStart) + parseFloat(menuStyle.fontSize), menuNode.offsetHeight], [true, inputOf(form, "Text").offsetHeight], `the room and the height of ${labelText}, ${textDirection}`);
+		}
+	}
+	assertEqual(getComputedStyle(inputOf(form, "Many")).backgroundImage, "none", "a list of many keeps its look");
+	// the runner cannot force colours, so the rule itself is read: the browser draws its own arrow there
+	assertEqual([...document.styleSheets].flatMap((styleSheet) => [...styleSheet.cssRules]).flatMap((layerRule) => [...layerRule.cssRules ?? []]).filter((mediaRule) => mediaRule.media?.mediaText === "(forced-colors: active)").flatMap((mediaRule) => [...mediaRule.cssRules]).map((styleRule) => [inputOf(form, "Menu").matches(styleRule.selectorText), styleRule.style.appearance, styleRule.style.backgroundImage]), [[true, "auto", "none"]], "in forced colours");
+};
+
+testCases["the reason of a refused option keeps its full ink, and its control and name are dimmed"] = () => {
+	const { form } = createForm([{ name: "radio", kind: "choice", label: "Radio", options: REFUSED_OPTIONS }, { name: "tabs", kind: "choice", label: "Tabs", shows: "tabs", options: REFUSED_OPTIONS }, { name: "many", kind: "several", label: "Many", options: REFUSED_OPTIONS }]);
+	const inkOf = (shownNode) => (shownNode ? Number(getComputedStyle(shownNode).opacity) * inkOf(shownNode.parentElement) : 1);
+	for (const labelText of ["Radio", "Tabs", "Many"]) {
+		const inputNode = rowOf(form, labelText).querySelector("input[value=b]");
+		const [nameNode, reasonNode] = [...inputNode.parentNode.children].slice(1);
+		assertEqual([inkOf(reasonNode), inkOf(nameNode) < 1, inkOf(inputNode) < 1], [1, true, true], labelText);
+	}
+	assertEqual(getComputedStyle(rowOf(form, "Tabs").querySelector("input[value=b]")).opacity, "0", "the input of a tab stays out of sight");
+};
+
+const TABLE_COLUMNS = ["Rig", { name: "since", label: "Since", kind: "day" }];
+const TABLE_ROWS = [{ id: "a", cells: ["Ada", "2026-03-01"] }, { id: "b", cells: ["Bo", "2026-04-02"] }, { id: "c", cells: ["Cy", "2026-05-03"] }];
+const REFUSED_ROWS = [{ id: "a", cells: ["Ada"], hint: "first" }, { id: "b", cells: ["Bo"], hint: "second", refusal: "Full" }, { id: "c", cells: ["Cy"] }];
+
+const rowsOf = (form, labelText) => [...rowOf(form, labelText).querySelectorAll("tbody > tr")];
+const picksOf = (form, labelText) => rowsOf(form, labelText).map((rowNode) => rowNode.querySelector("input"));
+/** Press a row beside its input, as a person does. */
+const pressRow = (form, labelText, rowIndex) => rowsOf(form, labelText)[rowIndex].cells[1].click();
+const allOf = (form, labelText) => rowOf(form, labelText).querySelector("thead input");
+/** The least height of a press target, in pixels. */
+const pressHeight = (shownNode) => Math.max(2.4 * parseFloat(getComputedStyle(shownNode).fontSize), parseFloat(getComputedStyle(shownNode).getPropertyValue("--lt-clickable-sz")));
+
+testCases["a choice with columns is a table with a radio a row, takes one by a press anywhere on the row, and sends its id"] = async () => {
+	const { form, sent } = createForm([{ name: "rig", kind: "choice", label: "Rig", required: true, columns: TABLE_COLUMNS, options: TABLE_ROWS }]);
+	const groupNode = rowOf(form, "Rig").querySelector("form-choice[data-shows=table]"), pickList = picksOf(form, "Rig");
+	assertEqual([...groupNode.querySelectorAll("thead th")].map((headNode) => headNode.textContent), ["", "Rig", "Since"], "the head");
+	assertEqual(pickList.map((inputNode) => [inputNode.type, inputNode.value, inputNode.parentNode === inputNode.closest("tr").cells[0], inputNode.name === pickList[0].name]), ["a", "b", "c"].map((rowId) => ["radio", rowId, true, true]), "a radio first in each row, of one name");
+	assertEqual([groupNode.getAttribute("role"), allOf(form, "Rig"), form.values()], ["group", null, { rig: null }], "named, no box for all, nothing taken");
+	pressRow(form, "Rig", 2);
+	rowsOf(form, "Rig")[1].click();
+	assertEqual([form.values(), pickList.map((inputNode) => inputNode.checked), form.isTouched], [{ rig: "b" }, [false, true, false], true], "one row is taken");
+	await form.submit("confirm");
+	assertEqual(sent, [["confirm", { rig: "b" }]], "sent");
+};
+
+testCases["a choice with columns that is not needed has a first row None, and a needed one that is empty is marked"] = async () => {
+	const { form, sent } = createForm([{ name: "free", kind: "choice", label: "Free", columns: TABLE_COLUMNS, options: TABLE_ROWS }, { name: "need", kind: "choice", label: "Need", required: true, columns: TABLE_COLUMNS, options: TABLE_ROWS }]);
+	const [noneRow] = rowsOf(form, "Free"), noneInput = noneRow.querySelector("input"), noneName = document.getElementById(noneInput.getAttribute("aria-labelledby"));
+	assertEqual([rowsOf(form, "Free").length, rowsOf(form, "Need").length, noneInput.value, noneInput.checked, noneRow.cells[1].colSpan], [4, 3, "", true, 2], "the first row");
+	assertEqual([noneName?.localName, noneName && getComputedStyle(noneName, "::before").content, noneRow.contains(noneName)], ["option-name", "\"None\"", true], "the word, which names its radio");
+	await form.submit("confirm");
+	assertEqual([faultOf(form, "Free"), faultOf(form, "Need"), sent], ["", "required", []], "the needed one");
+	pressRow(form, "Free", 2);
+	assertEqual(form.values().free, "b", "chosen");
+	pressRow(form, "Free", 0);
+	pressRow(form, "Need", 0);
+	await form.submit("confirm");
+	assertEqual(sent, [["confirm", { free: null, need: "a" }]], "none is null");
+};
+
+testCases["several with columns has a box a row and one in the head for all, ticked, in part or not at all"] = async () => {
+	const { form, sent } = createForm([{ name: "rigs", kind: "several", label: "Rigs", required: true, columns: TABLE_COLUMNS, options: TABLE_ROWS }]);
+	const allNode = allOf(form, "Rigs"), allState = () => [allNode.checked, allNode.indeterminate];
+	assertEqual([picksOf(form, "Rigs").map((inputNode) => inputNode.type), allNode.parentNode.className, getComputedStyle(allNode.nextElementSibling, "::before").content], [["checkbox", "checkbox", "checkbox"], "option-all", "\"All\""], "the boxes, and the name of the one for all");
+	assertEqual([form.values().rigs, allState()], [[], [false, false]], "none");
+	await form.submit("confirm");
+	assertEqual([faultOf(form, "Rigs"), sent], ["required", []], "needed");
+	pressRow(form, "Rigs", 2);
+	picksOf(form, "Rigs")[0].click();
+	assertEqual([form.values().rigs, allState(), faultOf(form, "Rigs")], [["a", "c"], [false, true], ""], "some, in the order of the rows");
+	allNode.click();
+	assertEqual([form.values().rigs, allState()], [["a", "b", "c"], [true, false]], "all, from in part");
+	allNode.click();
+	assertEqual([form.values().rigs, allState()], [[], [false, false]], "none again");
+	allNode.click();
+	pressRow(form, "Rigs", 1);
+	assertEqual([form.values().rigs, allState()], [["a", "c"], [false, true]], "a press takes a row out");
+	await form.submit("confirm");
+	assertEqual(sent, [["confirm", { rigs: ["a", "c"] }]], "sent");
+};
+
+testCases["a refused row is never taken, by its press or by the box for all, and says why in full ink"] = () => {
+	const { form } = createForm([{ name: "one", kind: "choice", label: "One", columns: ["Rig"], options: REFUSED_ROWS }, { name: "many", kind: "several", label: "Many", columns: ["Rig"], options: REFUSED_ROWS }]);
+	pressRow(form, "One", 2);
+	pressRow(form, "Many", 1);
+	assertEqual(form.values(), { one: null, many: [] }, "its own press");
+	allOf(form, "Many").click();
+	assertEqual([form.values().many, allOf(form, "Many").checked, allOf(form, "Many").indeterminate], [["a", "c"], true, false], "the box for all");
+	allOf(form, "Many").click();
+	assertEqual(form.values().many, [], "and none");
+	const inkOf = (shownNode) => (shownNode ? Number(getComputedStyle(shownNode).opacity) * inkOf(shownNode.parentElement) : 1);
+	for (const labelText of ["One", "Many"]) {
+		const rowNode = rowsOf(form, labelText).at(-2), inputNode = rowNode.querySelector("input"), reasonNode = rowNode.querySelector("small");
+		assertEqual([inputNode.disabled, reasonNode.textContent, inkOf(reasonNode), inkOf(inputNode) < 1, inkOf(rowNode.querySelector("option-name")) < 1], [true, "Full", 1, true, true], labelText);
+		assertEqual(rowsOf(form, labelText).at(-3).cells[1].querySelector("small").textContent, "first", `the hint below the first cell of ${labelText}`);
+	}
+};
+
+testCases["a table starts with its value, leaves out a value that is no row any more, and keeps it where read only"] = () => {
+	const rowFields = { columns: ["Rig"], options: REFUSED_ROWS };
+	const { form } = createForm([{ name: "one", kind: "choice", label: "One", ...rowFields }, { name: "gone", kind: "choice", label: "Gone", ...rowFields }, { name: "many", kind: "several", label: "Many", ...rowFields }, { name: "full", kind: "several", label: "Full", ...rowFields }], { values: { one: "c", gone: "x", many: ["c", "x"], full: ["c", "b", "a"] } });
+	assertEqual(form.values(), { one: "c", gone: null, many: ["c"], full: ["a", "b", "c"] }, "the start values, and a refused one stays chosen");
+	assertEqual(["Many", "Full"].map((labelText) => [allOf(form, labelText).checked, allOf(form, labelText).indeterminate]), [[false, true], [true, false]], "the box for all");
+	allOf(form, "Full").click();
+	assertEqual(form.values().full, ["b"], "none leaves the refused one");
+	const kept = createForm([{ name: "one", kind: "choice", label: "One", readOnly: true, value: "c", ...rowFields }, { name: "many", kind: "several", label: "Many", readOnly: true, value: ["a"], ...rowFields }]);
+	pressRow(kept.form, "One", 1);
+	pressRow(kept.form, "Many", 2);
+	allOf(kept.form, "Many").click();
+	assertEqual(kept.form.values(), { one: "c", many: ["a"] }, "read only");
+};
+
+testCases["a press on a link or a button in a cell does that alone, and a press on a flag takes the row"] = () => {
+	const columns = ["Rig", { name: "home", label: "Home", kind: "link" }, { name: "on", label: "On", kind: "flag" }];
+	const { form } = createForm([{ name: "many", kind: "several", label: "Many", columns, options: [{ id: "a", cells: ["Ada", "https://rig.example/a", true] }] }]);
+	const rowNode = rowsOf(form, "Many")[0], buttonNode = rowNode.cells[1].appendChild(el("button", { type: "button" }, el("span", null, "more")));
+	const pressedNames = [];
+	rowNode.addEventListener("click", (clickEvent) => { pressedNames.push(clickEvent.target.localName); clickEvent.target.closest("a") && clickEvent.preventDefault(); });
+	rowNode.querySelector("a").click();
+	buttonNode.firstElementChild.click();
+	assertEqual([form.values().many, pressedNames], [[], ["a", "span"]], "not taken");
+	assertEqual(getComputedStyle(rowNode.cells[3].querySelector("input")).pointerEvents, "none", "a press goes through a flag to its row");
+	rowNode.cells[3].click();
+	assertEqual(form.values().many, ["a"], "taken by the cell of the flag");
+};
+
+testCases["the fields a row brings are shown, checked and sent below the table only while it is chosen"] = async () => {
+	const { form, sent } = createForm([{ name: "how", kind: "choice", label: "How", value: "now", columns: ["When"], options: [{ id: "now", cells: ["Now"] }, { id: "later", cells: ["Later"], fields: [{ name: "at", kind: "text", label: "At", required: true }] }] }]);
+	assertEqual([shownLabels(form), form.values()], [["How"], { how: "now" }], "now");
+	pressRow(form, "How", 2);
+	assertEqual([shownLabels(form), rowOf(form, "At").getBoundingClientRect().top >= rowOf(form, "How").getBoundingClientRect().bottom], [["How", "At"], true], "below the table");
+	await form.submit("confirm");
+	assertEqual([faultOf(form, "At"), sent], ["required", []], "checked");
+	pressRow(form, "How", 1);
+	await form.submit("confirm");
+	assertEqual(sent, [["confirm", { how: "now" }]], "neither checked nor sent");
+};
+
+testCases["cells as a list and as a record are written by the kinds of their columns, and name their input"] = () => {
+	const columns = [{ name: "rig", label: "Rig" }, { name: "key", hidden: true }, { name: "since", label: "Since", kind: "day" }, { name: "load", label: "Load", kind: "number", digits: 2, unit: "kg" }, { name: "state", kind: "choice", options: [{ id: "up", name: "Running" }] }];
+	const { form } = createForm([{ name: "rig", kind: "choice", label: "Table", required: true, columns, options: [
+		{ id: "a", cells: ["Ada", "secret", "2026-03-01", 1.5, "up"] },
+		{ id: "b", name: "Second rig", cells: { state: "up", load: 1.5, since: "2026-03-01", rig: "Ada", key: "secret" } }
+	] }]);
+	const [listRow, recordRow] = rowsOf(form, "Table"), cellsOf = (rowNode) => [...rowNode.cells].slice(1).map((cellNode) => cellNode.innerHTML);
+	assertEqual([...listRow.cells].slice(1).map((cellNode) => cellNode.textContent), ["Ada", listRow.querySelector("time[datetime='2026-03-01']")?.textContent, `${(1.5).toLocaleString(document.documentElement.lang || undefined, { minimumFractionDigits: 2 })} kg`, "Running"], "the texts, and no hidden column");
+	assertEqual(cellsOf(recordRow), cellsOf(listRow), "a record as a list");
+	assertEqual([...listRow.cells].slice(1).map((cellNode) => [cellNode.dataset.column, cellNode.dataset.kind ?? null]), [["Rig", null], ["Since", "day"], ["Load", "number"], ["state", "choice"]], "the column of each cell");
+	assertEqual(picksOf(form, "Table").map((inputNode) => inputNode.getAttribute("aria-label")), ["Ada", "Second rig"], "the names of the inputs");
+};
+
+testCases["a script tag in a cell, a column, a hint or a reason is text"] = () => {
+	const scriptText = "<script>window.mltRan = true</script>";
+	const { form } = createForm([{ name: "rig", kind: "choice", label: "Rig", required: true, columns: [scriptText, { name: "note", label: "<b>Note</b>" }], options: [{ id: "a", cells: [scriptText, "<img src=x onerror=alert(1)>"], hint: scriptText }, { id: "b", name: scriptText, cells: ["x", scriptText], refusal: "<i>no</i>" }] }]);
+	const [firstRow, secondRow] = rowsOf(form, "Rig");
+	assertEqual([form.node.querySelector("script, img, b, i"), window.mltRan], [null, undefined], "nothing made of data");
+	assertEqual([firstRow.cells[1].querySelector("option-name").textContent, firstRow.cells[2].textContent, secondRow.querySelector("small").textContent, rowOf(form, "Rig").querySelector("th:nth-child(2)").textContent], [scriptText, "<img src=x onerror=alert(1)>", "<i>no</i>", scriptText], "as written");
+};
+
+testCases["the focus goes to the table: to the chosen row, else to the first that can be taken"] = async () => {
+	const columns = ["Rig", { name: "on", label: "On", kind: "flag" }];
+	const options = [{ id: "a", cells: ["Ada", true], refusal: "Full" }, { id: "b", cells: ["Bo", true] }, { id: "c", cells: ["Cy", false] }];
+	for (const [fieldKind, startValue, focusedId] of [["choice", null, "b"], ["choice", "c", "c"], ["choice", "a", "b"], ["several", null, "b"], ["several", ["c"], "c"], ["several", ["a"], "b"]]) {
+		const { form } = createForm([{ name: "rig", kind: fieldKind, label: "Rig", required: true, columns, options, value: startValue }, ...TWO_FIELDS]);
+		document.activeElement.blur();
+		form.focus();
+		assertEqual([document.activeElement.closest("tbody") !== null, document.activeElement.value], [true, focusedId], `${fieldKind} of ${startValue}`);
+	}
+	const { form } = createForm([{ name: "text", kind: "text", label: "Text" }, { name: "rig", kind: "several", label: "Rig", required: true, columns, options }]);
+	await form.submit("confirm");
+	assertEqual([faultOf(form, "Rig"), document.activeElement === picksOf(form, "Rig")[1]], ["required", true], "at a fault");
+};
+
+testCases["a long table scrolls in its own place with its head in sight, and marks the chosen row by weight"] = () => {
+	testStage.style.width = "700px";
+	try {
+		const options = Array.from({ length: 60 }, (_, rowIndex) => ({ id: rowIndex, cells: [`rig ${rowIndex}`, "2026-03-01"] }));
+		const { form } = createForm([{ name: "rigs", kind: "several", label: "Rigs", columns: TABLE_COLUMNS, options }, { name: "rig", kind: "choice", label: "Rig", columns: TABLE_COLUMNS, options, value: 1 }]);
+		const groupNode = rowOf(form, "Rigs").querySelector("form-options"), headNode = groupNode.querySelector("th:nth-child(2)");
+		assertEqual([groupNode.offsetHeight <= 24 * parseFloat(getComputedStyle(groupNode).fontSize) + 1, groupNode.scrollHeight > groupNode.clientHeight, getComputedStyle(groupNode).overflowY], [true, true, "auto"], "at most 24em");
+		groupNode.scrollTop = 400;
+		assertEqual([groupNode.scrollTop, Math.abs(headNode.getBoundingClientRect().top - groupNode.getBoundingClientRect().top) <= 2], [400, true], "the head stays");
+		assertEqual([...rowsOf(form, "Rigs").slice(0, 3), allOf(form, "Rigs").parentNode].map((pressedNode) => pressedNode.offsetHeight >= pressHeight(pressedNode) - 1), [true, true, true, true], "high enough to press");
+		const [, firstRow, chosenRow] = rowsOf(form, "Rig"), [firstInput, chosenInput] = [firstRow, chosenRow].map((rowNode) => rowNode.querySelector("input"));
+		assertEqual([Number(getComputedStyle(chosenRow.cells[1]).fontWeight) > Number(getComputedStyle(firstRow.cells[1]).fontWeight), chosenInput.checked, firstInput.checked], [true, true, false], "the weight");
+		assertEqual([getComputedStyle(firstInput).appearance, firstInput.offsetWidth > 8], ["auto", true], "a radio is seen");
+	} finally {
+		testStage.style.width = "";
+	}
+};
+
+testCases["200 rows on a phone 320 px wide are cards with nothing over the side, one listener, and give their ids in the order of the rows"] = () => {
+	const planeNode = el("div", { style: { "inline-size": "320px", "container": "plane / inline-size" } });
+	testStage.append(planeNode);
+	const longText = "w".repeat(80), rowIds = Array.from({ length: 200 }, (_, rowIndex) => `r${rowIndex}`);
+	const options = rowIds.map((rowId, rowIndex) => ({ id: rowId, cells: [rowIndex === 0 ? longText : rowId, "2026-03-01"], hint: rowIndex === 1 ? longText : undefined }));
+	const nativeListen = EventTarget.prototype.addEventListener, listenedNodes = [];
+	EventTarget.prototype.addEventListener = function (...listenWords) {
+		listenedNodes.push(this);
+		return nativeListen.apply(this, listenWords);
+	};
+	let form;
+	try {
+		({ form } = createForm([{ name: "rigs", kind: "several", label: "Rigs", columns: TABLE_COLUMNS, options }]));
+	} finally {
+		EventTarget.prototype.addEventListener = nativeListen;
+	}
+	planeNode.append(form.node);
+	const groupNode = rowOf(form, "Rigs").querySelector("form-options"), shownRows = rowsOf(form, "Rigs"), allNode = allOf(form, "Rigs");
+	// asked after the drawing, so a listener set before its node stood in the table counts too
+	assertEqual(listenedNodes.filter((heardNode) => heardNode instanceof Element && heardNode.closest("table")).map((heardNode) => heardNode.localName), ["table"], "one listener");
+	for (const rowIndex of [199, 7, 100]) {
+		pressRow(form, "Rigs", rowIndex);
+	}
+	assertEqual(form.values().rigs, ["r7", "r100", "r199"], "in the order of the rows, not of the presses");
+	allNode.click();
+	assertEqual(form.values().rigs, rowIds, "all of 200");
+	const planeEnd = planeNode.getBoundingClientRect().right;
+	assertEqual([form.node.scrollWidth <= 320, groupNode.scrollWidth <= groupNode.clientWidth, shownRows.slice(0, 3).flatMap((rowNode) => [...rowNode.cells]).every((cellNode) => cellNode.getBoundingClientRect().right <= planeEnd + 0.5)], [true, true, true], "nothing over the side");
+	const [cardRow] = shownRows, [pickCell, firstCell, secondCell] = cardRow.cells;
+	assertEqual([getComputedStyle(cardRow).display, secondCell.getBoundingClientRect().top >= firstCell.getBoundingClientRect().bottom - 1, getComputedStyle(secondCell, "::before").content], ["block", true, "\"Since\""], "a card, a value beside the name of its column");
+	assertEqual([pickCell.getBoundingClientRect().right <= firstCell.getBoundingClientRect().left + 1, pickCell.getBoundingClientRect().top < firstCell.getBoundingClientRect().bottom], [true, true], "the input at its start");
+	assertEqual([shownRows[2], allNode.parentNode].map((pressedNode) => pressedNode.offsetHeight >= pressHeight(pressedNode) - 1), [true, true], "high enough to press");
+	groupNode.scrollTop = 400;
+	assertEqual([groupNode.scrollTop, allNode.offsetHeight > 0, Math.abs(allNode.closest("thead").getBoundingClientRect().top - groupNode.getBoundingClientRect().top) <= 2, getComputedStyle(allNode.nextElementSibling).opacity], [400, true, true, "1"], "the box for all stays in sight, with its word");
+	assertEqual(createForm([{ name: "rigs", kind: "several", label: "Rigs", columns: TABLE_COLUMNS, options }], { values: { rigs: rowIds.slice().reverse() } }).form.values().rigs, rowIds, "200 written");
+};
+
 for (const [caseName, caseBody] of Object.entries(sharedCases)) {
 	testCases[`${caseName}, without a template`] = () => caseBody("test");
 	testCases[`${caseName}, with a template`] = () => caseBody("placed");

@@ -195,7 +195,7 @@ beside it, and reports pass or fail in the page. Serve the directory and open it
 | `screens.js` | the lifecycle base and five screen types |
 | `templates.js` | `TemplateSet` — adopt-from-page only |
 | `markup.js` | the two DOM paths, `safeUrl`, Trusted Types; `openTab`, which opens a tab and says whether the browser did |
-| `values.js` | `valueNode` — how a value is written, by the kind of its field — with `linkNode`, `momentDate` and the texts of an option; `momentNode`, a moment in the time of the browser with the original on hover, and `textNodes`, a text whose full timestamps are such moments |
+| `values.js` | `valueNode` — how a value is written, by the kind of its field, among them `day`, `clock`, `mail`, `phone`, `number`, `flag`, `map`, `person`, `team`, `icon`, `image` and `code`. A `person` or a `team` is a `value-name` and an `icon` is a `value-icon`, each with a `data-icon` for the application's stylesheet. An `image` is loaded only from an `https:`, a `blob:` or a `data:image/` address that is not SVG. The module also gives `linkNode`, `momentDate` and the texts of an option; `momentNode`, a moment in the time of the browser with the original on hover, and `textNodes`, a text whose full timestamps are such moments. An open `flag` with no answer is `span.flag-unanswered`, whose words the stylesheet of the language gives |
 | `styles.js` | `StyleChannel` and the look/language channels |
 | `mlt.css` | the layout vocabulary, in five cascade layers |
 | `mlt-look-normal.css` | reference look — colour and weight only, never position |
