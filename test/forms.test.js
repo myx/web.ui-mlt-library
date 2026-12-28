@@ -102,6 +102,13 @@ const sharedCases = {
 		assertEqual([created.form.isTouched, created.form.node.querySelector("form-message").textContent], [false, ""], "after success");
 	},
 
+	async "a refusal with fields and a reason of its own shows both"(formId) {
+		const created = createForm(TWO_FIELDS, { values: { first: "x" } }, { id: formId });
+		created.answer = () => Promise.reject(Object.assign(new Error("refused"), { detail: "The lamp is sealed", fields: { first: "Taken already", other: "Not allowed" } }));
+		await created.form.submit("confirm");
+		assertEqual([faultOf(created.form, "First"), created.form.node.querySelector("form-message").textContent], ["Taken already", "other: Not allowed\nThe lamp is sealed"], "texts");
+	},
+
 	async "a command with a word and a plan shows both first, and runs only after the word"(formId) {
 		const askedPlans = [], planNode = () => el("p", null, "Two lamps go");
 		const { form, sent } = createForm(TWO_FIELDS, { values: { first: "x" }, plan: async (planName, formValues) => (askedPlans.push([planName, formValues]), [planNode()]) }, { id: formId, commands: [{ name: "drop", isDanger: true, word: "a.b (1)", plan: "drop-plan" }] });
@@ -283,6 +290,36 @@ const testCases = {
 		}
 		assertEqual([copiedTexts, form.node.querySelector("form-copy").className, form.values()], [["https://rig.example/i/1"], "copied", {}], "copied, values");
 		assertEqual(Object.keys(form.values()), [], "names of the values");
+	},
+
+	async "an address to copy is a link: a click opens a tab, a blocked tab is copied, and a click with a key is left to the browser"() {
+		const copiedTexts = [], openedTabs = [], nativeOpen = window.open;
+		let openedTab = { opener: window };
+		const { form } = createForm([{ name: "link", kind: "copy", label: "Link", value: "https://rig.example/i/1" }, { name: "word", kind: "copy", label: "Word", value: "no address" }]);
+		const [linkCopy, wordCopy] = form.node.querySelectorAll("form-copy"), linkNode = linkCopy.firstElementChild;
+		document.body.append(form.node);
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (copiedText) => copiedTexts.push(copiedText) } });
+		window.open = (...openWords) => { openedTabs.push(openWords); return openedTab; };
+		try {
+			assertEqual([linkNode.href, linkNode.target, linkNode.rel, linkNode.textContent], ["https://rig.example/i/1", "_blank", "noopener", "https://rig.example/i/1"], "the link");
+			assertEqual([wordCopy.querySelector("a[href]"), wordCopy.firstElementChild.textContent], [null, "no address"], "a text that is no address");
+			linkNode.click();
+			await new Promise((resolve) => setTimeout(resolve));
+			assertEqual([openedTabs, openedTab.opener, copiedTexts, linkCopy.className], [[["https://rig.example/i/1", "_blank"]], null, [], ""], "opened, and nothing copied");
+			const keyClick = new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true });
+			let isLeftToBrowser = false;
+			form.node.addEventListener("click", (clickEvent) => { isLeftToBrowser = !clickEvent.defaultPrevented; clickEvent.preventDefault(); }, { once: true });
+			linkNode.dispatchEvent(keyClick);
+			assertEqual([isLeftToBrowser, openedTabs.length], [true, 1], "a click with a key");
+			openedTab = null;
+			linkNode.click();
+			await new Promise((resolve) => setTimeout(resolve));
+			assertEqual([copiedTexts, linkCopy.className], [["https://rig.example/i/1"], "copied blocked"], "blocked, so copied");
+		} finally {
+			delete navigator.clipboard;
+			window.open = nativeOpen;
+			form.node.remove();
+		}
 	},
 
 	async "a colour is picked or typed, and one that is none is refused"() {

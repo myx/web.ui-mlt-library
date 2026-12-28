@@ -161,12 +161,12 @@ export const FIELD_KINDS = {
 		const rowGroups = new Map();
 		const addRow = (rowValues) => {
 			const rowGroup = new FieldGroup(fieldData.fields, formTools, rowValues);
-			const rowNode = el("form-item", null, ...rowGroup.nodes.values(), el("button", { type: "button", class: "button-remove" }));
+			const rowNode = el("form-item", null, ...rowGroup.nodes.values(), el("button", { type: "button", class: "button-remove command" }));
 			rowGroups.set(rowNode, rowGroup);
 			listNode.append(rowNode);
 			return rowNode;
 		};
-		const rowsNode = el("form-rows", null, listNode, el("button", { type: "button", class: "button-add" }));
+		const rowsNode = el("form-rows", null, listNode, el("button", { type: "button", class: "button-add command" }));
 		rowsNode.addEventListener("click", (clickEvent) => {
 			const buttonNode = clickEvent.target.closest("button");
 			if (buttonNode?.parentNode === rowsNode) {
@@ -195,7 +195,7 @@ export const FIELD_KINDS = {
 	/** A text to copy, such as a link. It is no value of the form. */
 	copy() {
 		const inputNode = el("input", { type: "text", readonly: true });
-		const copyNode = el("form-copy", null, inputNode, el("button", { type: "button", class: "button-copy" }));
+		const copyNode = el("form-copy", null, inputNode, el("button", { type: "button", class: "button-copy command" }));
 		copyNode.lastElementChild.addEventListener("click", async () => {
 			inputNode.select();
 			await navigator.clipboard.writeText(inputNode.value);

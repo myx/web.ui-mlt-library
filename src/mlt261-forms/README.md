@@ -81,7 +81,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 ## What a form does
 
 - A wrong value is marked at its field, every one at once, and the first is focused. The mark goes when the person changes the field.
-- `send` may reject with an Error that has `fields`, a text by field name. Each text is shown at its field. A text for a field that is not on screen is shown in the message of the form, and none is lost.
+- `send` may reject with an Error that has `fields`, a text by field name. Each text is shown at its field. A text for a field that is not on screen is shown in the message of the form, and so is the `detail` of the Error. None is lost.
 - After a refusal or a broken connection everything typed stays, and the person may send again.
 - **A command cannot run twice.** Nothing runs while one is under way, or after one has succeeded. To run it again, make a new form with `values` of the earlier run.
 - `isTouched` says whether something is typed that no command has taken. Ask it before a reload.
