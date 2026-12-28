@@ -20,6 +20,7 @@ const form = new Form({
 }, {
 	templates,
 	records: (collectionName) => model.all(collectionName),
+	blocks: (fieldData) => fieldData.address ? readBlock(fieldData.address) : drawBlock(fieldData.block),
 	send: (commandName, formValues) => transport.ask("execute-action", { action: commandName, ...formValues })
 });
 document.querySelector("modal-body").append(form.node);
@@ -59,6 +60,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `columns` | Of `choice` and `several`: the options are the rows of a table, see "Options in a table". `shows` then holds nothing, and no number of options makes it a search |
 | `collection` | Of `record`. Of `person` and `team` it is `people` and `groups` where the field names none |
 | `fields` | Of `rows`: the fields of one row. Of `group`: its fields |
+| `block`, `address` | Of `block`: what to show, or in its place what is read later, see "A block among the fields" |
 
 | Of an option | Meaning |
 |---|---|
@@ -93,6 +95,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `group` | A record by the names of its fields |
 | `copy` | None. It shows a text with an icon button that copies it, and a line below then says so. An `https:` address is a link too: a click opens a tab, and where the browser blocks it, the address is copied and the control says so. Where the clipboard is refused or missing, the text stays selected, the control gets the class `refused` and says so |
 | `link`, `code` with no `isTyped`, `bytes`, `period`, `list` | As it came. It is shown as `mlt261-blocks` writes it, and nobody types it |
+| `block` | None, and no control: see "A block among the fields" |
 
 ## Fields inside fields
 
@@ -137,6 +140,17 @@ The page's own stylesheet of the language gives the words of `list-option.option
 - A press anywhere on a row takes it. A press on a link or a button in a cell does that alone.
 - The `hint`, or the `refusal` in its place, stands below the first cell.
 - A long table scrolls inside its own place, under its head. Under 480 pixels each row is a card with the input at its start, as in a table block. This needs the `plane` container of `mlt261`.
+
+## A block among the fields
+
+A field of the kind `block` shows what is no field, such as a table to look at, a warning or a text. It has a `name`, and may have `label` and `when`.
+
+- `blocks(fieldData)` of the application gives what it shows: an element or a list of elements, or a promise of it. This module draws no block of its own. A form with a `block` field and no `blocks` is an error.
+- With `block`, it is asked for as the form is built. With `address` in its place, `blocks` is called once, when the field first comes into view. A field that `when` hides is not in view.
+- It stands in a `form-row` with `data-kind="block"`: its label, then a `form-block`. It has no hint, unit or error. While a promise is open the `form-row` has `aria-busy="true"`.
+- A promise that fails, or a `blocks` that throws, leaves the `detail` or the `message` of the error and a button `button-retry` that asks again. The rest of the form works and can be sent.
+- It is no value. It is not sent, checked or marked, and no `when` can name it. A refusal that names it is shown in the message of the form.
+- Its buttons and inputs are its own: typing there does not touch the form, the Enter key in an input does not send it, and the focus of the form never lands there. A button of it needs `type="button"`, else it sends the form.
 
 ## A command that asks first
 

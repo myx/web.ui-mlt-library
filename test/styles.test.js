@@ -130,6 +130,24 @@ const testCases = {
 		}
 	},
 
+	async "the input of a search looks as any other input of a dialog"() {
+		const bodyNode = document.createElement("modal-body");
+		bodyNode.innerHTML = "<form-row><input type='text'></form-row><form-row><form-search><input type='text'></form-search></form-row>";
+		document.getElementById("testStage").append(bodyNode);
+		const oddStyles = [];
+		try {
+			for (const [styleName] of styleRows) {
+				document.adoptedStyleSheets = [await readSheet(styleName)];
+				const [plainLook, searchLook] = [...bodyNode.querySelectorAll("input")].map((inputNode) => { const { color, backgroundColor, borderRadius, borderTopWidth, boxShadow } = getComputedStyle(inputNode); return [color, backgroundColor, borderRadius, borderTopWidth, boxShadow].join(); });
+				searchLook === plainLook || oddStyles.push(styleName);
+			}
+			assertEqual(oddStyles, [], "styles where the two differ");
+		} finally {
+			document.adoptedStyleSheets = [];
+			bodyNode.remove();
+		}
+	},
+
 	async "a finger leaves no button in the colours of the pointer"() {
 		const [restNode, tappedNode] = ["command", "command pointed"].map((className) => Object.assign(document.createElement("button"), { className }));
 		document.getElementById("testStage").append(restNode, tappedNode);

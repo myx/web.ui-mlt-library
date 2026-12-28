@@ -943,10 +943,10 @@ testCases["an option with no cells is a row of its name, else of its id"] = () =
 };
 
 testCases["an option with an id alone shows its id, in a menu, among radios and in a search"] = () => {
-	for (const [showsAs, namePlace] of [["menu", "select > option:last-child"], ["radio", "label:last-child > option-name"], ["search", "list-option:last-child > option-name"]]) {
+	assertEqual([["menu", "select > option:last-child"], ["radio", "label:last-child > option-name"], ["search", "list-option:last-child > option-name"]].map(([showsAs, namePlace]) => {
 		const { form } = createForm([{ name: "rig", kind: "choice", label: "Rig", required: true, shows: showsAs, options: [{ id: "a", name: "First" }, { id: "b" }] }]);
-		assertEqual(rowOf(form, "Rig").querySelector(namePlace).textContent, "b", showsAs);
-	}
+		return [showsAs, rowOf(form, "Rig").querySelector(namePlace).textContent];
+	}), [["menu", "b"], ["radio", "b"], ["search", "b"]]);
 };
 
 testCases["a search has the arrow of a menu"] = () => {
@@ -1319,6 +1319,310 @@ testCases["200 searched options have no listener each, stand within 320 px, and 
 		EventTarget.prototype.addEventListener = nativeListen;
 		testStage.style.width = "";
 	}
+};
+
+/** The rows of the blocks of a form, in their order. */
+const blockRows = (form) => [...form.node.querySelectorAll("form-row[data-kind=block]")];
+/** What stands in each block of a form. */
+const blockTexts = (form) => blockRows(form).map((rowNode) => rowNode.querySelector("form-block").textContent);
+/** Waits until the browser has told what of a node is in view, and so has told every observer made before. */
+const seenBy = (watchedNode) => new Promise((resolve) => {
+	const viewObserver = new IntersectionObserver(() => {
+		viewObserver.disconnect();
+		resolve();
+	});
+	viewObserver.observe(watchedNode);
+});
+/** Brings a node into view, and waits until that is told. */
+async function bringIntoView(shownNode) {
+	shownNode.scrollIntoView({ block: "center" });
+	await seenBy(shownNode);
+	await nextTurn();
+}
+
+testCases["a block given at once is shown at once: its label and what the application gives, and no hint, unit or error"] = () => {
+	const askedFields = [];
+	const blockFields = [{ name: "table", kind: "block", label: "Rigs", block: "one", hint: "no", unit: "no" }, { name: "note", kind: "block", block: "two" }];
+	const { form } = createForm([...blockFields, { name: "first", kind: "text", label: "First" }], {
+		blocks(fieldData) {
+			askedFields.push(fieldData.name);
+			return fieldData.block === "one" ? el("p", null, "a table") : [el("p", null, "a "), el("p", null, "warning")];
+		}
+	});
+	const [tableRow, noteRow] = blockRows(form);
+	assertEqual([askedFields, blockTexts(form), [tableRow, noteRow].map((rowNode) => [...rowNode.children].map((childNode) => childNode.localName)),
+		[tableRow, noteRow].map((rowNode) => rowNode.querySelector("form-block").getAttribute("role")),
+		tableRow.querySelector("form-block").getAttribute("aria-labelledby") === tableRow.querySelector("label").id, noteRow.querySelector("form-block").hasAttribute("aria-labelledby"),
+		tableRow.hasAttribute("aria-busy")],
+		[["table", "note"], ["a table", "a warning"], [["label", "form-block"], ["form-block"]], ["group", null], true, false, false], "as built");
+};
+
+testCases["a block with an address is read when it comes into view, not before, and once"] = async () => {
+	const askedAddresses = [];
+	testStage.append(el("div", { style: { "block-size": "300vh" } }));
+	const { form } = createForm([{ name: "seen", kind: "flag", label: "Seen", value: true }, { name: "later", kind: "block", label: "Later", address: "/later", when: { field: "seen", is: [true] } }], {
+		blocks(fieldData) {
+			askedAddresses.push(fieldData.address);
+			return el("p", null, "read");
+		}
+	});
+	const [blockRow] = blockRows(form);
+	window.scrollTo(0, 0);
+	await seenBy(blockRow);
+	await nextTurn();
+	const askedBefore = [...askedAddresses];
+	await bringIntoView(blockRow);
+	const askedInView = [...askedAddresses];
+	window.scrollTo(0, 0);
+	await seenBy(blockRow);
+	await bringIntoView(blockRow);
+	enterValue(form, "Seen", false);
+	await seenBy(blockRow);
+	enterValue(form, "Seen", true);
+	await bringIntoView(blockRow);
+	assertEqual([askedBefore, askedInView, askedAddresses, blockTexts(form)], [[], ["/later"], ["/later"], ["read"]], "read");
+};
+
+testCases["a block hidden by `when` is not read, and is read when it is shown"] = async () => {
+	const askedAddresses = [];
+	const { form } = createForm([{ name: "more", kind: "flag", label: "More" }, { name: "later", kind: "block", label: "Later", address: "/later", when: { field: "more", is: [true] } }], {
+		blocks: (fieldData) => (askedAddresses.push(fieldData.address), el("p", null, "read"))
+	});
+	const [blockRow] = blockRows(form);
+	await bringIntoView(rowOf(form, "More"));
+	await seenBy(blockRow);
+	const askedHidden = [...askedAddresses];
+	enterValue(form, "More", true);
+	await bringIntoView(blockRow);
+	assertEqual([askedHidden, askedAddresses, blockTexts(form)], [[], ["/later"], ["read"]], "read");
+};
+
+testCases["a block is busy while its promise is open, and then shows what came"] = async () => {
+	const finishers = [];
+	const { form } = createForm([{ name: "now", kind: "block", label: "Now", block: "now" }, { name: "later", kind: "block", label: "Later", address: "/later" }], {
+		blocks: () => new Promise((resolve) => finishers.push(resolve))
+	});
+	const rowNodes = blockRows(form), busyMarks = () => rowNodes.map((rowNode) => rowNode.getAttribute("aria-busy"));
+	const builtMarks = busyMarks();
+	await bringIntoView(rowNodes[1]);
+	const readMarks = busyMarks();
+	finishers.forEach((finish) => finish(el("p", null, "came")));
+	await nextTurn();
+	assertEqual([builtMarks, readMarks, busyMarks(), blockTexts(form)], [["true", null], ["true", "true"], [null, null], ["came", "came"]], "busy, then not");
+};
+
+testCases["a block that fails, or throws at once, leaves its text and a retry, and the rest of the form works and is sent"] = async () => {
+	const failures = {
+		late: () => Promise.reject(Object.assign(new Error("refused"), { detail: "The rigs are away" })),
+		now: () => { throw new Error("No such rig"); }
+	};
+	const { form, sent } = createForm([{ name: "late", kind: "block", label: "Late", block: "late" }, { name: "now", kind: "block", label: "Now", block: "now" }, { name: "first", kind: "text", label: "First" }], {
+		blocks: (fieldData) => failures[fieldData.block]()
+	});
+	await nextTurn();
+	const retryNodes = blockRows(form).map((rowNode) => rowNode.querySelector("button.button-retry"));
+	assertEqual([blockTexts(form), retryNodes.map((retryNode) => retryNode?.getAttribute("type")), retryNodes.map((retryNode) => retryNode && getComputedStyle(retryNode, "::before").content), blockRows(form).map((rowNode) => rowNode.getAttribute("aria-busy"))],
+		[["The rigs are away", "No such rig"], ["button", "button"], ["\"Retry\"", "\"Retry\""], [null, null]], "the lines");
+	enterValue(form, "First", "x");
+	const outcome = await form.submit("confirm");
+	assertEqual([outcome.isSent, sent], [true, [["confirm", { first: "x" }]]], "sent beside them");
+	failures.late = () => Promise.resolve(el("p", null, "back"));
+	failures.now = () => el("p", null, "found");
+	retryNodes.forEach((retryNode) => retryNode.click());
+	await nextTurn();
+	assertEqual([blockTexts(form), sent.length], [["back", "found"], 1], "asked again, and nothing sent");
+};
+
+testCases["a retry that fails again leaves one line, with the new text"] = async () => {
+	let askedCount = 0;
+	const { form } = createForm([{ name: "late", kind: "block", label: "Late", block: "late" }], {
+		blocks: () => Promise.reject(new Error(`try ${askedCount += 1}`))
+	});
+	await nextTurn();
+	blockRows(form)[0].querySelector("button.button-retry").click();
+	await nextTurn();
+	assertEqual([blockTexts(form), form.node.querySelectorAll("button.button-retry").length], [["try 2"], 1], "again");
+};
+
+testCases["a block is no value: not sent, not checked, and no field hangs on it"] = async () => {
+	const { form, sent } = createForm([
+		{ name: "table", kind: "block", label: "Rigs", block: "one", value: "x", required: true },
+		{ name: "after", kind: "text", label: "After", when: { field: "table", is: ["x", "y"] } },
+		{ name: "unseen", kind: "block", block: "one", value: "x", hidden: true }
+	], { values: { table: "y" }, blocks: () => el("p", null, "a table") });
+	const outcome = await form.submit("confirm");
+	assertEqual([form.values(), outcome.isSent, sent, blockRows(form)[0].querySelector("[aria-invalid], form-error"), shownLabels(form), blockRows(form).length],
+		[{}, true, [["confirm", {}]], null, ["Rigs"], 1], "no value");
+};
+
+testCases["a refusal that names a block is shown in the message of the form"] = async () => {
+	const created = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "first", kind: "text", label: "First" }], { blocks: () => el("p", null, "a table") });
+	created.answer = () => Promise.reject(Object.assign(new Error("refused"), { fields: { table: "Gone", first: "Taken" } }));
+	await created.form.submit("confirm");
+	const plainTexts = [messageOf(created.form), faultOf(created.form, "First")];
+	created.answer = () => Promise.reject(Object.assign(new Error("refused"), { fields: { table: { row: "Old" } } }));
+	await created.form.submit("confirm");
+	assertEqual([plainTexts, messageOf(created.form), blockRows(created.form)[0].querySelector("[aria-invalid], form-error")], [["table: Gone", "Taken"], "table.row: Old", null], "the texts");
+};
+
+testCases["typing in a block touches nothing: not the form, not a review, not a `when`, not a mark of a list"] = async () => {
+	const insideBlock = () => el("input", { type: "text", class: "inside" });
+	const { form } = createForm([
+		{ name: "more", kind: "flag", label: "More" },
+		{ name: "after", kind: "text", label: "After", when: { field: "more", is: [true] } },
+		{ name: "table", kind: "block", label: "Rigs", block: "one" },
+		{ name: "ports", kind: "rows", label: "Ports", value: [{}], fields: [{ name: "port", kind: "number", label: "Port", required: true }, { name: "seen", kind: "block", block: "one" }] }
+	], { blocks: insideBlock, plan: () => el("p", null, "planned") }, { commands: [{ name: "drop", plan: "drop-plan" }] });
+	const typeInside = () => {
+		for (const inputNode of form.node.querySelectorAll("input.inside")) {
+			inputNode.dispatchEvent(new Event("input", { bubbles: true }));
+		}
+	};
+	const portsMarked = () => rowOf(form, "Ports").querySelector(":scope > form-error").className;
+	await form.submit("drop");
+	const markBefore = portsMarked();
+	// ticked with no event, so only a new read of `when` shows the field
+	inputOf(form, "More").checked = true;
+	typeInside();
+	const markAfter = portsMarked();
+	// written with no event too, so the form stays untouched
+	rowOf(form, "Port").querySelector("input").value = "1";
+	await form.submit("drop");
+	typeInside();
+	assertEqual([form.isTouched, form.node.querySelector("form-review") !== null, rowOf(form, "After").hidden, markBefore, markAfter], [false, true, true, "inside", "inside"], "nothing touched");
+};
+
+testCases["a form that a block shows keeps its own typing and its own focus"] = () => {
+	const { form: innerForm } = createForm([{ name: "inner", kind: "text", label: "Inner" }]);
+	const { form } = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }], { blocks: () => innerForm.node });
+	innerForm.focus();
+	const isFocused = document.activeElement === inputOf(innerForm, "Inner");
+	enterValue(innerForm, "Inner", "x");
+	assertEqual([isFocused, innerForm.isTouched, form.isTouched], [true, true, false], "its own");
+};
+
+testCases["the first focus of a form never lands in a block"] = () => {
+	const blocks = () => [el("input", { type: "text" }), el("button", { type: "submit" }, "inside")];
+	const { form } = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "first", kind: "text", label: "First" }], { blocks });
+	form.focus();
+	const fieldFocused = document.activeElement === rowOf(form, "First").querySelector("input");
+	const bare = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }], { blocks }).form;
+	bare.focus();
+	assertEqual([fieldFocused, document.activeElement === bare.node.querySelector("form-commands button")], [true, true], "focus");
+};
+
+testCases["a block stands in each row of a list, and among the fields an option brings"] = async () => {
+	const askedNames = [];
+	const { form } = createForm([
+		{ name: "ports", kind: "rows", label: "Ports", value: [{}], fields: [{ name: "port", kind: "number", label: "Port" }, { name: "seen", kind: "block", label: "Seen", block: "row" }] },
+		{ name: "way", kind: "choice", label: "Way", shows: "radio", options: [{ id: "a", name: "Ay" }, { id: "b", name: "Bee", fields: [{ name: "brought", kind: "block", label: "Brought", address: "/brought" }] }] }
+	], { blocks: (fieldData) => (askedNames.push(fieldData.name), el("p", null, fieldData.name)) });
+	rowOf(form, "Ports").querySelector("button.button-add").click();
+	const broughtRow = blockRows(form).at(-1);
+	await seenBy(broughtRow);
+	const askedFirst = [...askedNames];
+	pickOption(form, "Way", "b");
+	await bringIntoView(broughtRow);
+	assertEqual([askedFirst, askedNames, blockTexts(form), form.values()], [["seen", "seen"], ["seen", "seen", "brought"], ["seen", "seen", "brought"], { ports: [{ port: null }, { port: null }], way: "b" }], "both places");
+};
+
+testCases["the Enter key in an input of a block sends no form around it, and every other input keeps it"] = () => {
+	const { form: innerForm } = createForm([{ name: "inner", kind: "text", label: "Inner" }]);
+	const { form } = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "held", kind: "block", label: "Held", block: "two" }, { name: "first", kind: "text", label: "First" }], {
+		blocks: (fieldData) => fieldData.block === "one" ? [el("input", { type: "text" }), el("input", { type: "checkbox" }), el("input", { type: "button" })] : innerForm.node
+	});
+	// a made-up key sends nothing by itself, so the case reads whether the browser would still do its own work
+	const isStopped = (inputNode) => {
+		const keyEvent = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+		inputNode.dispatchEvent(keyEvent);
+		return keyEvent.defaultPrevented;
+	};
+	assertEqual([...[...blockRows(form)[0].querySelectorAll("input")].map(isStopped), isStopped(inputOf(form, "First")), isStopped(inputOf(innerForm, "Inner"))], [true, true, false, false, false], "stopped");
+};
+
+testCases["the focus stays in a block whose retry is pressed, and goes to the new retry where it fails again"] = async () => {
+	const pendingReads = [];
+	const { form } = createForm([{ name: "late", kind: "block", label: "Late", block: "late" }, { name: "now", kind: "block", label: "Now", block: "now" }, { name: "first", kind: "text", label: "First" }], {
+		blocks(fieldData) {
+			if (fieldData.block === "now") {
+				throw new Error("away");
+			}
+			return new Promise((resolve, reject) => pendingReads.push({ resolve, reject }));
+		}
+	});
+	const [lateNode, nowNode] = blockRows(form).map((rowNode) => rowNode.querySelector("form-block"));
+	const retryOf = (blockNode) => blockNode.querySelector("button.button-retry");
+	const pressRetry = (blockNode) => {
+		retryOf(blockNode).focus();
+		retryOf(blockNode).click();
+	};
+	const failRead = async () => {
+		pendingReads.at(-1).reject(new Error("away"));
+		await nextTurn();
+	};
+	inputOf(form, "First").focus();
+	await failRead();
+	const unpressed = [document.activeElement === inputOf(form, "First"), lateNode.hasAttribute("tabindex"), nowNode.hasAttribute("tabindex")];
+	pressRetry(lateNode);
+	const whileRead = [document.activeElement === lateNode, lateNode.getAttribute("tabindex")];
+	await failRead();
+	const failedAgain = document.activeElement === retryOf(lateNode);
+	pressRetry(nowNode);
+	const thrownAgain = document.activeElement === retryOf(nowNode);
+	pressRetry(lateNode);
+	inputOf(form, "First").focus();
+	await failRead();
+	const movedAway = document.activeElement === inputOf(form, "First");
+	pressRetry(lateNode);
+	pendingReads.at(-1).resolve(el("p", null, "back"));
+	await nextTurn();
+	assertEqual([unpressed, whileRead, failedAgain, thrownAgain, movedAway, document.activeElement === lateNode],
+		[[true, false, false], [true, "-1"], true, true, true, true], "the focus");
+};
+
+testCases["Add sets the focus on the first input of the new row that is of no block, else it stays"] = () => {
+	const blocks = () => el("input", { type: "text", class: "inside" });
+	const fieldList = [
+		{ name: "ports", kind: "rows", label: "Ports", fields: [{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "port", kind: "number", label: "Port" }] },
+		{ name: "bare", kind: "rows", label: "Bare", fields: [{ name: "table", kind: "block", label: "Rigs", block: "one" }] }
+	];
+	const addButton = (form, labelText) => rowOf(form, labelText).querySelector("button.button-add");
+	const pressAdd = (form, labelText) => {
+		addButton(form, labelText).focus();
+		addButton(form, labelText).click();
+		return document.activeElement;
+	};
+	const { form } = createForm(fieldList, { blocks });
+	const portFocus = pressAdd(form, "Ports"), bareFocus = pressAdd(form, "Bare");
+	// a list of a form that a block holds is inside a block as a whole, and still has inputs of its own
+	const innerForm = createForm(fieldList, { blocks }).form;
+	createForm([{ name: "held", kind: "block", label: "Held", block: "one" }], { blocks: () => innerForm.node });
+	const innerFocus = pressAdd(innerForm, "Ports");
+	assertEqual([portFocus === rowOf(form, "Port").querySelector("input"), bareFocus === addButton(form, "Bare"), innerFocus === rowOf(innerForm, "Port").querySelector("input")], [true, true, true], "the focus");
+};
+
+testCases["a template places a block by its name"] = () => {
+	const { form } = createForm([{ name: "gone", kind: "block", block: "one" }, ...TWO_FIELDS], { blocks: () => el("p", null, "a table") }, { id: "placed" });
+	assertEqual([...form.node.querySelector("form-layout").children].map((childNode) => childNode.dataset.kind ?? childNode.localName), ["text", "block", "form-commands", "text"], "placed");
+};
+
+testCases["a form with a block and no `blocks` is an error"] = () => {
+	assertThrows(() => createForm([{ name: "table", kind: "block", block: "one" }]), /the field 'table' is of the kind 'block'.*blocks/, "no option");
+};
+
+testCases["in a read-only group a block keeps its own buttons, so its retry asks again"] = async () => {
+	let askedCount = 0;
+	const { form } = createForm([{ name: "site", kind: "group", label: "Site", readOnly: true, fields: [{ name: "table", kind: "block", label: "Rigs", block: "one" }] }], {
+		blocks() {
+			if ((askedCount += 1) === 1) {
+				throw new Error("away");
+			}
+			return el("button", { type: "button" }, "open");
+		}
+	});
+	form.node.querySelector("button.button-retry").click();
+	await nextTurn();
+	assertEqual([askedCount, blockRows(form)[0].querySelector("button").disabled], [2, false], "asked again");
 };
 
 for (const [caseName, caseBody] of Object.entries(sharedCases)) {
