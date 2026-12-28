@@ -16,4 +16,5 @@
 	button.button-remove::before { content: "Remove"; }
 	button.button-copy::before { content: "Copy"; }
 	form-copy.copied > button.button-copy::before { content: "Copied"; }
+	form-copy.blocked::after { content: "The browser opened no tab, so the address is copied."; }
 }

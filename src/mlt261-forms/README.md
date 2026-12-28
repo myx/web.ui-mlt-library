@@ -63,7 +63,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `colour` | A colour as `#rrggbb`, or `null`. The person picks it or types its code |
 | `file` | A `File` or `null` |
 | `rows` | A list of records |
-| `copy` | None. It shows a text with a button that copies it |
+| `copy` | None. It shows a text with a button that copies it. An `https:` address is a link too: a click opens a tab, and where the browser blocks it, the address is copied and the control says so |
 | `link`, `code`, `bytes`, `period`, `list` | As it came. It is shown as `mlt261-blocks` writes it, and nobody types it |
 
 ## A command that asks first
@@ -85,6 +85,10 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 - After a refusal or a broken connection everything typed stays, and the person may send again.
 - **A command cannot run twice.** Nothing runs while one is under way, or after one has succeeded. To run it again, make a new form with `values` of the earlier run.
 - `isTouched` says whether something is typed that no command has taken. Ask it before a reload.
+
+## A box with an address
+
+`new ScreenLink(templates, address)` is a `ScreenModal` that shows the control `copy` after its `view-text`. The page writes the words and the commands, enters the box, and gives the focus to its `focusNode`, the link. A page whose own command opens a tab shows this box where `openTab` of `mlt261` answers `false`.
 
 ## A template of your own
 

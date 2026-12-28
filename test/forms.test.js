@@ -2,7 +2,7 @@
 
 import { TemplateSet, el } from "../src/mlt261/index.js";
 
-const { Form } = await import(
+const { Form, ScreenLink } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-forms"}/index.js`
 );
 
@@ -320,6 +320,12 @@ const testCases = {
 			window.open = nativeOpen;
 			form.node.remove();
 		}
+	},
+
+	"the box of an address shows its link after the text, and names it for the focus"() {
+		const { screen: boxNode, focusNode } = new ScreenLink(pageTemplates, "https://rig.example/i/1");
+		assertEqual([boxNode.querySelector("view-text").nextElementSibling.localName, boxNode.querySelector("form-copy > a").href], ["form-copy", "https://rig.example/i/1"], "the link in the box");
+		assertEqual(focusNode === boxNode.querySelector("form-copy > a"), true, "the node for the focus is the link");
 	},
 
 	async "a colour is picked or typed, and one that is none is refused"() {

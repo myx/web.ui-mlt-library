@@ -1,6 +1,6 @@
 // The controls of the known kinds of field. See README, "A control of your own", for what a control is.
 
-import { el, replaceChildren } from "../mlt261/markup.js";
+import { el, openTab, replaceChildren, safeUrl } from "../mlt261/markup.js";
 import { momentDate, optionId, optionName, valueNode } from "../mlt261/values.js";
 import { FieldGroup } from "./field-group.js";
 
@@ -192,20 +192,31 @@ export const FIELD_KINDS = {
 		};
 	},
 
-	/** A text to copy, such as a link. It is no value of the form. */
+	/** A text to copy. An address is a link too, and is copied where the browser blocks its tab. It is no value of the form. */
 	copy() {
-		const inputNode = el("input", { type: "text", readonly: true });
-		const copyNode = el("form-copy", null, inputNode, el("button", { type: "button", class: "button-copy command" }));
-		copyNode.lastElementChild.addEventListener("click", async () => {
-			inputNode.select();
-			await navigator.clipboard.writeText(inputNode.value);
+		const copyButton = el("button", { type: "button", class: "button-copy command", "data-i": "copy" });
+		const copyNode = el("form-copy", null, el("a"), copyButton);
+		copyNode.addEventListener("click", async (clickEvent) => {
+			const isLink = clickEvent.target.closest("a[href]") !== null;
+			if (!isLink && clickEvent.target !== copyButton || isLink && (clickEvent.metaKey || clickEvent.ctrlKey || clickEvent.shiftKey || clickEvent.altKey)) {
+				return;
+			}
+			clickEvent.preventDefault();
+			if (isLink && openTab(copyNode.firstElementChild.href)) {
+				return;
+			}
+			// selected first, so a person can still copy it where the clipboard is refused
+			getSelection().selectAllChildren(copyNode.firstElementChild);
+			await navigator.clipboard.writeText(copyNode.firstElementChild.textContent);
+			copyButton.dataset.i = "check";
 			copyNode.classList.add("copied");
+			copyNode.classList.toggle("blocked", isLink);
 		});
 		return {
 			node: copyNode,
 			read: () => undefined,
 			write(newValue) {
-				inputNode.value = newValue ?? "";
+				copyNode.firstElementChild.replaceWith(el("a", { href: /^https?:/.test(newValue) ? newValue : null, target: "_blank", rel: "noopener" }, newValue ?? ""));
 			}
 		};
 	}

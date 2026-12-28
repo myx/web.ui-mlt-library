@@ -194,7 +194,7 @@ beside it, and reports pass or fail in the page. Serve the directory and open it
 | `plane.js` | the interaction root; owns and walks the screen stack |
 | `screens.js` | the lifecycle base and five screen types |
 | `templates.js` | `TemplateSet` — adopt-from-page only |
-| `markup.js` | the two DOM paths, `safeUrl`, Trusted Types |
+| `markup.js` | the two DOM paths, `safeUrl`, Trusted Types; `openTab`, which opens a tab and says whether the browser did |
 | `values.js` | `valueNode` — how a value is written, by the kind of its field — with `linkNode`, `momentDate` and the texts of an option; `momentNode`, a moment in the time of the browser with the original on hover, and `textNodes`, a text whose full timestamps are such moments |
 | `styles.js` | `StyleChannel` and the look/language channels |
 | `mlt.css` | the layout vocabulary, in five cascade layers |
