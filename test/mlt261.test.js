@@ -2,7 +2,7 @@
 
 import {
 	VERSION, TemplateSet, Plane, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
-	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode
+	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, momentNode, textNodes
 } from "../src/mlt261/index.js";
 
 const testStage = document.getElementById("testStage");
@@ -103,9 +103,11 @@ const testCases = {
 	"a value is written by the kind of its field"() {
 		const lampOptions = [{ id: "h", name: "Hall" }, "Office"], momentTime = Date.UTC(2026, 4, 4, 9, 30) / 1000;
 		const momentText = new Date(momentTime * 1000).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+		const momentMarkup = `<time datetime="2026-05-04T09:30:00.000Z" title="2026-05-04T09:30:00.000Z">${momentText}</time>`;
 		for (const [fieldData, shownValue, expectedText] of [
-			[{}, "a\nb", "a\nb"], [{}, 1234.5, "1,234.5"], [{}, { time: momentTime }, momentText], [{ kind: "number" }, 0, "0"],
-			[{ kind: "moment" }, { time: momentTime }, momentText], [{ kind: "moment" }, momentTime, momentText], [{ kind: "moment" }, "2026-05-04T09:30:00.000Z", momentText], [{ kind: "moment" }, "soon", "soon"],
+			[{}, "a\nb", "a\nb"], [{}, 1234.5, "1,234.5"], [{}, { time: momentTime }, momentMarkup], [{ kind: "number" }, 0, "0"],
+			[{ kind: "moment" }, { time: momentTime }, momentMarkup], [{ kind: "moment" }, momentTime, momentMarkup], [{ kind: "moment" }, "2026-05-04T09:30:00.000Z", momentMarkup], [{ kind: "moment" }, "soon", "soon"],
+			[{ kind: "list" }, [{ time: momentTime }], momentText],
 			[{ kind: "flag", label: "Lit" }, true, '<input type="checkbox" disabled="" checked="" aria-label="Lit">'], [{ kind: "flag", name: "lit" }, false, '<input type="checkbox" disabled="" aria-label="lit">'],
 			[{ kind: "choice", options: lampOptions }, "h", "Hall"], [{ kind: "choice", options: lampOptions }, "Office", "Office"], [{ kind: "choice", options: lampOptions }, "gone", "gone"], [{ kind: "record", collection: "lamps" }, "h", "h"],
 			[{ kind: "several", options: lampOptions }, ["h", "Office"], "Hall, Office"], [{ kind: "list" }, ["a", 1200], "a, 1,200"], [{ kind: "list" }, [], ""],
@@ -121,6 +123,29 @@ const testCases = {
 		for (const fieldKind of [undefined, "number", "moment", "flag", "choice", "several", "link", "code", "bytes", "period", "list", "password"]) {
 			assertEqual(writtenValue(null, { kind: fieldKind }), "", `no value of ${fieldKind}`);
 		}
+	},
+
+	"a moment is shown in the time of the browser, with the original on hover"() {
+		const momentTime = Date.UTC(2026, 11, 20, 22, 36) / 1000, momentIso = "2026-12-20T22:36:00.000Z";
+		const shownText = new Date(momentIso).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+		for (const [momentValue, expectedTitle] of [
+			[momentTime, momentIso], [{ time: momentTime }, momentIso], [momentIso, momentIso],
+			["2026-12-21 00:36 +0200", "2026-12-21 00:36 +0200"], ["2026-12-21 00:36 +02:00", "2026-12-21 00:36 +02:00"]]) {
+			const shownNode = momentNode(momentValue);
+			assertEqual([shownNode.localName, shownNode.getAttribute("datetime"), shownNode.title, shownNode.textContent].join("; "), ["time", momentIso, expectedTitle, shownText].join("; "), `of ${JSON.stringify(momentValue)}`);
+		}
+		assertEqual(momentNode("2026-12-21 00:36:10 +0200").getAttribute("datetime"), "2026-12-20T22:36:10.000Z", "with seconds");
+		for (const plainValue of ["soon", "2026-99-99 10:00 +0200"]) {
+			assertEqual(momentNode(plainValue), plainValue, "no date");
+		}
+	},
+
+	"a full timestamp inside a text is shown as a moment, and a time with no zone stays text"() {
+		const shownParts = textNodes("from 2026-12-21 00:36 +0200 to 2026-12-21T01:00:00Z, seen 2026-12-21 00:36 on 2026-12-21");
+		assertEqual(shownParts.map((shownPart) => shownPart.title ?? shownPart).join("|"), "from |2026-12-21 00:36 +0200| to |2026-12-21T01:00:00Z|, seen 2026-12-21 00:36 on 2026-12-21", "the parts");
+		assertEqual(shownParts.map((shownPart) => shownPart.localName ?? "text").join(" "), "text time text time text", "their kinds");
+		assertEqual(textNodes("at 2026-12-21T00:36+02:00")[1].getAttribute("datetime"), "2026-12-20T22:36:00.000Z", "with a colon");
+		assertEqual(textNodes("at 2026-99-99 10:00 +0200.").join(""), "at 2026-99-99 10:00 +0200.", "an impossible date");
 	},
 
 	"a value is written in the language of the page"() {
@@ -252,6 +277,49 @@ const testCases = {
 		testedPlane.onCommand((commandEvent) => seenCommands.push(commandEvent.detail.command));
 		plainScreen.screen.querySelector("button").click();
 		assertEqual(seenCommands.join(), "open-detail", "commands");
+	},
+
+	"commands: a click on empty space raises the command the plane names for it"() {
+		const testedPlane = createPlane();
+		const emptySpace = testedPlane.element.firstElementChild;
+		const commandButton = el("button", { "mlt-click": "open-detail" });
+		const otherButton = el("button");
+		const otherInput = el("input");
+		const contextSpace = el("context-body");
+		testedPlane.context = el("context-pane", null, contextSpace);
+		testedPlane.element.append(testedPlane.context);
+		emptySpace.append(commandButton, otherButton, otherInput);
+		const seenCommands = [];
+		testedPlane.onCommand((commandEvent) => seenCommands.push([commandEvent.detail.command, commandEvent.detail.target]));
+
+		emptySpace.click();
+		assertEqual(seenCommands.length, 0, "commands with no attribute");
+		testedPlane.element.setAttribute("mlt-click-empty", "unpick");
+		emptySpace.click();
+		assertEqual(seenCommands.length, 1, "commands of one click on empty space");
+		assertEqual(seenCommands[0][0], "unpick", "command");
+		assertEqual(seenCommands[0][1], testedPlane.element, "target");
+
+		seenCommands.length = 0;
+		commandButton.click();
+		assertEqual(seenCommands.map(([commandName]) => commandName).join(), "open-detail", "commands of a click on a command");
+		seenCommands.length = 0;
+		otherButton.click();
+		otherInput.click();
+		assertEqual(seenCommands.length, 0, "commands of a click on a button or an input");
+		contextSpace.click();
+		assertEqual(seenCommands.length, 0, "commands of a click in the context pane");
+		getSelection().selectAllChildren(emptySpace);
+		emptySpace.click();
+		getSelection().removeAllRanges();
+		assertEqual(seenCommands.length, 0, "commands with text selected");
+		const plainScreen = testedPlane.enter(new PlainScreen());
+		plainScreen.screen.click();
+		assertEqual(seenCommands.map(([commandName]) => commandName).join(), "unpick", "commands of a click on empty space of an entered screen");
+		seenCommands.length = 0;
+		testedPlane.enter(new ScreenModal(pageTemplates));
+		plainScreen.screen.click();
+		assertEqual(seenCommands.length, 0, "commands with a box open");
 	},
 
 	"commands: the active screen may stop one"() {

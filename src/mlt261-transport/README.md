@@ -47,7 +47,7 @@ Every message, both ways, is `{"sequence": n, "command": "...", "arguments": {..
 
 - `ask` resolves to the reply, and rejects with a `FrameError`. Its `isUnsent` is true only where the service surely did not act. Its `fields` are those of the failure, or `null`.
 - **Nothing is sent later or sent twice.** With no connection, `ask` fails at once. After a break the transport restores the session, and never a request: the person decides whether to act again.
-- A broken connection is opened again after 1 second, then 2, 4 and so on up to 30, each shortened by a random part. The return of the network opens it at once.
+- A broken connection is opened again after 1 second, then 2, 4 and so on up to 30, each shortened by a random part. The return of the network opens it at once, and so does `open` called again.
 - `keepSession("visit")` or `keepSession("week")` keeps the session past a reload, in a cookie no script can read. `keepSession("none")` forgets it.
 
 ## The keys

@@ -130,7 +130,8 @@ A consumer extends by adding CSS and its own screen types. There is no layout co
   and later definitions win.
 - **Commands** — `mlt-click` on an element raises a command. The active screen gets first refusal via
   `onEvent`, then it leaves the plane as a bubbling `mlt:command` event. That event is the seam: there
-  is no transport in this library, and no assumption that one exists.
+  is no transport in this library, and no assumption that one exists. A click on empty space raises the
+  command of `mlt-click-empty` on the plane's element, unless a box is open or a text is selected.
 
 ## The menu stack
 
@@ -194,7 +195,7 @@ beside it, and reports pass or fail in the page. Serve the directory and open it
 | `screens.js` | the lifecycle base and five screen types |
 | `templates.js` | `TemplateSet` — adopt-from-page only |
 | `markup.js` | the two DOM paths, `safeUrl`, Trusted Types |
-| `values.js` | `valueNode` — how a value is written, by the kind of its field — with `linkNode`, `momentDate` and the texts of an option |
+| `values.js` | `valueNode` — how a value is written, by the kind of its field — with `linkNode`, `momentDate` and the texts of an option; `momentNode`, a moment in the time of the browser with the original on hover, and `textNodes`, a text whose full timestamps are such moments |
 | `styles.js` | `StyleChannel` and the look/language channels |
 | `mlt.css` | the layout vocabulary, in five cascade layers |
 | `mlt-look-normal.css` | reference look — colour and weight only, never position |

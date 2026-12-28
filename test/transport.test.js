@@ -195,6 +195,17 @@ const testCases = {
 		assertEqual(sockets[1].sent.map((frame) => [frame.command, frame.arguments]), [["restore-session", { session: "TOKEN" }]], "sent");
 	},
 
+	async "open again connects at once, and never twice"() {
+		const { transport, sockets } = createMember();
+		sockets[0].onclose();
+		transport.open();
+		assertEqual(sockets.length, 2, "sockets at once");
+		transport.open();
+		assertEqual(sockets.length, 2, "sockets with a living one");
+		await pause(1100);
+		assertEqual(sockets.length, 2, "sockets after the time of the retry");
+	},
+
 	async "a restore that fails keeps the token and tries again"() {
 		const { transport, sockets } = createMember();
 		sockets[0].onclose();
