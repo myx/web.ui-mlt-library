@@ -193,7 +193,8 @@ const testCases = {
 		assertEqual(safeUrl(" JavaScript:alert(1)"), null, "javascript: in mixed case, with a space");
 		assertEqual(safeUrl("data:text/html,x"), null, "data:");
 		assertEqual(safeUrl("https://example.org/x"), "https://example.org/x", "https:");
-		assertEqual([safeUrl("http://example.org/x"), safeUrl("#here")], [null, new URL("#here", document.baseURI).href], "http: of another place, and an address of this one");
+		assertEqual(safeUrl("http://example.org/x"), null, "http: of another place");
+		assertEqual(safeUrl("#here"), new URL("#here", document.baseURI).href, "an address of this place");
 		assertEqual(el("a", { href: "javascript:alert(1)" }).hasAttribute("href"), false, "href from el()");
 	},
 

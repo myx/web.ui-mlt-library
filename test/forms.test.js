@@ -62,6 +62,30 @@ function enterValue(form, labelText, newValue) {
 	return inputNode;
 }
 
+const inputOf = (form, labelText) => rowOf(form, labelText).querySelector("input, select, textarea");
+const shownLabels = (form) => [...form.node.querySelectorAll("form-row")].filter((rowNode) => rowNode.offsetHeight > 0).map((rowNode) => rowNode.querySelector("label").textContent);
+/** Press one option of a choice or of several, as a person does. */
+const pickOption = (form, labelText, optionValue) => rowOf(form, labelText).querySelector(`input[value="${optionValue}"]`).click();
+const messageOf = (form) => form.node.querySelector("form-message").textContent;
+const nextTurn = () => new Promise((resolve) => setTimeout(resolve));
+
+/** A group in a group, beside a list of rows. */
+const NESTED_FIELDS = [
+	{ name: "site", kind: "group", label: "Site", fields: [
+		{ name: "title", kind: "text", label: "Title" },
+		{ name: "address", kind: "group", label: "Address", fields: [
+			{ name: "city", kind: "text", label: "City", required: true },
+			{ name: "zip", kind: "text", label: "Zip", value: "000" }
+		] }
+	] },
+	{ name: "ports", kind: "rows", label: "Ports", fields: [{ name: "port", kind: "number", label: "Port" }] },
+	{ name: "note", kind: "text", label: "Note" }
+];
+const NESTED_VALUES = { site: { title: "t", address: { city: "c" } }, ports: [{ port: 1 }, { port: 2 }] };
+
+const HINTED = [{ id: "a", name: "Ay", hint: "first" }, { id: "b", name: "Bee", hint: "second" }];
+const REFUSED = [{ id: "a", name: "Ay", hint: "first" }, { id: "b", name: "Bee", hint: "second", refusal: "Full" }];
+
 const TWO_FIELDS = [{ name: "first", kind: "text", label: "First", required: true }, { name: "second", kind: "text", label: "Second" }];
 
 /** The rules every form keeps, with a template of its own and without. */
@@ -283,10 +307,14 @@ const testCases = {
 		const { form } = createForm([{ name: "link", kind: "copy", label: "Link", value: "https://rig.example/i/1" }]);
 		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (copiedText) => copiedTexts.push(copiedText) } });
 		try {
-			form.node.querySelector(".button-copy").click();
+			document.body.append(form.node);
+			const copyButton = form.node.querySelector(".button-copy"), iconWidth = copyButton.offsetWidth;
+			copyButton.click();
 			await new Promise((resolve) => setTimeout(resolve));
+			assertEqual([Math.abs(copyButton.offsetWidth - iconWidth) < 8, copyButton.offsetWidth < 64, getComputedStyle(form.node.querySelector("form-copy"), "::after").content], [true, true, '"Copied"'], "the button stays an icon, and a line of its own says it is copied");
 		} finally {
 			delete navigator.clipboard;
+			form.node.remove();
 		}
 		assertEqual([copiedTexts, form.node.querySelector("form-copy").className, form.values()], [["https://rig.example/i/1"], "copied", {}], "copied, values");
 		assertEqual(Object.keys(form.values()), [], "names of the values");
@@ -354,6 +382,182 @@ const testCases = {
 	"a moment may come as seconds, as a view takes it"() {
 		const { form } = createForm([{ name: "seen", kind: "moment", label: "Seen", value: { time: Date.UTC(2026, 4, 4, 9, 30) / 1000 } }]);
 		assertEqual(form.values(), { seen: "2026-05-04T09:30:00.000Z" }, "the value");
+	},
+
+	async "a group in a group starts with its values, marks a wrong inner field at itself and gives a record"() {
+		const { form, sent } = createForm(NESTED_FIELDS, { values: NESTED_VALUES });
+		assertEqual(form.values().site, { title: "t", address: { city: "c", zip: "000" } }, "the start values");
+		assertEqual(rowOf(form, "Address").querySelector(":scope > form-group > form-row > label").textContent, "City", "the nodes of the inner group");
+		enterValue(form, "City", "");
+		await form.submit("confirm");
+		assertEqual(["Site", "Title", "Address", "City", "Zip"].map((labelText) => faultOf(form, labelText)), ["inside", "", "inside", "required", ""], "the marks");
+		assertEqual([sent, document.activeElement === inputOf(form, "City")], [[], true], "nothing sent, the focus");
+		enterValue(form, "City", "d");
+		assertEqual(["Site", "Address", "City"].map((labelText) => faultOf(form, labelText)), ["", "", ""], "the marks after a change");
+		await form.submit("confirm");
+		assertEqual(sent[0][1].site, { title: "t", address: { city: "d", zip: "000" } }, "sent");
+	},
+
+	async "read only holds for all inside a group"() {
+		const frozen = { line: "x", pick: "a", deep: { flag: true } };
+		const { form, sent } = createForm([{ name: "frozen", kind: "group", label: "Frozen", readOnly: true, value: frozen, fields: [{ name: "line", kind: "text", required: true }, { name: "pick", kind: "choice", options: HINTED }, { name: "deep", kind: "group", fields: [{ name: "flag", kind: "flag" }] }] }]);
+		assertEqual([...form.node.querySelectorAll("input")].map((inputNode) => inputNode.readOnly || inputNode.disabled), [true, true, true, true, true], "nothing can be changed");
+		await form.submit("confirm");
+		assertEqual(sent, [["confirm", { frozen }]], "sent");
+	},
+
+	async "what the service refuses reaches an inner field, and a row, and the rest has its whole path"() {
+		const created = createForm(NESTED_FIELDS, { values: NESTED_VALUES });
+		created.answer = () => Promise.reject(Object.assign(new Error("refused"), { fields: {
+			site: { address: { city: "No such city", street: "Gone" }, phone: "Missing" },
+			ports: { 1: { port: "Taken", extra: "Odd" }, 7: { port: "No row" } },
+			note: { deep: "Not a record" },
+			other: { one: { two: "Unknown" } }
+		} }));
+		await created.form.submit("confirm");
+		assertEqual([faultOf(created.form, "City"), [...created.form.node.querySelectorAll("form-item form-error")].map((errorNode) => errorNode.textContent)], ["No such city", ["", "Taken"]], "at the inner fields");
+		assertEqual(messageOf(created.form), "site.address.street: Gone\nsite.phone: Missing\nports.1.extra: Odd\nports.7.port: No row\nnote.deep: Not a record\nother.one.two: Unknown", "the rest");
+		assertEqual(document.activeElement === inputOf(created.form, "City"), true, "focus");
+	},
+
+	async "the fields of an option are shown, checked and sent only while it is chosen, and an option brings options"() {
+		const fieldList = [{ name: "how", kind: "choice", label: "How", value: "now", options: [
+			{ id: "now", name: "Now" },
+			{ id: "later", name: "Later", fields: [
+				{ name: "at", kind: "text", label: "At", required: true },
+				{ name: "again", kind: "choice", label: "Again", options: [{ id: "no", name: "No" }, { id: "yes", name: "Yes", fields: [{ name: "days", kind: "number", label: "Days", required: true }] }] }
+			] },
+			{ id: "mail", name: "Mail", fields: [{ name: "copy", kind: "flag", label: "Copy" }, { name: "to", kind: "text", label: "To", required: true, when: { field: "copy", is: [true] } }] }
+		] }, { name: "after", kind: "text", label: "After" }];
+		const { form, sent } = createForm(fieldList);
+		assertEqual([...form.node.querySelectorAll("form-row > label")].map((labelNode) => labelNode.textContent), ["How", "At", "Again", "Days", "Copy", "To", "After"], "the order");
+		assertEqual([shownLabels(form), form.values()], [["How", "After"], { how: "now", after: "" }], "now");
+		pickOption(form, "How", "later");
+		assertEqual(shownLabels(form), ["How", "At", "Again", "After"], "later");
+		await form.submit("confirm");
+		assertEqual([faultOf(form, "At"), sent], ["required", []], "checked while chosen");
+		enterValue(form, "At", "noon");
+		pickOption(form, "Again", "yes");
+		assertEqual(shownLabels(form), ["How", "At", "Again", "Days", "After"], "an option of an option");
+		await form.submit("confirm");
+		assertEqual([faultOf(form, "Days"), sent], ["required", []], "the inner one checked");
+		enterValue(form, "Days", 3);
+		pickOption(form, "How", "mail");
+		assertEqual(shownLabels(form), ["How", "Copy", "After"], "another option, with a rule of its own");
+		enterValue(form, "Copy", true);
+		assertEqual(shownLabels(form), ["How", "Copy", "To", "After"], "its own rule");
+		pickOption(form, "How", "now");
+		await form.submit("confirm");
+		assertEqual(sent, [["confirm", { how: "now", after: "" }]], "neither checked nor sent");
+		const kept = createForm([{ name: "one", kind: "choice", readOnly: true, value: 1, options: [{ id: 1, name: "One", fields: [{ name: "part", kind: "text", value: "p" }] }] }]);
+		assertEqual(kept.form.values(), { one: 1, part: "p" }, "a read-only choice with a number as its id");
+		assertThrows(() => createForm([{ name: "a", kind: "choice", options: [{ id: 1, name: "One", fields: [{ name: "b", kind: "text" }] }, { id: 2, name: "Two", fields: [{ name: "b", kind: "text" }] }] }]), /two fields have the name 'b'/, "one name in two options");
+	},
+
+	"a choice is a menu, radios or tabs, as it says or as its options need"() {
+		const many = (optionCount) => Array.from({ length: optionCount }, (_, optionIndex) => ({ id: optionIndex, name: `n${optionIndex}`, hint: "h" }));
+		const declared = {
+			plain: { options: ["x", "y"] }, hinted: { options: HINTED }, bringing: { options: [{ id: 1, name: "One", fields: [] }] },
+			seven: { options: many(7) }, eight: { options: many(8) },
+			menu: { shows: "menu", options: HINTED }, radio: { shows: "radio", options: ["x", "y"] }, tabs: { shows: "tabs", options: many(8) },
+			record: { kind: "record", collection: "rigs" }
+		};
+		const { form } = createForm(Object.entries(declared).map(([name, fieldData]) => ({ name, kind: "choice", label: name, ...fieldData })), { records: () => HINTED });
+		assertEqual(Object.keys(declared).map((name) => rowOf(form, name).querySelector(":scope > select, :scope > form-choice").dataset.shows ?? "menu"), ["menu", "radio", "radio", "radio", "menu", "menu", "radio", "tabs", "radio"], "how each is shown");
+		const labelNode = rowOf(form, "hinted").querySelector("form-choice > label:nth-child(2)");
+		assertEqual([[...labelNode.children].map((partNode) => partNode.localName), labelNode.textContent], [["input", "option-name", "small"], "Ayfirst"], "the parts of an option");
+		const groupNames = ["hinted", "radio"].map((name) => [...new Set([...rowOf(form, name).querySelectorAll("input[type=radio]")].map((inputNode) => inputNode.name))]);
+		assertEqual([groupNames[0].length, groupNames[1].length, groupNames[0][0] !== groupNames[1][0]], [1, 1, true], "one name a control");
+		assertEqual(labelNode.offsetHeight >= 2.4 * parseFloat(getComputedStyle(labelNode).fontSize) - 1, true, "high enough to press");
+		const radioNode = labelNode.querySelector("input");
+		assertEqual([getComputedStyle(radioNode).appearance, radioNode.offsetWidth > 8], ["auto", true], "a radio is seen");
+	},
+
+	"tabs stand side by side and wrap, their input is hidden from the eye alone, and the focus is seen"() {
+		testStage.style.width = "320px";
+		try {
+			const { form } = createForm([{ name: "tabs", kind: "choice", label: "Tabs", shows: "tabs", value: "0", options: Array.from({ length: 9 }, (_, optionIndex) => ({ id: optionIndex, name: `Option number ${optionIndex}` })) }]);
+			const choiceNode = form.node.querySelector("form-choice"), [noneLabel, firstLabel] = choiceNode.children, lastLabel = choiceNode.lastElementChild;
+			assertEqual([noneLabel.offsetTop === firstLabel.offsetTop, lastLabel.offsetTop > firstLabel.offsetTop, choiceNode.scrollWidth <= choiceNode.clientWidth], [true, true, true], "side by side, wrapped, within 320 px");
+			const inputNode = firstLabel.querySelector("input"), inputStyle = getComputedStyle(inputNode);
+			assertEqual([inputStyle.opacity, inputStyle.display !== "none", inputStyle.visibility, inputNode.offsetWidth <= 1], ["0", true, "visible", true], "the input");
+			// the page of the runner has no window in front, so no :focus matches in it: the rule itself is read
+			inputNode.focus();
+			const focusRules = [...document.styleSheets].flatMap((styleSheet) => [...styleSheet.cssRules]).flatMap((layerRule) => [...layerRule.cssRules ?? []]).filter((styleRule) => styleRule.selectorText?.includes(":has(:focus-visible)"));
+			assertEqual([document.activeElement === inputNode, focusRules.map((styleRule) => [firstLabel.matches(styleRule.selectorText.replace(":has(:focus-visible)", "")), styleRule.style.outline.startsWith("2px solid")])], [true, [[true, true]]], "the focus");
+			assertEqual(getComputedStyle(firstLabel).fontWeight !== getComputedStyle(lastLabel).fontWeight, true, "the chosen one");
+		} finally {
+			testStage.style.width = "";
+		}
+	},
+
+	async "a choice that is not needed has None among its radios, and may be left empty"() {
+		const { form, sent } = createForm([{ name: "free", kind: "choice", label: "Free", options: HINTED }, { name: "need", kind: "choice", label: "Need", required: true, options: HINTED }]);
+		const noneLabel = rowOf(form, "Free").querySelector("form-choice > label");
+		assertEqual([noneLabel.className, noneLabel.querySelector("input").value, noneLabel.querySelector("input").checked, getComputedStyle(noneLabel.querySelector("option-name"), "::before").content], ["option-none", "", true, "\"None\""], "the first option");
+		assertEqual([rowOf(form, "Need").querySelector("label.option-none"), form.values()], [null, { free: null, need: null }], "none where one is needed");
+		await form.submit("confirm");
+		assertEqual([faultOf(form, "Free"), faultOf(form, "Need"), sent], ["", "required", []], "the needed one");
+		assertEqual([getComputedStyle(rowOf(form, "Need").querySelector("form-choice")).outlineStyle, document.activeElement === inputOf(form, "Need")], ["solid", true], "marked and focused");
+		pickOption(form, "Free", "b");
+		assertEqual(form.values().free, "b", "chosen");
+		pickOption(form, "Free", "");
+		pickOption(form, "Need", "a");
+		await form.submit("confirm");
+		assertEqual(sent, [["confirm", { free: null, need: "a" }]], "sent");
+	},
+
+	async "an option that cannot be chosen says why, and one chosen already stays chosen"() {
+		const fieldList = [{ name: "radio", kind: "choice", label: "Radio", options: REFUSED }, { name: "menu", kind: "choice", label: "Menu", shows: "menu", options: REFUSED }, { name: "many", kind: "several", label: "Many", options: REFUSED }];
+		const empty = createForm(fieldList).form;
+		pickOption(empty, "Radio", "b");
+		pickOption(empty, "Many", "b");
+		assertEqual(empty.values(), { radio: null, menu: null, many: [] }, "cannot be chosen");
+		const { form, sent } = createForm(fieldList, { values: { radio: "b", menu: "b", many: ["b"] } });
+		assertEqual(["Radio", "Many"].map((labelText) => rowOf(form, labelText).querySelector("input[value=b]").disabled), [true, true], "disabled");
+		assertEqual(["Radio", "Many"].map((labelText) => [...rowOf(form, labelText).querySelectorAll("small")].map((smallNode) => smallNode.textContent)), [["first", "Full"], ["first", "Full"]], "the reason in place of the hint");
+		assertEqual([...inputOf(form, "Menu").options].map((optionNode) => [optionNode.textContent, optionNode.disabled, optionNode.title]), [["", false, ""], ["Ay", false, "first"], ["Bee (Full)", true, "second"]], "in a menu");
+		await form.submit("confirm");
+		assertEqual(sent, [["confirm", { radio: "b", menu: "b", many: ["b"] }]], "stays chosen");
+	},
+
+	"an option has its icon, its hint and its short name"() {
+		const options = [{ id: "a", name: "Alpha long", shortName: "A", icon: "disk", hint: "first" }, "plain"];
+		const { form } = createForm([{ name: "tabs", kind: "choice", label: "Tabs", shows: "tabs", required: true, options }, { name: "radio", kind: "choice", label: "Radio", required: true, options }, { name: "many", kind: "several", label: "Many", options, value: ["a"] }]);
+		const shownName = (labelText) => [...rowOf(form, labelText).querySelectorAll("option-name")].map((nameNode) => [nameNode.textContent, nameNode.title, nameNode.dataset.icon ?? null]);
+		assertEqual(shownName("Tabs"), [["A", "Alpha long", "disk"], ["plain", "", null]], "tabs");
+		assertEqual(shownName("Radio"), [["Alpha long", "", "disk"], ["plain", "", null]], "radios");
+		assertEqual(shownName("Many"), [["Alpha long", "", "disk"], ["plain", "", null]], "several");
+		assertEqual([rowOf(form, "Many").querySelector("small").textContent, form.values().many], ["first", ["a"]], "the hint of several");
+	},
+
+	async "a clipboard that is refused or missing is told, and a later press that works takes it back"() {
+		const { form } = createForm([{ name: "link", kind: "copy", label: "Link", value: "https://rig.example/i/1" }]);
+		const copyNode = form.node.querySelector("form-copy"), copyButton = copyNode.querySelector("button"), unhandled = [], nativeOpen = window.open;
+		const noteUnhandled = (rejectionEvent) => unhandled.push(String(rejectionEvent.reason));
+		const pressWith = async (clipboardValue, pressedNode = copyButton) => {
+			Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboardValue });
+			getSelection().removeAllRanges();
+			pressedNode.click();
+			await nextTurn();
+			return [copyNode.className, copyButton.dataset.i, String(getSelection())];
+		};
+		const refusing = { writeText: () => Promise.reject(new Error("not allowed")) }, working = { writeText: async () => {} };
+		addEventListener("unhandledrejection", noteUnhandled);
+		window.open = () => null;
+		try {
+			assertEqual(await pressWith(refusing), ["refused", "copy", "https://rig.example/i/1"], "refused");
+			assertEqual(getComputedStyle(copyNode, "::after").content, "\"Selected. Copy it with the keyboard.\"", "the line below");
+			assertEqual(await pressWith(working), ["copied", "check", "https://rig.example/i/1"], "a later press that works");
+			assertEqual(await pressWith(undefined), ["refused", "copy", "https://rig.example/i/1"], "no clipboard, after a copy");
+			assertEqual(await pressWith(refusing, copyNode.querySelector("a")), ["refused", "copy", "https://rig.example/i/1"], "a blocked tab and a refused clipboard");
+			await nextTurn();
+			assertEqual(unhandled, [], "no promise left");
+		} finally {
+			removeEventListener("unhandledrejection", noteUnhandled);
+			window.open = nativeOpen;
+			delete navigator.clipboard;
+		}
 	},
 
 	"a declaration that cannot work is refused"() {

@@ -1,9 +1,15 @@
 // The fields that stand together: those of a form, or those of one row in a list of rows. See README.
 
 import { el } from "../mlt261/markup.js";
+import { optionId } from "../mlt261/values.js";
 import { FIELD_KINDS } from "./field-kinds.js";
 
 let lastNumber = 0;
+
+/** What the service refused and no field shows, a line a text: the path of names, then the text. */
+export const faultLines = (faultPath, faultValue) => typeof faultValue === "object" && faultValue !== null
+	? Object.entries(faultValue).flatMap(([innerName, innerValue]) => faultLines(`${faultPath}.${innerName}`, innerValue))
+	: [`${faultPath}: ${faultValue}`];
 
 export class FieldGroup {
 	/** The element of each visible field, by its name. The form places them. */
@@ -13,9 +19,16 @@ export class FieldGroup {
 
 	/** `formTools` holds `controls` and `records` of the form. `startValues` go before the defaults of the fields. */
 	constructor(fieldList, formTools, startValues = {}) {
-		for (const fieldData of fieldList) {
+		const takenFields = [...fieldList];
+		for (const [fieldIndex, fieldData] of takenFields.entries()) {
 			if (this.#fieldEntries.has(fieldData.name)) {
 				throw new Error(`mlt: two fields have the name '${fieldData.name}'`);
+			}
+			// the fields an option brings are taken in right after their choice, by this same walk
+			if (fieldData.kind === "choice") {
+				takenFields.splice(fieldIndex + 1, 0, ...(fieldData.options ?? []).flatMap((optionData) => (optionData.fields ?? []).map((broughtData) =>
+					// the id as the choice reads it, and as a read-only one keeps it
+					({ when: { field: fieldData.name, is: [optionId(optionData), optionData.id ?? optionData] }, ...broughtData }))));
 			}
 			const startValue = startValues[fieldData.name] ?? fieldData.value ?? null;
 			if (fieldData.hidden) {
@@ -49,7 +62,7 @@ export class FieldGroup {
 		}
 		if (fieldData.readOnly) {
 			for (const partNode of [fieldControl.node, ...fieldControl.node.querySelectorAll("*")]) {
-				if (partNode.matches("textarea, input:not([type=checkbox], [type=file])")) {
+				if (partNode.matches("textarea, input:not([type=checkbox], [type=radio], [type=file])")) {
 					partNode.readOnly = true;
 				} else if (partNode.matches("input, select, button")) {
 					partNode.disabled = true;
@@ -117,14 +130,22 @@ export class FieldGroup {
 		return isRight;
 	}
 
-	/** Show what the service refused, at the fields it names. Returns the texts of the fields that are not on screen. */
+	/**
+	 * Show what the service refused, at the fields it names. A record in place of a text names the fields inside one.
+	 * Returns the texts of the fields that are not on screen.
+	 */
 	refuse(faultTexts) {
 		const otherTexts = [];
 		for (const [fieldName, faultText] of Object.entries(faultTexts)) {
-			if (this.#fieldEntries.get(fieldName)?.isShown && this.nodes.has(fieldName)) {
+			const fieldEntry = this.#fieldEntries.get(fieldName);
+			const isOnScreen = fieldEntry?.isShown && this.nodes.has(fieldName);
+			const isRecord = typeof faultText === "object" && faultText !== null;
+			if (isOnScreen && !isRecord) {
 				this.#markField(fieldName, "", faultText);
+			} else if (isOnScreen && fieldEntry.fieldControl.refuse) {
+				otherTexts.push(...fieldEntry.fieldControl.refuse(faultText).map((faultLine) => `${fieldName}.${faultLine}`));
 			} else {
-				otherTexts.push(`${fieldName}: ${faultText}`);
+				otherTexts.push(...faultLines(fieldName, faultText));
 			}
 		}
 		return otherTexts;

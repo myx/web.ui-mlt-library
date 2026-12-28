@@ -1,8 +1,19 @@
 // The controls of the known kinds of field. See README, "A control of your own", for what a control is.
 
-import { el, openTab, replaceChildren, safeUrl } from "../mlt261/markup.js";
+import { el, openTab, replaceChildren } from "../mlt261/markup.js";
 import { momentDate, optionId, optionName, valueNode } from "../mlt261/values.js";
-import { FieldGroup } from "./field-group.js";
+import { FieldGroup, faultLines } from "./field-group.js";
+
+let choiceNumber = 0;
+
+/** One option to tick or to pick: the input, the name, and the hint or the reason why it cannot be chosen. */
+function createOptionLabel(inputNode, optionData, isShort = false) {
+	const noteText = optionData.refusal || optionData.hint;
+	inputNode.disabled = Boolean(optionData.refusal);
+	return el("label", null, inputNode,
+		el("option-name", { "data-icon": optionData.icon, title: isShort && optionData.shortName ? optionName(optionData) : null }, isShort && optionData.shortName || optionName(optionData)),
+		noteText ? el("small", null, noteText) : null);
+}
 
 function createTextControl(inputNode, fieldData) {
 	return {
@@ -82,13 +93,35 @@ export const FIELD_KINDS = {
 	},
 
 	choice(fieldData) {
-		const selectNode = el("select", null, el("option", { value: "" }), ...fieldData.options.map((optionData) => el("option", { value: optionId(optionData) }, optionName(optionData))));
+		const showsAs = fieldData.shows ?? (fieldData.options.length <= 7 && fieldData.options.some((optionData) => optionData.hint || optionData.fields) ? "radio" : "menu");
+		if (showsAs === "menu") {
+			const selectNode = el("select", null, el("option", { value: "" }), ...fieldData.options.map((optionData) =>
+				el("option", { value: optionId(optionData), title: optionData.hint, disabled: Boolean(optionData.refusal) }, optionData.refusal ? `${optionName(optionData)} (${optionData.refusal})` : optionName(optionData))));
+			return {
+				node: selectNode,
+				read: () => selectNode.value || null,
+				write(newValue) {
+					// a value that is no option any more leaves the field empty, to be chosen again
+					selectNode.value = newValue ?? "";
+				}
+			};
+		}
+		// native radios of one name, so the arrow keys work with no code; tabs are the same ones, drawn by the stylesheet
+		choiceNumber += 1;
+		const inputNodes = [];
+		const choiceNode = el("form-choice", { "data-shows": showsAs }, (fieldData.required ? fieldData.options : ["", ...fieldData.options]).map((optionData) => {
+			const inputNode = el("input", { type: "radio", name: `mlt-choice-${choiceNumber}`, value: optionId(optionData), required: fieldData.required });
+			inputNodes.push(inputNode);
+			return createOptionLabel(inputNode, optionData, showsAs === "tabs");
+		}));
+		fieldData.required || choiceNode.firstElementChild.classList.add("option-none");
 		return {
-			node: selectNode,
-			read: () => selectNode.value || null,
+			node: choiceNode,
+			read: () => inputNodes.find((inputNode) => inputNode.checked)?.value || null,
 			write(newValue) {
-				// a value that is no option any more leaves the field empty, to be chosen again
-				selectNode.value = newValue ?? "";
+				for (const inputNode of inputNodes) {
+					inputNode.checked = inputNode.value === String(newValue ?? "");
+				}
 			}
 		};
 	},
@@ -96,7 +129,7 @@ export const FIELD_KINDS = {
 	several(fieldData) {
 		const inputNodes = fieldData.options.map((optionData) => el("input", { type: "checkbox", value: optionId(optionData) }));
 		return {
-			node: el("form-options", null, ...fieldData.options.map((optionData, optionIndex) => el("label", null, inputNodes[optionIndex], optionName(optionData)))),
+			node: el("form-options", null, ...fieldData.options.map((optionData, optionIndex) => createOptionLabel(inputNodes[optionIndex], optionData))),
 			read: () => inputNodes.filter((inputNode) => inputNode.checked).map((inputNode) => inputNode.value),
 			write(newValue) {
 				for (const inputNode of inputNodes) {
@@ -188,7 +221,30 @@ export const FIELD_KINDS = {
 				(newValue ?? []).forEach(addRow);
 			},
 			// every row is checked, so each wrong field is marked at once
-			fault: () => ([...rowGroups.values()].filter((rowGroup) => !rowGroup.check()).length > 0 ? "inside" : "")
+			fault: () => ([...rowGroups.values()].filter((rowGroup) => !rowGroup.check()).length > 0 ? "inside" : ""),
+			// by the number of the row, from 0
+			refuse(faultTexts) {
+				const shownGroups = [...rowGroups.values()];
+				return Object.entries(faultTexts).flatMap(([rowNumber, rowTexts]) => shownGroups[rowNumber] && typeof rowTexts === "object" && rowTexts !== null
+					? shownGroups[rowNumber].refuse(rowTexts).map((faultLine) => `${rowNumber}.${faultLine}`)
+					: faultLines(rowNumber, rowTexts));
+			}
+		};
+	},
+
+	/** Fields of its own, to any depth. The value is a record by their names. */
+	group(fieldData, formTools) {
+		const groupNode = el("form-group");
+		let innerGroup;
+		return {
+			node: groupNode,
+			read: () => innerGroup.values(),
+			write(newValue) {
+				innerGroup = new FieldGroup(fieldData.fields, formTools, newValue ?? {});
+				replaceChildren(groupNode, ...innerGroup.nodes.values());
+			},
+			fault: () => (innerGroup.check() ? "" : "inside"),
+			refuse: (faultTexts) => innerGroup.refuse(faultTexts)
 		};
 	},
 
@@ -207,7 +263,16 @@ export const FIELD_KINDS = {
 			}
 			// selected first, so a person can still copy it where the clipboard is refused
 			getSelection().selectAllChildren(copyNode.firstElementChild);
-			await navigator.clipboard.writeText(copyNode.firstElementChild.textContent);
+			try {
+				// a page with no clipboard throws here too
+				await navigator.clipboard.writeText(copyNode.firstElementChild.textContent);
+			} catch {
+				copyButton.dataset.i = "copy";
+				copyNode.classList.remove("copied", "blocked");
+				copyNode.classList.add("refused");
+				return;
+			}
+			copyNode.classList.remove("refused");
 			copyButton.dataset.i = "check";
 			copyNode.classList.add("copied");
 			copyNode.classList.toggle("blocked", isLink);

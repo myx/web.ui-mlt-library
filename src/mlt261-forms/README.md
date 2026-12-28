@@ -48,23 +48,38 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `when` | `{ field, is: [values] }`: shown and sent only while that field, declared before it, has one of the values |
 | `min`, `max` | The limits of a `number`. For a text, `max` is its length |
 | `pattern` | An expression the whole text must match |
-| `options` | Of `choice` and `several`: texts, or records with `id` and `name` |
+| `options` | Of `choice` and `several`: texts, or records with `id` and `name`, see the next table |
+| `shows` | Of `choice` and `record`: `menu`, `tabs` or `radio`. With none it is `radio` where an option has a `hint` or `fields` and there are at most seven options, else `menu` |
 | `collection` | Of `record` |
-| `fields` | Of `rows`: the fields of one row |
+| `fields` | Of `rows`: the fields of one row. Of `group`: its fields |
+
+| Of an option | Meaning |
+|---|---|
+| `id`, `name` | The value, and the text shown |
+| `hint` | Shown under the name. In a `menu` it is the `title` |
+| `refusal` | Why it cannot be chosen now. The option is disabled, and the text stands in place of the hint. In a `menu` it follows the name in brackets. A value that is chosen already stays chosen |
+| `icon` | The `data-icon` of `option-name`, for the application's stylesheet. Not in a `menu` |
+| `shortName` | What `tabs` show, with the name as `title` |
+| `fields` | Of `choice` alone: see "Fields inside fields" |
 
 | Kind | Value |
 |---|---|
 | `text`, `long`, `password` | A text |
 | `number` | A number or `null` |
 | `flag` | `true` or `false` |
-| `choice`, `record` | The `id` as a text, or `null` |
+| `choice`, `record` | The `id` as a text, or `null`. `radio` and `tabs` that are not `required` have a first option "None", the class `option-none` |
 | `several` | A list of `id` |
 | `moment` | Date and time in UTC, or `null`. The person sees local time. It may start as seconds since 1970, a number or `{ time }` |
 | `colour` | A colour as `#rrggbb`, or `null`. The person picks it or types its code |
 | `file` | A `File` or `null` |
 | `rows` | A list of records |
-| `copy` | None. It shows a text with a button that copies it. An `https:` address is a link too: a click opens a tab, and where the browser blocks it, the address is copied and the control says so |
+| `group` | A record by the names of its fields |
+| `copy` | None. It shows a text with an icon button that copies it, and a line below then says so. An `https:` address is a link too: a click opens a tab, and where the browser blocks it, the address is copied and the control says so. Where the clipboard is refused or missing, the text stays selected, the control gets the class `refused` and says so |
 | `link`, `code`, `bytes`, `period`, `list` | As it came. It is shown as `mlt261-blocks` writes it, and nobody types it |
+
+## Fields inside fields
+
+A `group` and each row of `rows` hold fields of their own, to any depth, and `readOnly` on the outer field holds for all inside. The `fields` of an option are fields beside their `choice`, not inside it: they stand right after it, in the order of the options, and are shown, checked and sent only while that option is chosen, under their own names. Each gets that rule as its `when`; a `when` of its own names another field of the same option. An option of such a field may bring fields again, and two fields of one name are still an error.
 
 ## A command that asks first
 
@@ -81,7 +96,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 ## What a form does
 
 - A wrong value is marked at its field, every one at once, and the first is focused. The mark goes when the person changes the field.
-- `send` may reject with an Error that has `fields`, a text by field name. Each text is shown at its field. A text for a field that is not on screen is shown in the message of the form, and so is the `detail` of the Error. None is lost.
+- `send` may reject with an Error that has `fields`, a text by field name. Each text is shown at its field. For a `group` the value is such a record again, and for `rows` a record by the number of the row, from 0. A text for a field that is not on screen is shown in the message of the form, with its whole path such as `address.city`, and so is the `detail` of the Error. None is lost.
 - After a refusal or a broken connection everything typed stays, and the person may send again.
 - **A command cannot run twice.** Nothing runs while one is under way, or after one has succeeded. To run it again, make a new form with `values` of the earlier run.
 - `isTouched` says whether something is typed that no command has taken. Ask it before a reload.
@@ -118,5 +133,6 @@ A page that holds `<template id="mlt-form-<id>">` replaces the layout of that fo
 | `read()` | Gives the value. `undefined` is no value of the form |
 | `write(value)` | Shows a value, or nothing for `null` |
 | `fault()` | Optional. Gives the word of a fault, a class of `form-error`, or an empty text |
+| `refuse(record)` | Optional. Shows the texts of the fields inside, and gives back those it cannot show, each as `name: text` |
 
 A control that is no native field raises a bubbling `input` event when its value changes.
