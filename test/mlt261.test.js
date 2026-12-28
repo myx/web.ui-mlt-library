@@ -1,7 +1,7 @@
 // Runs in index.html. A test passes when its function returns, and fails when it throws.
 
 import {
-	VERSION, TemplateSet, Plane, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
+	VERSION, TemplateSet, Plane, BackSteps, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
 	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, momentNode, textNodes
 } from "../src/mlt261/index.js";
 
@@ -379,6 +379,36 @@ const testCases = {
 		assertEqual(lineNode.textContent, "Key added", "the line");
 		testedPlane.destroy();
 		assertEqual(testedPlane.element.querySelector("plane-note"), null, "the line of a destroyed plane");
+	},
+
+	async "back: each thing on top is a step, and one that stays keeps its step"() {
+		let shownDepth = 0, staysOpen = false;
+		const stepOwner = new AbortController(), firstDepth = history.state?.mltDepth ?? 0;
+		const backSteps = new BackSteps({ signal: stepOwner.signal, readDepth: () => shownDepth, stepBack: () => { if (staysOpen) { return false; } shownDepth -= 1; return true; } });
+		const depthNow = () => `${shownDepth}/${history.state?.mltDepth ?? 0}`;
+		const settle = async (startMove, wantedText, checkedMatter) => {
+			startMove();
+			for (let waitCount = 0; waitCount < 40 && depthNow() !== wantedText; waitCount += 1) { await new Promise((resolve) => { setTimeout(resolve, 25); }); }
+			await new Promise((resolve) => { setTimeout(resolve, 60); });
+			assertEqual(depthNow(), wantedText, checkedMatter);
+		};
+		try {
+			assertEqual(firstDepth, 0, "the depth of the page before");
+			await settle(() => { shownDepth = 2; backSteps.update(); }, "2/2", "two things opened");
+			await settle(() => history.back(), "1/1", "one step back");
+			await settle(() => { shownDepth = 0; backSteps.update(); }, "0/1", "the other closed by hand, its step kept");
+			await settle(() => { shownDepth = 1; backSteps.update(); staysOpen = true; }, "1/1", "one opened again, on the step that is there");
+			await settle(() => history.back(), "1/1", "a step back from what stays open");
+			staysOpen = false;
+			await settle(() => history.back(), "0/0", "the next step back");
+			await settle(() => history.forward(), "0/1", "a step forward to what is closed");
+			await settle(() => { shownDepth = 2; backSteps.update(); shownDepth = 1; backSteps.update(); }, "1/2", "two opened, one closed by hand");
+			await settle(() => history.back(), "0/0", "one step back, past the step with nothing to close");
+			await settle(() => { shownDepth = 1; backSteps.update(); shownDepth = 0; backSteps.update(); location.hash = "elsewhere"; }, "0/0", "another address");
+			assertEqual(location.hash, "#elsewhere", "the address stays");
+		} finally {
+			stepOwner.abort();
+		}
 	},
 
 	"plane: entering a screen again unwinds what is above it"() {

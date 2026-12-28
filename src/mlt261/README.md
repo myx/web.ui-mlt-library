@@ -18,7 +18,8 @@ What the JavaScript surface actually is, in full:
 - template instantiation from templates already in the page,
 - the data path that turns values into text nodes,
 - a stylesheet swap for looks and languages,
-- an answer to every press: `waitFor` marks what was pressed until its promise settles, and `say` tells shortly that something is done.
+- an answer to every press: `waitFor` marks what was pressed until its promise settles, and `say` tells shortly that something is done,
+- steps of the history for what lies on top.
 
 That is the whole library. Everything else is CSS.
 
@@ -194,6 +195,7 @@ beside it, and reports pass or fail in the page. Serve the directory and open it
 |---|---|
 | `index.js` | the only public specifier — pure re-exports, no behaviour |
 | `plane.js` | the interaction root; owns and walks the screen stack |
+| `back.js` | `BackSteps`: Back closes what lies on top, a step at a time |
 | `screens.js` | the lifecycle base and five screen types |
 | `templates.js` | `TemplateSet` — adopt-from-page only |
 | `markup.js` | the two DOM paths, `safeUrl`, Trusted Types; `openTab`, which opens a tab and says whether the browser did |
