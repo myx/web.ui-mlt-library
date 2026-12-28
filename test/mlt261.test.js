@@ -342,6 +342,45 @@ const testCases = {
 		assertEqual(document.activeElement === openerNode, true, "the focus afterwards");
 	},
 
+	async "commands: a press is marked until its answer, and is not made twice in a row"() {
+		const testedPlane = createPlane();
+		const plainScreen = testedPlane.enter(new PlainScreen());
+		const firstButton = el("button", { "mlt-click": "read-first" }), otherButton = el("button", { "mlt-click": "read-other" });
+		plainScreen.screen.append(firstButton, otherButton);
+		const seenCommands = [], answerCalls = [];
+		testedPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => {
+			seenCommands.push(commandName);
+			testedPlane.waitFor(pressedNode, new Promise((giveAnswer, refuseAnswer) => { answerCalls.push([giveAnswer, refuseAnswer]); }));
+		});
+		const busyStates = () => [firstButton, otherButton].map((buttonNode) => buttonNode.getAttribute("aria-busy")).join();
+		firstButton.click();
+		firstButton.click();
+		assertEqual([seenCommands.join(" "), busyStates()].join(" | "), "read-first | true,", "a second press while the first waits");
+		otherButton.click();
+		firstButton.click();
+		assertEqual([seenCommands.join(" "), busyStates()].join(" | "), "read-first read-other read-first | true,true", "back to the first after another");
+		answerCalls[0][0]();
+		await Promise.resolve();
+		assertEqual(busyStates(), "true,true", "the answer of an older press");
+		answerCalls[1][1](new Error("refused"));
+		answerCalls[2][0]();
+		await new Promise((resolve) => { setTimeout(resolve); });
+		assertEqual(busyStates(), ",", "all answered, one with a refusal");
+		firstButton.click();
+		assertEqual(seenCommands.length, 4, "a press after the answer");
+	},
+
+	"plane: a short line says that something is done, and a new one takes its place"() {
+		const testedPlane = createPlane();
+		const lineNode = testedPlane.element.querySelector("plane-note");
+		assertEqual([lineNode?.getAttribute("role"), lineNode?.textContent].join(), "status,", "the line before");
+		testedPlane.say("Stopped");
+		testedPlane.say(el("b", null, "Key"), " added");
+		assertEqual(lineNode.textContent, "Key added", "the line");
+		testedPlane.destroy();
+		assertEqual(testedPlane.element.querySelector("plane-note"), null, "the line of a destroyed plane");
+	},
+
 	"plane: entering a screen again unwinds what is above it"() {
 		const testedPlane = createPlane();
 		const plainScreen = testedPlane.enter(new PlainScreen());

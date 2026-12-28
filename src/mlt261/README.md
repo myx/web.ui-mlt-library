@@ -17,7 +17,8 @@ What the JavaScript surface actually is, in full:
 - the screen stack, ordered by a numeric priority,
 - template instantiation from templates already in the page,
 - the data path that turns values into text nodes,
-- a stylesheet swap for looks and languages.
+- a stylesheet swap for looks and languages,
+- an answer to every press: `waitFor` marks what was pressed until its promise settles, and `say` tells shortly that something is done.
 
 That is the whole library. Everything else is CSS.
 
