@@ -322,6 +322,26 @@ const testCases = {
 		assertEqual(modalScreen.parent.parent, plainScreen, "screen below the blocker");
 	},
 
+	"plane: a box keeps the keyboard, and gives it back to what opened it"() {
+		const testedPlane = createPlane();
+		const plainScreen = testedPlane.enter(new PlainScreen());
+		const besideNode = el("div", { inert: true }), openerNode = el("button");
+		plainScreen.screen.append(openerNode);
+		testedPlane.element.append(besideNode);
+		openerNode.focus();
+		const modalScreen = testedPlane.enter(new ScreenModal(pageTemplates));
+		const inertStates = () => [plainScreen.screen.inert, besideNode.inert, modalScreen.parent?.screen.inert, modalScreen.screen.inert].join();
+		assertEqual(inertStates(), "true,true,false,false", "what is out of reach beside the box");
+		openerNode.focus();
+		assertEqual(document.activeElement === openerNode, false, "the opener while the box is open");
+		modalScreen.screen.focus();
+		assertEqual(document.activeElement === modalScreen.screen, true, "the box itself");
+		assertEqual([modalScreen.screen.getAttribute("role"), modalScreen.screen.getAttribute("aria-modal")].join(), "dialog,true", "what a screen reader hears");
+		testedPlane.enter(plainScreen);
+		assertEqual([plainScreen.screen.inert, besideNode.inert, modalScreen.screen.inert].join(), "false,true,true", "what is out of reach afterwards");
+		assertEqual(document.activeElement === openerNode, true, "the focus afterwards");
+	},
+
 	"plane: entering a screen again unwinds what is above it"() {
 		const testedPlane = createPlane();
 		const plainScreen = testedPlane.enter(new PlainScreen());
