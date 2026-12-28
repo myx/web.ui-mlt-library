@@ -1,4 +1,5 @@
-/* baseline: a head stands over the body it throws a shadow on */
+/* baseline: a head stands over the body it throws a shadow on, and the strip of lists has room for the glow of the chosen one */
 @layer mlt.look.layout {
 	screen-head, modal-head { z-index: 3; }
+	index-menu { padding: .7em; }
 }

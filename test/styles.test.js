@@ -130,6 +130,28 @@ const testCases = {
 		}
 	},
 
+	async "the glow of the chosen list is whole in its strip"() {
+		const stripNode = document.createElement("index-menu");
+		stripNode.style.cssText = "display: flex; overflow: auto hidden";
+		stripNode.innerHTML = "<button aria-pressed='true'>list</button>";
+		document.getElementById("testStage").append(stripNode);
+		const cutStyles = [];
+		try {
+			for (const [styleName] of styleRows) {
+				document.adoptedStyleSheets = [await readSheet(styleName)];
+				// a computed shadow is its colour, then x, y, blur and spread in px
+				const glowReach = Math.max(0, ...getComputedStyle(stripNode.firstChild).boxShadow.split(/,(?![^(]*\))/).filter((oneShadow) => !oneShadow.includes("inset")).map((oneShadow) => (oneShadow.match(/-?[\d.]+(?=px)/g) ?? []).slice(2).reduce((reachSum, lengthText) => reachSum + Number(lengthText), 0)));
+				const [stripBox, buttonBox] = [stripNode, stripNode.firstChild].map((boxNode) => boxNode.getBoundingClientRect());
+				styleName === "baseline" && assertEqual(glowReach > 0, true, "baseline has a glow");
+				Math.min(buttonBox.top - stripBox.top, stripBox.bottom - buttonBox.bottom, buttonBox.left - stripBox.left) < glowReach && cutStyles.push(styleName);
+			}
+			assertEqual(cutStyles, [], "styles that cut the glow");
+		} finally {
+			document.adoptedStyleSheets = [];
+			stripNode.remove();
+		}
+	},
+
 	async "the input of a search looks as any other input of a dialog"() {
 		const bodyNode = document.createElement("modal-body");
 		bodyNode.innerHTML = "<form-row><input type='text'></form-row><form-row><form-search><input type='text'></form-search></form-row>";
