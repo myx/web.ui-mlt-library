@@ -455,6 +455,24 @@ const testCases = {
 		assertEqual([key("m/drop"), key("m/show")].map((entryNode) => `${entryNode.getAttribute("aria-haspopup")}:${entryNode.querySelector("menu-asks")?.textContent}`).join(), "dialog:…,null:undefined", "what asks and what does not");
 	},
 
+	async "menu: the facts stand name beside value, a long one under its name over the whole width"() {
+		const layoutLink = await addLayout();
+		try {
+			const { hostNode } = createMenu([
+				{ id: "m", facts: [{ id: "started", value: "today" }, null, { label: "Kept by", value: "Ada" }, { value: "The whole story.", isLong: true }, { id: "words", value: "More of it.", isLong: true }] },
+				{ id: "none", facts: [null, false] }]);
+			hostNode.style.inlineSize = "20em";
+			assertEqual([...hostNode.querySelectorAll("dl")].length, 1, "no card without a fact");
+			assertEqual([...hostNode.querySelectorAll("dt")].map((nameNode) => nameNode.className || nameNode.textContent).join(), "menu-word menu-started,Kept by,menu-word menu-words", "the names");
+			assertEqual([...hostNode.querySelectorAll("dd")].map((valueNode) => valueNode.textContent).join(), "today,Ada,The whole story.,More of it.", "the values");
+			const [shortFact, namedFact, , longFact] = [...hostNode.querySelectorAll("dl > div")].map((factNode) => [...factNode.children].map((partNode) => partNode.getBoundingClientRect()));
+			assertEqual([shortFact[1].left >= namedFact[0].right, shortFact[1].left === namedFact[1].left, shortFact[1].top < shortFact[0].bottom].join(), "true,true,true", "the values stand in one column beside the names");
+			assertEqual([longFact[1].top >= longFact[0].bottom, longFact[1].left === longFact[0].left].join(), "true,true", "the long one stands under its name");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	"menu: entries open in place to any depth, and are asked for only then"() {
 		let askedCount = 0;
 		const { menu, key, keys, kept, hostNode } = createMenu([{ id: "m", blocks: [[{ id: "one", entries: () => { askedCount += 1; return [{ id: "two", entries: () => [{ id: "three" }] }]; } }]] }]);

@@ -151,6 +151,7 @@ model.addEventListener("change", () => menu.draw());
 |---|---|
 | `id`, `label` | Its name. With no `label`, the head has the class `menu-<id>` for the stylesheet of the language |
 | `about` | An element that shows what the menu is about |
+| `facts` | What is known of the thing, in one card: a list of `{ id, label, value, isLong }`. The name comes from `label`, or from the class `menu-<id>`, and a fact with neither has only its value. `value` is a text or an element. A value with `isLong` stands under its name, over the whole width. A fact that is `null` or `false` is left out |
 | `blocks` | Lists of entries. An empty block, and an entry or a menu that is `null` or `false`, is left out |
 | `icon` | The `data-icon` of its head, for the application's stylesheet |
 | `clearCommand` | The command of a button in the head that drops the selection |
