@@ -1,4 +1,4 @@
-/* simple: the baseline with nothing that is slow to paint: no pattern, soft shadow, filter or movement */
+/* simple: the baseline with nothing that is slow to paint: no pattern, soft shadow or filter */
 @layer mlt.look.decor {
 	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { border-style: solid; border-width: 1px; border-radius: .4em; }
 	.tile { border-width: 1px; border-radius: 1em; } pane-block, .card { border-radius: .4em; }

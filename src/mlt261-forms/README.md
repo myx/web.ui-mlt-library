@@ -122,6 +122,8 @@ While the list is closed, Down and Up open it, and Enter and Escape do what they
 
 The page's own stylesheet of the language gives the words of `list-option.option-none > option-name` and of `search-none`.
 
+`foldText(plainText)` gives a text as this search compares it, with case and accents left out, for a search of the page’s own.
+
 ## Options in a table
 
 ```js

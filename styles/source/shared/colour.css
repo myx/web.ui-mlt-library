@@ -28,6 +28,7 @@
 	pane-block, .card, .tile, modal-screen { color: var(--ui-ink); background-color: var(--ui-raised); }
 	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { color: var(--ui-command-ink); background-color: var(--ui-command); }
 	@media (hover: hover) { :is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover { color: var(--ui-ink); background-color: var(--ui-raised); border-color: var(--ui-line); } }
+	menu-block button[aria-disabled=true] { border-color: var(--ui-line); }
 	:is(.command, menu-block button).danger, :is(view-commands, form-commands) > button.danger { color: var(--ui-bad); background-color: var(--ui-bad-back); }
 	:is(view-commands > .main, form-commands > button[type=submit]:not(.danger)) { color: var(--ui-main-ink); background-color: var(--ui-main); }
 	index-header { color: var(--ui-title); background-color: var(--ui-back); }

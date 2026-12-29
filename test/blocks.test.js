@@ -354,6 +354,7 @@ const testCases = {
 		const linkNode = drawBlock({ kind: "markdown", text: "[a](https://example.org/a_b) <https://example.org/c> https://example.org/d. [e](javascript:alert) [f](../g.md) ![h](https://example.org/h.png) [i](http://example.org/)" });
 		assertEqual([...linkNode.querySelectorAll("a")].map((anchorNode) => [anchorNode.textContent, anchorNode.getAttribute("href")]), [["a", "https://example.org/a_b"], ["https://example.org/c", "https://example.org/c"], ["https://example.org/d", "https://example.org/d"]], "links");
 		assertEqual([...linkNode.querySelectorAll("span")].map((textNode) => [textNode.textContent, textNode.title]), [["e", "javascript:alert"], ["f", "../g.md"], ["h", "https://example.org/h.png"], ["i", "http://example.org/"]], "names with the address beside");
+		assertEqual([...linkNode.querySelectorAll(".picture-name")].map((nameNode) => nameNode.textContent), ["h"], "the picture among them");
 		baseNode.remove();
 	},
 

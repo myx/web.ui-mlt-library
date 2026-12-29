@@ -51,6 +51,33 @@ async function addLayout() {
 	return layoutLink;
 }
 
+/** The rules of the motion layer that a wish for motion reaches, those for a pointer that hovers among them. They are read, and not watched: a machine may ask for less motion. */
+function wantedMotion(styleSheet) {
+	return [...styleSheet.cssRules].filter((layerRule) => layerRule.name === "mlt.motion").flatMap((layerRule) => [...layerRule.cssRules])
+		.filter((mediaRule) => mediaRule.media?.mediaText === "(prefers-reduced-motion: no-preference)").flatMap((mediaRule) => [...mediaRule.cssRules])
+		.flatMap((innerRule) => innerRule.media?.mediaText === "(hover: hover)" ? [...innerRule.cssRules] : [innerRule]);
+}
+
+/** What the last rule that sets `propertyName` and takes `testedNode` gives it. `.pointed` and `.pushed` stand for the pointer and the press. */
+function givenStyle(styleRules, testedNode, propertyName) {
+	return styleRules.filter((styleRule) => styleRule.style?.[propertyName] && testedNode.matches(styleRule.selectorText.replaceAll(":hover", ".pointed").replaceAll(":active", ".pushed"))).at(-1)?.style;
+}
+
+const milliSeconds = (timeList) => timeList?.split(", ").map((timeText) => Math.round(parseFloat(timeText) * (timeText.endsWith("ms") ? 1 : 1000)));
+
+/** Every rule that sets a `movingProperty` and that a wish for less motion does not reach. */
+function* restlessRules(ruleList, movingProperty, isWanted = false) {
+	for (const oneRule of ruleList) {
+		const isWantedHere = isWanted || oneRule.media?.mediaText === "(prefers-reduced-motion: no-preference)";
+		if (!isWantedHere && [...oneRule.style ?? []].some((propertyName) => movingProperty.test(propertyName))) {
+			yield oneRule.selectorText;
+		}
+		if (oneRule.cssRules) {
+			yield* restlessRules(oneRule.cssRules, movingProperty, isWantedHere);
+		}
+	}
+}
+
 /** A menu stack on screen, over the menus of `menuList`. `kept` is what it asked to keep. */
 function createMenu(menuList, menuOptions = {}) {
 	const hostNode = el("context-body");
@@ -100,6 +127,34 @@ const writtenValue = (shownValue, fieldData) => {
 };
 
 const testCases = {
+	async "a kept screen stays as it was left while others are shown, its frame included, and goes when it is let go"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), keptScreen = new PlainScreen(), frameNode = el("iframe", { srcdoc: '<body style="height:4000px"><input>' });
+		keptScreen.isKept = true;
+		keptScreen.screen.append(frameNode);
+		const frameLoad = new Promise((frameLoaded) => frameNode.addEventListener("load", frameLoaded, { once: true }));
+		testPlane.enter(keptScreen);
+		await frameLoad;
+		const frameWindow = frameNode.contentWindow;
+		frameWindow.document.querySelector("input").value = "half a li";
+		frameWindow.scrollTo(0, 300);
+		for (let enterCount = 0; enterCount < 2; enterCount += 1) {
+			const otherScreen = testPlane.enter(new PlainScreen());
+			assertEqual([keptScreen.screen.isConnected, keptScreen.screen.getClientRects().length, testPlane.view === otherScreen].join(), "true,0,true", "the kept screen out of sight");
+			await new Promise((shortWait) => setTimeout(shortWait, 60));
+			testPlane.enter(keptScreen);
+			assertEqual([keptScreen.screen.getClientRects().length, testPlane.view === keptScreen].join(), "1,true", "the kept screen back");
+			assertEqual([frameNode.contentWindow === frameWindow, frameWindow.document.querySelector("input").value, frameWindow.scrollY].join(), "true,half a li,300", "its frame, the text in it and its place");
+		}
+		testPlane.enter(new PlainScreen());
+		keptScreen.release();
+		assertEqual(keptScreen.screen.isConnected, false, "let go out of sight");
+		testPlane.enter(keptScreen);
+		testPlane.enter(new PlainScreen());
+		await new Promise((shortWait) => setTimeout(shortWait, 600));
+		assertEqual(keptScreen.screen.isConnected, false, "let go in sight, then left");
+		layoutLink.remove();
+	},
+
 	"a value is written by the kind of its field"() {
 		const lampOptions = [{ id: "h", name: "Hall" }, "Office"], momentTime = Date.UTC(2026, 4, 4, 9, 30) / 1000;
 		const momentText = new Date(momentTime * 1000).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
@@ -351,6 +406,110 @@ const testCases = {
 		}
 	},
 
+	async "styles: a box and the dimmed layer open in 155ms and close in 175ms"() {
+		const layoutLink = await addLayout();
+		try {
+			const wantedRules = wantedMotion(layoutLink.sheet);
+			for (const [stateClass, frameTime] of [["ui-appear", 155], ["ui-disappear", 175]]) {
+				for (const testedNode of [el("modal-screen", { class: stateClass }), el("modal-plane", { class: stateClass })]) {
+					assertEqual(String(milliSeconds(givenStyle(wantedRules, testedNode, "animationDuration")?.animationDuration)), String(frameTime), `${testedNode.localName} with ${stateClass}`);
+				}
+			}
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "styles: commands, buttons and tiles ease, and give under the pointer and the press"() {
+		const layoutLink = await addLayout();
+		try {
+			const wantedRules = wantedMotion(layoutLink.sheet);
+			assertEqual(wantedRules.filter((styleRule) => styleRule.selectorText?.includes(":hover")).map((styleRule) => styleRule.parentRule.media.mediaText).join(), "(hover: hover)", "a finger leaves nothing lifted");
+			// whether it lifts, the node that holds it, and the button
+			for (const [isLifting, holderName, buttonName, buttonAttributes] of [
+				[true, "div", "button", { class: "command" }], [true, "div", "button", { class: "tile" }], [true, "menu-block", "button", {}],
+				[true, "view-commands", "button", {}], [true, "form-commands", "a", {}], [false, "header-side", "button", {}], [false, "index-menu", "button", {}]
+			]) {
+				const testedNode = el(buttonName, buttonAttributes);
+				el(holderName, null, testedNode);
+				const easedStyle = givenStyle(wantedRules, testedNode, "transitionDuration");
+				assertEqual([easedStyle?.transitionProperty, milliSeconds(easedStyle?.transitionDuration)].join(), "color, background-color, border-color, box-shadow, transform, translate, opacity,140,140,140,140,140,140,220", `the easing of ${holderName} ${buttonName}`);
+				testedNode.classList.add("pointed");
+				assertEqual(givenStyle(wantedRules, testedNode, "transform")?.transform, isLifting ? "translate(-0.035em, -0.035em)" : undefined, `${holderName} ${buttonName} under the pointer`);
+				testedNode.classList.add("pushed");
+				assertEqual(givenStyle(wantedRules, testedNode, "transform")?.transform, isLifting ? "translate(0.065em, 0.065em)" : undefined, `${holderName} ${buttonName} pressed`);
+				for (const [refusingName, refusingValue] of [["aria-disabled", "true"], ["disabled", ""]]) {
+					testedNode.setAttribute(refusingName, refusingValue);
+					// a link cannot be disabled
+					if (refusingName === "aria-disabled" || buttonName === "button") {
+						assertEqual(givenStyle(wantedRules, testedNode, "transform")?.transform, undefined, `${holderName} ${buttonName} with ${refusingName}, pressed`);
+						testedNode.classList.remove("pushed");
+						assertEqual(givenStyle(wantedRules, testedNode, "transform")?.transform, undefined, `${holderName} ${buttonName} with ${refusingName}, under the pointer`);
+						testedNode.classList.add("pushed");
+					}
+					testedNode.removeAttribute(refusingName);
+				}
+			}
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "styles: a section, its entries, a card and a tile unfold, over 155ms"() {
+		const layoutLink = await addLayout();
+		try {
+			const wantedRules = wantedMotion(layoutLink.sheet);
+			const startRules = wantedRules.filter((startRule) => startRule instanceof CSSStartingStyleRule).flatMap((startRule) => [...startRule.cssRules]);
+			for (const testedNode of [el("menu-section"), el("menu-entries"), el("div", { class: "card" })]) {
+				const easedStyle = givenStyle(wantedRules, testedNode, "transitionDuration");
+				assertEqual([easedStyle?.transitionProperty, milliSeconds(easedStyle?.transitionDuration)].join(), "transform, opacity,155,155", testedNode.localName);
+			}
+			for (const [testedNode, startTransform] of [[el("menu-section"), "translateX(2em)"], [el("menu-entries"), "translateY(-0.8em)"], [el("div", { class: "card" }), "translateY(0.8em)"], [el("button", { class: "tile" }), "scale(0.94)"]]) {
+				assertEqual([givenStyle(startRules, testedNode, "transform")?.transform, givenStyle(startRules, testedNode, "opacity")?.opacity].join(), `${startTransform},0`, `where ${testedNode.localName} starts`);
+			}
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "styles: the context pane opens in 165ms and closes in 225ms"() {
+		const layoutLink = await addLayout();
+		try {
+			const wantedRules = wantedMotion(layoutLink.sheet);
+			for (const [paneClass, paneTime, paneEasing] of [["", 225, "ease-in"], ["-lt-open", 165, "ease-out"]]) {
+				const screenNode = el("screen"), contextNode = el("context-screen", { class: paneClass });
+				el("plane", null, contextNode, screenNode);
+				for (const [testedNode, ...movedNames] of [[screenNode, "padding-inline"], [contextNode, "inline-size", "transform", "visibility"]]) {
+					const easedStyle = givenStyle(wantedRules, testedNode, "transitionDuration");
+					assertEqual([easedStyle?.transitionProperty, milliSeconds(easedStyle?.transitionDuration), easedStyle?.transitionTimingFunction].join(), [movedNames.join(", "), movedNames.map(() => paneTime), movedNames.map(() => paneEasing).join(", ")].join(), `${testedNode.localName}, pane "${paneClass}"`);
+				}
+			}
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "styles: the mark of a press that waits eases in late"() {
+		const layoutLink = await addLayout();
+		try {
+			const easedStyle = givenStyle(wantedMotion(layoutLink.sheet), el("button", { class: "command", "aria-busy": "true" }), "transitionDuration");
+			assertEqual([easedStyle?.transitionProperty, milliSeconds(easedStyle?.transitionDuration), easedStyle?.transitionTimingFunction, milliSeconds(easedStyle?.transitionDelay)].join(), "opacity,150,ease,250", "a busy button");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "styles: nothing in the layout moves for a person who asked for less motion"() {
+		const layoutLink = await addLayout();
+		try {
+			assertEqual([...restlessRules(layoutLink.sheet.cssRules, /^(transition|animation)/)].join(), "", "moves without asking");
+			// frames have no selector, and the two that are left only place the pane
+			assertEqual([...restlessRules(layoutLink.sheet.cssRules, /^(transform|translate|scale)/)].filter(Boolean).join(), "context-screen,context-screen:dir(rtl)", "shifted without asking");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	"plane: a modal stands on its blocker, above the view"() {
 		const testedPlane = createPlane();
 		const plainScreen = testedPlane.enter(new PlainScreen());
@@ -581,6 +740,15 @@ const testCases = {
 		const { hostNode, key } = createMenu([{ id: "m", icon: "disk", blocks: [[{ id: "drop", isAsking: true }, { id: "show" }]] }]);
 		assertEqual(hostNode.querySelector("menu-head > button").dataset.icon, "disk", "the icon of the head");
 		assertEqual([key("m/drop"), key("m/show")].map((entryNode) => `${entryNode.getAttribute("aria-haspopup")}:${entryNode.querySelector("menu-asks")?.textContent}`).join(), "dialog:…,null:undefined", "what asks and what does not");
+	},
+
+	"menu: an entry that cannot be used now says why, and raises nothing"() {
+		const { hostNode, key } = createMenu([{ id: "m", blocks: [[{ id: "pause", argument: "s1", refusal: "It is paused.", isAsking: true }, { id: "show" }]] }]);
+		const refusedNode = key("m/pause:s1");
+		assertEqual([refusedNode.getAttribute("aria-disabled"), refusedNode.querySelector("menu-refusal").textContent, refusedNode.hasAttribute("mlt-click"), refusedNode.hasAttribute("aria-haspopup")].join(), "true,It is paused.,false,false", "the refused entry");
+		assertEqual([key("m/show").hasAttribute("aria-disabled"), hostNode.querySelectorAll("menu-refusal").length].join(), "false,1", "the other one");
+		refusedNode.focus();
+		assertEqual(document.activeElement, refusedNode, "the keyboard reaches it, so the reason is read out");
 	},
 
 	async "menu: the facts stand name beside value, a long one under its name over the whole width"() {

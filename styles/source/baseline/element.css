@@ -1,7 +1,4 @@
-/* baseline: the picture of a state in full, the picture and the arrow of a chosen row in full, and what arrives comes out of nothing */
+/* baseline: the picture of a state in full, and the picture and the arrow of a chosen row in full */
 @layer mlt.look.element {
 	view-image::before, .tile:is(:hover, [aria-pressed=true])::before, .tile:is(:hover, [aria-pressed=true])::after { opacity: 1; }
-	@media (prefers-reduced-motion: no-preference) {
-		@starting-style { .tile, menu-section, menu-entries, .card { opacity: 0; } }
-	}
 }

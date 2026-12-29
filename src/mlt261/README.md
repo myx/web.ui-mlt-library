@@ -127,7 +127,9 @@ A consumer extends by adding CSS and its own screen types. There is no layout co
   you ship. Adding either is adding a stylesheet, never a code change. `StyleChannel` is the general
   form if you want a third swappable channel of your own.
 - **Screen types** — subclass `ScreenFullView`, `ScreenModal` or `ScreenAbstract`, supply a `name` and
-  a `priority`, and hand it to `plane.enter()`. `demo.html` does exactly this.
+  a `priority`, and hand it to `plane.enter()`. `demo.html` does exactly this. With `isKept` set to true
+  it stays in the page, out of sight, while another is shown, so a frame, a half-typed text and a scroll
+  are as they were when it is entered again. `release()` lets it go.
 - **Templates** — add `<template id="mlt-...">` blocks to your page. `adopt()` may be called repeatedly
   and later definitions win.
 - **Commands** — `mlt-click` on an element raises a command. The active screen gets first refusal via
@@ -166,6 +168,7 @@ model.addEventListener("change", () => menu.draw());
 | `entries` | A function that gives the entries inside, to any depth. It is asked only while the entry is open |
 | `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is the `data-icon` for the application's stylesheet |
 | `isAsking` | It opens a box first. The entry ends with three dots, and a screen reader is told of the box |
+| `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
 | `isHeading` | A line of text over the entries after it |
 
 - A head folds its menu. `keepOpen` gets the keys that differ from the start, and `openKeys` brings them back.

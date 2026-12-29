@@ -3,7 +3,7 @@
 import { Plane, TemplateSet, el } from "../src/mlt261/index.js";
 import { ScreenModal } from "../src/mlt261/screens.js";
 
-const { Form, ScreenLink } = await import(
+const { Form, ScreenLink, foldText } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-forms"}/index.js`
 );
 
@@ -1165,6 +1165,10 @@ testCases["200 options of several are used with no pointer, and the values are i
 	assertEqual([chosenNode.type, getComputedStyle(chosenNode, "::after").content.includes("×")], ["button", true], "a chosen one is a button with a cross");
 	chosenNode.click();
 	assertEqual([form.values().places, chosenNames(form, "Places"), isOpenOf(form, "Places"), document.activeElement === inputNode], [[], [], false, true], "a press takes it out");
+};
+
+testCases["a text is compared with its case and accents left out"] = () => {
+	assertEqual(["Zürich", "GENÈVE", "Ёлка й", "abc 1"].map(foldText), ["zurich", "geneve", "елка и", "abc 1"], "the texts");
 };
 
 testCases["typed words are all found, in any order, with case and accents left out, and nothing found says so"] = () => {

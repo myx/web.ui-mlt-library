@@ -98,8 +98,14 @@ const testCases = {
 			assertEqual([...restlessRules((await readSheet(styleName)).cssRules)], [], `${styleName}, moves without asking`);
 		}
 		const movedSelectors = [...restlessRules([...(await readSheet("baseline")).cssRules].flatMap((layerRule) => [...layerRule.cssRules ?? []]).filter((innerRule) => innerRule.media).flatMap((mediaRule) => [...mediaRule.cssRules]))].join();
-		for (const movedName of [".tile", "menu-block button", "menu-section", "index-menu > button"]) {
+		for (const movedName of [".tile::before", ".tile::after"]) {
 			assertEqual(movedSelectors.includes(movedName), true, `baseline moves ${movedName}`);
+		}
+		// what every style moves alike stands in the layout sheet
+		const layoutSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261/mlt.css"));
+		const sharedSelectors = [...restlessRules([...layoutSheet.cssRules].flatMap((layerRule) => [...layerRule.cssRules ?? []]).filter((innerRule) => innerRule.media).flatMap((mediaRule) => [...mediaRule.cssRules]))].join();
+		for (const movedName of [".tile", "menu-block button", "menu-section", "index-menu > button"]) {
+			assertEqual(sharedSelectors.includes(movedName), true, `every style moves ${movedName}`);
 		}
 	},
 
@@ -109,6 +115,22 @@ const testCases = {
 		const headPairs = [...toneText.matchAll(/--tone-(head-[a-z]+): (#[0-9a-f]+);/g)].map((headMatch) => ["", headMatch[1], headMatch[2], "#111"]);
 		assertEqual([tonePairs.length > 10, headPairs.length > 5], [true, true], "the tones were read");
 		assertEqual([...tonePairs, ...headPairs].filter(([, , toneFill, toneInk]) => (luminanceOf(toneFill) + .05) / (luminanceOf(toneInk) + .05) < 4.5).map(([, toneName]) => toneName), [], "tones nobody could read");
+	},
+
+	async "in every style an entry that cannot be used lies flat, and one that can does not look like it"() {
+		const blockNode = document.createElement("menu-block");
+		blockNode.innerHTML = `<button aria-disabled="true">Pause</button><button>Stop</button>`;
+		document.body.append(blockNode);
+		try {
+			for (const [styleName] of styleRows) {
+				document.adoptedStyleSheets = [await readSheet(styleName)];
+				const [refusedLook, usableLook] = [...blockNode.children].map((buttonNode) => { const buttonStyle = getComputedStyle(buttonNode); return [buttonStyle.boxShadow, buttonStyle.borderTopStyle]; });
+				assertEqual([refusedLook, usableLook[1] === "dashed"], [["none", "dashed"], false], styleName);
+			}
+		} finally {
+			document.adoptedStyleSheets = [];
+			blockNode.remove();
+		}
 	},
 
 	async "the head of a block stands out from its screen and from its rows"() {

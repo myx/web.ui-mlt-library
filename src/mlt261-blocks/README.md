@@ -110,7 +110,7 @@ A path names one place in the answer. A block inside another adds its place to t
 Headings, paragraphs, lists one inside another, lists of tasks, quotes, code, tables and rules. Inside a line: bold, italic, struck out, code and links.
 
 - A heading starts at the third level, because the block has its title at the second.
-- **Only a full address of `https`, `mailto` or `tel` becomes a link.** Of any other address the name is shown, with the address beside it as a hint. A picture is shown by its name and never loaded.
+- **Only a full address of `https`, `mailto` or `tel` becomes a link.** Of any other address the name is shown, with the address beside it as a hint. A picture is shown by its name and never loaded. Its name is a `span.picture-name` with the address in its `title`, so an application that may fetch the picture puts it there itself.
 - HTML in the text is shown as it was written.
 
 ## On a narrow plane
