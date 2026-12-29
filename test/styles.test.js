@@ -87,6 +87,35 @@ const testCases = {
 		}
 	},
 
+	async "each kind of a box has a ground, a text and a head of its own, readable in every style, whatever the brand is"() {
+		const rootStyle = document.documentElement.style, hexOf = (shownColour) => `#${shownColour.match(/\d+/g).slice(0, 3).map((colourPart) => Number(colourPart).toString(16).padStart(2, "0")).join("")}`;
+		const contrastOf = (frontColour, backColour) => { const [darkLight, brightLight] = [frontColour, backColour].map(luminanceOf).sort((oneLight, otherLight) => oneLight - otherLight); return (brightLight + .05) / (darkLight + .05); };
+		rootStyle.setProperty("--ui-front", "#00f");
+		try {
+			for (const [styleName] of styleRows) {
+				document.adoptedStyleSheets = [await readSheet(styleName)];
+				for (const schemeName of ["light", "dark"]) {
+					rootStyle.colorScheme = schemeName;
+					const foundLooks = ["alert", "error", "danger", "info", "success"].map((kindName) => {
+						const boxNode = document.getElementById("testStage").appendChild(document.createElement("modal-screen")), headNode = boxNode.appendChild(document.createElement("modal-head"));
+						boxNode.dataset.kind = kindName;
+						const [boxColours, headColours] = [boxNode, headNode].map((colouredNode) => { const nodeStyle = getComputedStyle(colouredNode); return [hexOf(nodeStyle.color), hexOf(nodeStyle.backgroundColor)]; });
+						boxNode.remove();
+						for (const [partName, partColours] of [["box", boxColours], ["head", headColours]]) {
+							assertEqual(contrastOf(...partColours) >= 4.5, true, `${styleName} ${schemeName} ${kindName} ${partName} ${partColours}`);
+						}
+						return [...boxColours, ...headColours].join();
+					});
+					assertEqual(new Set(foundLooks).size, foundLooks.length, `${styleName} ${schemeName}, one like another`);
+				}
+			}
+		} finally {
+			document.adoptedStyleSheets = [];
+			rootStyle.removeProperty("--ui-front");
+			rootStyle.colorScheme = "";
+		}
+	},
+
 	async "no style names a pseudo-element inside :is(), where it matches nothing"() {
 		for (const [styleName] of styleRows) {
 			assertEqual((await fetchText(`${libraryPath}/mlt-style-${styleName}.css`)).match(/:(is|where|not|has)\([^()]*::[^)]*\)/g), null, styleName);

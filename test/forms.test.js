@@ -3,7 +3,7 @@
 import { Plane, TemplateSet, el } from "../src/mlt261/index.js";
 import { ScreenModal } from "../src/mlt261/screens.js";
 
-const { Form, ScreenLink, foldText } = await import(
+const { Form, basicDialogs, foldText } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-forms"}/index.js`
 );
 
@@ -168,7 +168,137 @@ const sharedCases = {
 	}
 };
 
+/** A plane with the basic dialogs. `box` is the open one, `press` presses in it, and `partsOf` gives its kind, its fields and its commands. */
+function createDialogs() {
+	const plane = new Plane(testStage.appendChild(el("plane", null, el("screen"))), { templates: pageTemplates });
+	plane.addDialogs(basicDialogs());
+	const box = () => plane.element.querySelector("modal-screen:not([inert])");
+	return {
+		plane, box,
+		press: (nodeSelector) => box().querySelector(nodeSelector).click(),
+		partsOf: () => [box().dataset.kind, [...box().querySelectorAll("form-row label")].map((labelNode) => labelNode.className.replace("label-", "")), [...box().querySelectorAll("form-commands > button[type=submit]")].map((buttonNode) => buttonNode.value)]
+	};
+}
+
 const testCases = {
+	async "every basic dialog is drawn by its ID alone, with its kind, its fields and its commands"() {
+		const { plane, box, partsOf } = createDialogs();
+		const wantedDialogs = {
+			"message": ["info", [], []], "error": ["error", [], []], "confirm": [undefined, [], ["confirm"]], "ask-value": [undefined, [], ["ok"]], "link": [undefined, [], []],
+			"leave": ["alert", [], ["leave"]], "sign-in-ways": [undefined, [], []], "sign-in-address": [undefined, ["address"], ["sign-in"]], "sign-in-code": [undefined, ["code"], ["sign-in"]],
+			"sign-in-password": [undefined, ["address", "password"], ["sign-in"]], "new-version": ["info", [], ["new-version"]], "install": [undefined, [], []],
+			"offline": ["alert", [], ["retry"]], "connecting": ["info", [], []], "expired": ["alert", [], ["sign-in"]], "refused": ["error", [], []], "obsolete": ["alert", [], ["refresh"]]
+		};
+		for (const [dialogId, wantedParts] of Object.entries(wantedDialogs)) {
+			plane.openDialog(dialogId);
+			assertEqual(partsOf(), wantedParts, dialogId);
+			assertEqual(getComputedStyle(box().querySelector("header-body > b"), "::before").content.length > 4, true, `the title of ${dialogId}`);
+		}
+		plane.openDialog("confirm-word", { word: "hall" });
+		await nextTurn();
+		assertEqual([partsOf()[2], box().querySelector("form-review label") !== null], [["confirm"], true], "confirm-word");
+		assertEqual([...document.querySelectorAll("modal-screen:not([inert])")].length, 1, "one box at a time");
+	},
+	async "a dialog gives the command and the values, and nothing where it was closed"() {
+		const { plane, box, press } = createDialogs();
+		const sentValues = [];
+		const givenAnswer = plane.openDialog("ask-value", { title: "Name", text: "How is it called?", fields: [{ name: "first", kind: "text", required: true }], values: { first: "hall" }, commands: ["add"], send: async (formValues, commandName) => { sentValues.push([commandName, formValues]); return "kept"; } });
+		assertEqual([box().querySelector("header-body").textContent, box().querySelector("view-text").textContent, document.activeElement.localName], ["Name", "How is it called?", "input"], "its words, and the focus in the first field");
+		press("button[type=submit]");
+		assertEqual([await givenAnswer, sentValues], [{ command: "add", values: { first: "hall" }, result: "kept" }, [["add", { first: "hall" }]]], "sent");
+		assertEqual([box(), plane.view.isModal], [null, false], "the box is gone");
+		for (const closingPress of [() => press(".button-cancel"), () => press(".button-close"), () => plane.element.querySelector("modal-plane").click(), () => box().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })), () => plane.closeModal(), () => plane.openDialog("message")]) {
+			const closedAnswer = plane.openDialog("confirm");
+			closingPress();
+			assertEqual(await closedAnswer, undefined, String(closingPress));
+			plane.closeModal();
+		}
+	},
+	async "a refusal stays in the box, and one that comes after the box was closed is told to the caller"() {
+		const { plane, box, press } = createDialogs();
+		let refuseSend;
+		const openRefused = () => plane.openDialog("confirm", { send: () => new Promise((_, rejectSend) => { refuseSend = rejectSend; }) });
+		let boxAnswer = openRefused();
+		press("button[type=submit]");
+		refuseSend(new Error("no lamp"));
+		await nextTurn();
+		assertEqual(box().querySelector("form-message").textContent, "no lamp", "in the box");
+		press(".button-cancel");
+		assertEqual(await boxAnswer, undefined, "closed after it");
+		boxAnswer = openRefused();
+		press("button[type=submit]");
+		press(".button-cancel");
+		refuseSend(new Error("no hall"));
+		assertEqual(await boxAnswer.catch((sendError) => sendError.message), "no hall", "after the box");
+		let finishSend;
+		boxAnswer = plane.openDialog("confirm", { send: () => new Promise((resolveSend) => { finishSend = resolveSend; }) });
+		press("button[type=submit]");
+		press(".button-cancel");
+		finishSend("done");
+		assertEqual((await boxAnswer).result, "done", "done after the box");
+	},
+	async "a typed text is not lost by Escape or a press beside the box, and Cancel still closes"() {
+		const { plane, box, press } = createDialogs();
+		const boxAnswer = plane.openDialog("ask-value", { fields: [{ name: "first", kind: "text" }] });
+		assertEqual(plane.view.isTouched, false, "nothing typed");
+		const inputNode = box().querySelector("input");
+		inputNode.value = "x";
+		inputNode.dispatchEvent(new Event("input", { bubbles: true }));
+		inputNode.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		plane.element.querySelector("modal-plane").click();
+		assertEqual([plane.view.isTouched, box().querySelector("input").value], [true, "x"], "it stays");
+		press(".button-cancel");
+		assertEqual([await boxAnswer, box()], [undefined, null], "closed by its button");
+	},
+	async "a dialog that cannot be undone starts on Cancel, and one with a word asks for it at once"() {
+		const { plane, box } = createDialogs();
+		plane.openDialog("confirm", { kind: "danger" });
+		assertEqual([document.activeElement.className, box().querySelector("button[type=submit]").classList.contains("danger"), box().dataset.kind], ["button-cancel", true, "danger"], "harm");
+		plane.openDialog("confirm");
+		assertEqual([document.activeElement.type, box().dataset.kind, box().dataset.tone], ["submit", undefined, "question"], "no harm");
+		plane.openDialog("confirm-word", { kind: "danger", word: "hall" });
+		await nextTurn();
+		assertEqual(document.activeElement.closest("form-review") !== null, true, "the word");
+		assertEqual(await plane.openDialog("confirm-word").catch((openError) => /word/.test(openError.message)), true, "no word to type is an error");
+	},
+	async "the words, the picture, what it is about, the detail and the link stand in their places"() {
+		const { plane, box } = createDialogs();
+		plane.openDialog("error", { text: el("view-text", { "data-t": "own" }), about: [el("p", null, "a lamp"), el("p", null, "a hall")], detail: "line 7", commands: ["retry"] });
+		assertEqual([...box().querySelector("modal-body").children].map((partNode) => partNode.localName), ["view-image", "view-text", "p", "p", "view-detail", "form"], "the order");
+		assertEqual([box().querySelector("view-text").dataset.t, box().querySelector("details").open, box().querySelector("details > p").textContent, box().querySelector("view-image").dataset.i], ["own", false, "line 7", "warn"], "each");
+		plane.openDialog("link", { link: "https://rig.example/i/1" });
+		assertEqual([document.activeElement.href, box().querySelector("view-commands > button").className], ["https://rig.example/i/1", "button-ok main"], "a link has the focus");
+		plane.openDialog("message", { icon: "person" });
+		assertEqual([box().dataset.tone, box().dataset.kind], ["person", undefined], "a picture of the application has its own tone");
+		const pictureOf = (dialogData) => { plane.openDialog("confirm", dialogData); return box().querySelector("view-image").dataset.i; };
+		assertEqual([pictureOf({}), pictureOf({ kind: "danger" }), pictureOf({ kind: "success" }), pictureOf({ kind: "danger", icon: "trash" })], ["question", "warn", "check", "trash"], "a kind brings its picture");
+	},
+	async "a press anywhere closes a message of words alone"() {
+		const { plane, box } = createDialogs();
+		const messageAnswer = plane.openDialog("message", { text: "Done" });
+		box().querySelector("view-text").click();
+		assertEqual([await messageAnswer, box()], [undefined, null], "words alone");
+		plane.openDialog("message", { text: "Keys", about: el("p", null, "one key") });
+		box().querySelector("view-text").click();
+		assertEqual(box() !== null, true, "one that shows more stays");
+	},
+	async "an application replaces a dialog by a template or by a function, and an unknown ID is an error"() {
+		const { plane, box } = createDialogs();
+		plane.openDialog("install", { text: "Press Share" });
+		assertEqual([box().className.includes("own-install"), box().querySelector("own-place > view-text").textContent, box().querySelector("modal-body").lastElementChild.localName], [true, "Press Share", "view-commands"], "its template, and what it does not name follows");
+		plane.addDialogs({ "sign-in-code": async (dialogPlane, dialogData) => [dialogPlane === plane, dialogData.length], "own-dialog": (dialogPlane) => dialogPlane.openDialog("ask-value", { title: "Own" }) });
+		assertEqual(await plane.openDialog("sign-in-code", { length: 6 }), [true, 6], "its function");
+		plane.openDialog("own-dialog");
+		assertEqual(box().querySelector("header-body").textContent, "Own", "one of its own");
+		assertEqual(await plane.openDialog("no-such").catch((openError) => openError.message), "mlt: no dialog 'no-such'", "unknown");
+	},
+	async "the fields of a sign-in tell the browser what they hold"() {
+		const { plane, box } = createDialogs();
+		plane.openDialog("sign-in-password", { fields: [{ name: "note", kind: "text" }] });
+		assertEqual([...box().querySelectorAll("form-row input")].map((inputNode) => [inputNode.type, inputNode.autocomplete]), [["email", "username"], ["password", "current-password"], ["text", "off"]], "password, and a field added by the data");
+		plane.openDialog("sign-in-code");
+		assertEqual(box().querySelector("input").autocomplete, "one-time-code", "code");
+	},
 	async "a plan that cannot be made runs nothing, and a change while it is made drops it"() {
 		let finishPlan;
 		const { form, sent } = createForm(TWO_FIELDS, { values: { first: "x" }, plan: () => new Promise((resolve, reject) => { finishPlan = { resolve, reject }; }) }, { commands: [{ name: "drop", plan: "drop-plan" }] });
@@ -360,12 +490,6 @@ const testCases = {
 			window.open = nativeOpen;
 			form.node.remove();
 		}
-	},
-
-	"the box of an address shows its link after the text, and names it for the focus"() {
-		const { screen: boxNode, focusNode } = new ScreenLink(pageTemplates, "https://rig.example/i/1");
-		assertEqual([boxNode.querySelector("view-text").nextElementSibling.localName, boxNode.querySelector("value-copy > a").href], ["value-copy", "https://rig.example/i/1"], "the link in the box");
-		assertEqual(focusNode === boxNode.querySelector("value-copy > a"), true, "the node for the focus is the link");
 	},
 
 	async "a colour is picked or typed, and one that is none is refused"() {

@@ -1,6 +1,6 @@
 # mlt261-styles
 
-The styles of MLT, and the brand of an organisation over any of them. A style is one stylesheet file, and it can be replaced whole.
+The styles of MLT, and the brand of an organisation over one of them. A style is one stylesheet file, and it can be replaced whole.
 
 Audience: developers who give an application its look, or make a style of their own.
 
@@ -70,6 +70,20 @@ The style stands in the page, so a page whose script does not run has it too. A 
 - `colourBack` decides whether the interface is light or dark. Without it, the browser decides.
 - The screens that say a state keep their own heads.
 - `--ui-font` names a font that the application has loaded.
+
+Set the colours of a brand on the style that the organisation chose, and take them away on every other one. A person who takes another style then gets it as it was made.
+
+## Density of the colours
+
+`styles/saturate-style.awk` of the project makes a paler style out of a built one. `STYLE_SATURATION` is the per cent of the colour that is left: `100` is the style as it is, and `0` is all greys.
+
+```sh
+STYLE_SATURATION=17 awk -f styles/saturate-style.awk < src/mlt261-styles/mlt-style-baseline.css > mlt-style-baseline-own.css
+```
+
+- Grounds, borders, stripes and tones lose colour. Each moves towards the grey that is as bright, so every text has the contrast it had.
+- Texts, pictures, marks of a state, a dangerous command and the screens that say a state keep their colours. So do the colours of a brand.
+- The real colours stand in the new file. It is made where the files of an application are prepared, so a browser computes nothing.
 
 ## A style of your own
 

@@ -53,6 +53,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `unit` | Of `number`: a text after the input, in an element `form-unit`, and after the number in a view |
 | `isOpen` | Of `flag`: it is a choice of Yes and No with no answer at the start |
 | `pattern` | An expression the whole text must match |
+| `autocomplete` | Of `text`, `password` and `mail`: what the browser may fill in, such as `one-time-code`. With none it fills in nothing |
 | `isTyped` | Of `code`: it is typed in a field of fixed width, which scrolls inside itself. The key Tab leaves it as any other |
 | `language` | Of `code`: the `data-language` of the field and of the written `code`, for the application's own stylesheet or drawing |
 | `options` | Of `choice`, `several` and `icon`: texts, or records with `id` and `name`, see the next table |
@@ -174,9 +175,46 @@ A field of the kind `block` shows what is no field, such as a table to look at, 
 - **A command cannot run twice.** Nothing runs while one is under way, or after one has succeeded. To run it again, make a new form with `values` of the earlier run.
 - `isTouched` says whether something is typed that no command has taken. Ask it before a reload.
 
-## A box with an address
+## Dialogs
 
-`new ScreenLink(templates, address)` is a `ScreenModal` that shows the `copyNode` of `mlt261` after its `view-text`. The page writes the words and the commands, enters the box, and gives the focus to its `focusNode`, the link. A page whose own command opens a tab shows this box where `openTab` of `mlt261` answers `false`.
+A dialog is a box known by its ID. `plane.openDialog(id, data)` opens it, and gives a promise.
+
+```js
+plane.addDialogs(basicDialogs({ controls }));
+const answer = await plane.openDialog("confirm", { kind: "danger", text: "Stop the lamp?", commands: ["stop"], send: () => service.ask("stop") });
+```
+
+- The answer is `{ command, values, result }`: the command pressed, the values of the fields and what `send` gave. It is nothing where the box was closed.
+- With `send(formValues, commandName)` the box stays open while the work is done, and a refusal stands in it. Where the box was closed meanwhile, the promise is refused with that error.
+
+| ID | What it has by itself |
+|---|---|
+| `message` | The button OK. With nothing but words in it, any press closes it |
+| `error`, `refused` | The button OK, or the commands of the data, such as `retry` |
+| `confirm` | One command to agree |
+| `confirm-word` | The same, and `word`, which a person types first. It is an error without one |
+| `ask-value` | The fields of the data, and OK |
+| `link` | `link`, an address with its copy button |
+| `leave` | The command `leave`, where typed text would be lost |
+| `sign-in-ways` | The ways are the `commands` of the data |
+| `sign-in-address`, `sign-in-code`, `sign-in-password` | Their fields, marked for the password store of the browser |
+| `new-version`, `install` | The command `new-version`. The steps of an install are the `text` of the data |
+| `offline`, `connecting`, `expired`, `obsolete` | The state, and the command that leads out of it |
+
+What the data may hold, for each of them:
+
+- `title` and `text`: a text, or an element of the application. Without a title the words come from the stylesheet of the language.
+- `about`: an element or a list of them, shown after the text. `detail`: a text that is folded.
+- `kind`: `alert`, `error`, `danger`, `info` or `success`. It gives the ground, the text colour, the head and the picture. `icon` is another picture. An `icon` with no `kind` gives the box the tone of that picture, as `data-tone`.
+- `commands`: the names of its buttons. An empty list leaves OK alone. With the kind `danger` they are harmful ones, and the box starts on Cancel.
+- `fields`, `values`, `word`, `plan` and `blocks`, as those of a form. `askPlan(planName, formValues)` gives the plan. `formId` names the form for a template of its own. The `fields` follow those that the dialog has.
+
+An application makes one its own in two ways:
+
+- **By a template** with the ID `mlt-dialog-<id>`. It holds a `modal-body`. `header-body`, `view-image`, `view-text`, `view-detail` and `view-commands` name the places. A text, a detail and commands with no place follow at the end.
+- **By a function**: `plane.addDialogs({ "<id>": (plane, data) => <a promise> })`. A dialog of its own is added the same way, and may open a basic one. An ID that nobody added is an error.
+
+Escape and a press beside the box close it, unless something is typed in it. `plane.closeModal()` closes the box on top, and `plane.view.isTouched` says whether something is typed there. One box is open at a time.
 
 ## A template of your own
 

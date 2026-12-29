@@ -1,7 +1,9 @@
 // Runs in model.html. A test passes when its function returns, and fails when it throws.
 
-const { Model, syncList } = await import(
-	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-model"}/index.js`
+import { syncList } from "../src/mlt261/index.js";
+
+const { Model } = await import(
+	`${new URLSearchParams(location.search).get("library") || "../src/mpa261"}/mpa.js`
 );
 
 const testReport = document.getElementById("testReport");
@@ -214,5 +216,5 @@ for (const [caseName, caseBody] of Object.entries(testCases)) {
 	testStage.replaceChildren();
 	testReport.append(reportItem);
 }
-document.title = `${failedCount === 0 ? "PASS" : "FAIL"} mlt261-model tests`;
+document.title = `${failedCount === 0 ? "PASS" : "FAIL"} mpa261 model tests`;
 document.documentElement.dataset.testResult = failedCount === 0 ? "pass" : "fail";

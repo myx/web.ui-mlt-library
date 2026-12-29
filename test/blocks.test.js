@@ -387,6 +387,15 @@ const testCases = {
 		assertEqual(usedTime < 3000, true, `the time, ${Math.round(usedTime)} ms`);
 	},
 
+	"a long head of a column wraps, so no column of short values is out of sight"() {
+		const planeNode = el("div", { style: { "inline-size": "500px", "container": "plane / inline-size" } }), drawnNode = blockNode({ kind: "table", columns: ["Lamp", "Watts", "What a thousand hours of its light cost in this house, by the meter at its door"], rows: [{ cells: ["The lamp above the long table", 60, 18], menu: [{ name: "Switch", call: "switch" }] }] }, 0, testTools);
+		planeNode.append(drawnNode);
+		testStage.append(planeNode);
+		const tablePlace = drawnNode.querySelector("block-table"), wordRange = document.createRange();
+		wordRange.selectNodeContents(drawnNode.querySelectorAll("thead th")[1]);
+		assertEqual([tablePlace.scrollWidth <= tablePlace.clientWidth, getComputedStyle(drawnNode.querySelector("tbody td")).whiteSpace, wordRange.getClientRects().length], [true, "pre", 1], "the head wraps between its words, and a value does not");
+	},
+
 	"a wide table scrolls in its own place, and on a narrow plane its rows stand as cards"() {
 		const wideTable = { kind: "table", columns: Array.from({ length: 12 }, (_, columnIndex) => `Column ${columnIndex}`), rows: [Array.from({ length: 12 }, () => "a value of some length")] };
 		for (const [planeSize, cellDisplay] of [["700px", "table-cell"], ["360px", "flex"]]) {

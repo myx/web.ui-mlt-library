@@ -8,8 +8,9 @@
 <link rel="stylesheet" href="../src/mlt261-forms/mlt-forms.css">
 <link rel="stylesheet" href="../src/mlt261/mlt-lang-en.css">
 <link rel="stylesheet" href="../src/mlt261-forms/mlt-forms-lang-en.css">
-<template id="mlt-modal-plane"><modal-plane></modal-plane></template>
-<template id="mlt-modal-center-box"><modal-screen><modal-head></modal-head><modal-body><view-text></view-text></modal-body></modal-screen></template>
+<template id="mlt-modal-plane"><modal-plane class="-lt-screen-events" mlt-click="click-button-close"></modal-plane></template>
+<template id="mlt-modal-center-box"><modal-screen><modal-head><header-body></header-body><header-side><button class="button-close" mlt-click></button></header-side></modal-head><modal-body><view-image></view-image><view-text></view-text></modal-body></modal-screen></template>
+<template id="mlt-dialog-install"><modal-screen class="own-install"><modal-head><header-body></header-body></modal-head><modal-body><own-place><view-text></view-text></own-place></modal-body></modal-screen></template>
 <template id="mlt-form-placed">
 	<form-layout class="two-columns">
 		<form-field name="second"></form-field>

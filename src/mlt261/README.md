@@ -130,6 +130,12 @@ A consumer extends by adding CSS and its own screen types. There is no layout co
   a `priority`, and hand it to `plane.enter()`. `demo.html` does exactly this. With `isKept` set to true
   it stays in the page, out of sight, while another is shown, so a frame, a half-typed text and a scroll
   are as they were when it is entered again. `release()` lets it go.
+- **States** — `plane.addStates({ <name>: (plane) => <enters its screen> })` names a whole screen, such as
+  `connecting`, `offline` or `unknown`. `plane.openState(name)` opens it, and a name that nobody added throws.
+- **The connection** — `plane.showConnection(word)` puts the word on the plane as `data-net`, and a style
+  shows a line by it.
+- **Pushed messages** — a screen that overrides `takeMessage({ command, arguments })` takes what the service
+  pushes while it is open. It answers true where it took the message.
 - **Templates** — add `<template id="mlt-...">` blocks to your page. `adopt()` may be called repeatedly
   and later definitions win.
 - **Commands** — `mlt-click` on an element raises a command. The active screen gets first refusal via
@@ -189,7 +195,7 @@ model.addEventListener("change", () => menu.draw());
 A button is known by its name alone. The set gives its icon, and the stylesheet of the language gives its words, so a button looks and reads the same wherever it stands. The service says which buttons are shown, and nothing about how they look.
 
 - `buttonNode(name, command, { argument, look, isPressed })` draws one: the class is `button-<name>`, with the words of `look` after it.
-- `addButtons({ <icon>: [<name>, …] })` adds the buttons of an application. The library brings those every interface has: `ok`, `confirm`, `cancel`, `close`, `clear`, `back`, `menu`, `copy`, `retry`, `refresh`, `add`, `remove`, `show-more`, `open`, `open-tab` and `open-address`.
+- `addButtons({ <icon>: [<name>, …] })` adds the buttons of an application. The library brings those every interface has: `ok`, `confirm`, `cancel`, `close`, `clear`, `back`, `leave`, `menu`, `copy`, `retry`, `refresh`, `new-version`, `install`, `sign-in`, `add`, `remove`, `show-more`, `open`, `open-tab` and `open-address`.
 - An entry of a menu and a command of a form take the icon of their name from the set. One that has a label, or an icon of its own, keeps that.
 - `buttonIcon(name)` is the icon of a button, and `undefined` for a name the set does not hold.
 
@@ -198,6 +204,21 @@ A button is known by its name alone. The set gives its icon, and the stylesheet 
 `linkNode(address, ...content)` is the one link. An address of the web opens in a tab beside the page. A mail address and a phone number go to their application. Any other address is shown as a text, with the address on hover.
 
 `copyNode(text)` is a text with a small button that copies it, and an address in it is that link. A click on the link opens the tab. Where the browser blocks the tab, the address is copied and a line says so. A click with a key held is left to the browser. The element is `value-copy`, with the class `copied`, `blocked` or `refused`, and the words stand in the stylesheet of the language.
+
+## One list that follows its data
+
+```js
+model.addEventListener("change", () => syncList(document.querySelector("index-list"), model.all("sessions"), {
+	build: (record) => el("button", null, record.name),
+	update: (rowNode, record) => setText(rowNode, record.name)
+}));
+```
+
+- `syncList` draws a row only where it is new or its stamp changed. Every other row keeps its element, with its focus, its scroll and its typed text.
+- Give `update` where a row holds a field or scrolls. Without it, a changed row is built again: the focus returns to the same place in it, and a typed text is lost.
+- A child that `syncList` did not make stays where it is.
+- Two items with one key are an error, because one of them would vanish.
+- A row that changes its place keeps its scroll where the browser has `moveBefore`. Elsewhere the focus and the selection return, and the scroll of that row starts again.
 
 ## What this fixes
 
@@ -220,7 +241,7 @@ beside it, and reports pass or fail in the page. Serve the directory and open it
 | File | |
 |---|---|
 | `index.js` | the only public specifier — pure re-exports, no behaviour |
-| `plane.js` | the interaction root; owns and walks the screen stack |
+| `plane.js` | the interaction root; owns and walks the screen stack, and opens a dialog by its ID, see "Dialogs" of `mlt261-forms` |
 | `back.js` | `BackSteps`: Back closes what lies on top, a step at a time |
 | `screens.js` | the lifecycle base and five screen types |
 | `templates.js` | `TemplateSet` — adopt-from-page only |
@@ -229,6 +250,7 @@ beside it, and reports pass or fail in the page. Serve the directory and open it
 | `copy.js` | `copyNode` — a text or a link with the button that copies it, see "One link" |
 | `buttons.js` | `buttonNode`, `addButtons` and `buttonIcon`, see "One set of buttons" |
 | `items.js` | `itemNode` and `openEntries`, see "One item, one box" |
+| `sync-list.js` | `syncList`, see "One list that follows its data" |
 | `styles.js` | `StyleChannel` and the look/language channels |
 | `mlt.css` | the layout vocabulary, in five cascade layers |
 | `mlt-look-normal.css` | reference look — colour and weight only, never position |

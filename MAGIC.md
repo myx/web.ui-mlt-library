@@ -14,7 +14,7 @@ Maintainer notes for the MLT library. How to use it, test it and integrate an ap
 
 ## MLT and MPA
 
-This project holds two libraries, or will: `mpa` is designed and not built. Its first pieces stand in `mlt261-transport` and `mlt261-model`.
+This project holds two libraries. MPA has begun: `src/mpa261/mpa.js` holds the connection, the keys, the model, the kept values, the offers, the tasks, the way of a command, the lists of the service, the routing of messages, the break and the return, and the session. The rest of it still stands in the page of the Hub.
 
 - **MLT draws and routes.** It holds all a person sees and touches: styles, screens, planes, menus, buttons, links, values, blocks, forms, fields and their choosers, the basic dialogs, and which press is which command.
 - **MPA is all else that most applications need.** It holds logic, input and output, and flow: connection, messages, session, model, caches, sign-in and confirmation flows, addresses, worker, install, and the state of the view that the service steers.
@@ -23,7 +23,7 @@ This project holds two libraries, or will: `mpa` is designed and not built. Its 
 - Neither imports the other. The application makes both and hands one to the other, so each is tested alone.
 - A dialog is opened by its ID. MLT draws the basic ones, and an application replaces or extends one by that ID. MPA knows the ID and never the look.
 - MPA says a state or a reason by a word. The sentence stands in the language file.
-- `syncList` stands in `mlt261-model` and draws, so it is MLT's. Everything else in `mlt261-transport` and `mlt261-model` is MPA's.
+- `mlt261-transport` and `mlt261-model` only hand on the names, for a page that still loads them. New code names `mpa261` and `mlt261`.
 - The design, the contracts and the order of the moves are S118 of the epic `epic-blueprint-20261228T1820Z-mlt-library`. The floor both are measured by is S117 there.
 
 ## Styles
@@ -37,6 +37,7 @@ This project holds two libraries, or will: `mpa` is designed and not built. Its 
   - `desktop` is for a professional with a mouse and a large screen. Its dense sizes stand behind `pointer: fine` and a width, so a phone gets the common sizes.
   - `boring` is for a company: square, bare, greys and one colour. It takes no tones.
   - `soft` is a variation, with round corners and light shadows.
+- `styles/saturate-style.awk` takes a built style, never a source. It tells a text or a state from a ground by the name of the property: `color`, `-ink` at the end, `--ui-title`, `--ui-ok`, `--ui-ask`, `--ui-bad`, `--tone-danger`, and the state screens by their class. A new property that must keep its colour gets a name of this form, or its place in the program and in its test.
 - The built files are kept in the project, so an application needs no build to use a style. `styles/build-styles.sh` makes them, and a change to a source is not done until it has run.
 
 ## Traps

@@ -2,9 +2,8 @@
 
 import { createAuthenticator } from "./stand-in-authenticator.js";
 
-const { FrameTransport, FrameError, BrowserKey, Passkey, signInWithKey } = await import(
-	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-transport"}/index.js`
-);
+const libraryUrl = `${new URLSearchParams(location.search).get("library") || "../src/mpa261"}/mpa.js`;
+const { FrameTransport, FrameError, BrowserKey, Passkey, signInWithKey } = await import(libraryUrl);
 
 const testReport = document.getElementById("testReport");
 const SESSION = { session: "TOKEN", groups: [] };
@@ -82,6 +81,11 @@ const PLAIN_DIALECT = {
 };
 
 const testCases = {
+	async "the library is one file, and knows no element of a page"() {
+		const libraryText = await (await fetch(libraryUrl)).text();
+		assertEqual(["import", "export .* from", "document", "customElements"].filter((wordPattern) => new RegExp(`^[^/*]*\\b${wordPattern}\\b`, "m").test(libraryText)), [], "what it uses");
+	},
+
 	async "a service with a dialect of its own: sign-in, answer, notice and failure"() {
 		const { transport, sockets, events } = createTransport({ dialect: PLAIN_DIALECT });
 		const failPlainly = (detailText) => sockets[0].onmessage({ data: JSON.stringify({ message: "error", detail: detailText }) });
@@ -353,5 +357,5 @@ for (const [caseName, caseBody] of Object.entries(testCases)) {
 	}
 	testReport.append(reportItem);
 }
-document.title = `${failedCount === 0 ? "PASS" : "FAIL"} mlt261-transport tests`;
+document.title = `${failedCount === 0 ? "PASS" : "FAIL"} mpa261 transport tests`;
 document.documentElement.dataset.testResult = failedCount === 0 ? "pass" : "fail";

@@ -127,6 +127,18 @@ const writtenValue = (shownValue, fieldData) => {
 };
 
 const testCases = {
+	"a state opens its screen by its name, a later maker takes its place, and one that nobody added is told"() {
+		const testPlane = createPlane(), openedNames = [];
+		testPlane.addStates({ offline: () => openedNames.push("first"), wait: (givenPlane) => openedNames.push(givenPlane === testPlane) });
+		testPlane.addStates({ offline: () => openedNames.push("second") });
+		testPlane.openState("offline");
+		testPlane.openState("wait");
+		assertEqual(openedNames.join(), "second,true", "opened");
+		assertThrows(() => testPlane.openState("no-such"), /no state 'no-such'/);
+		testPlane.showConnection("connecting");
+		assertEqual(testPlane.element.dataset.net, "connecting", "the word of the connection, for the styles");
+	},
+
 	async "a kept screen stays as it was left while others are shown, its frame included, and goes when it is let go"() {
 		const layoutLink = await addLayout(), testPlane = createPlane(), keptScreen = new PlainScreen(), frameNode = el("iframe", { srcdoc: '<body style="height:4000px"><input>' });
 		keptScreen.isKept = true;
