@@ -36,7 +36,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `id` | Names the form, and its template |
 | `title` | Shown above the fields |
 | `fields` | The fields, in their order |
-| `commands` | `{ name, label, icon, isDanger, word, plan }` each. `icon` is the `data-icon` for the application's stylesheet. The first is the one the Enter key runs. With none declared there is one, `confirm` |
+| `commands` | `{ name, label, icon, isDanger, word, plan }` each. `icon` is the picture, as `data-icon`. The first is the one the Enter key runs. With none declared there is one, `confirm` |
 
 | Of a field | Meaning |
 |---|---|
@@ -54,7 +54,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `isOpen` | Of `flag`: it is a choice of Yes and No with no answer at the start |
 | `pattern` | An expression the whole text must match |
 | `autocomplete` | Of `text`, `password` and `mail`: what the browser may fill in, such as `one-time-code`. With none it fills in nothing |
-| `isTyped` | Of `code`: it is typed in a field of fixed width, which scrolls inside itself. The key Tab leaves it as any other |
+| `isTyped` | Of `code`: it is typed in a field of fixed width, which scrolls inside itself. The key Tab leaves it as any other. Of `link`: the address is typed, and a link beside it opens it |
 | `language` | Of `code`: the `data-language` of the field and of the written `code`, for the application's own stylesheet or drawing |
 | `options` | Of `choice`, `several` and `icon`: texts, or records with `id` and `name`, see the next table |
 | `shows` | Of `choice`, `record`, `person` and `team`: `menu`, `tabs`, `radio` or `search`. With none it is `search` where there are more than 20 options, else `radio` where an option has a `hint` or `fields` and there are at most seven options, else `menu`. Of `several`: `search`, which it also is with none and more than 20 options, see "Options found by typing" |
@@ -95,7 +95,8 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `rows` | A list of records |
 | `group` | A record by the names of its fields |
 | `copy` | None. It shows a text, or the link of an address, with the button that copies it: the `copyNode` of `mlt261`, see "One link" there |
-| `link`, `code` with no `isTyped`, `bytes`, `period`, `list` | As it came. It is shown as `mlt261-blocks` writes it, and nobody types it |
+| `link` | With `isTyped`, a whole address of `https`, `http`, `mailto` or `tel` as a text, or `null`. `max` and `pattern` hold as for a `text`. An address of `http` is taken, and only one of the page's own host gets a link |
+| `link` and `code` with no `isTyped`, `bytes`, `period`, `elapsed`, `list` | As it came. It is shown as `mlt261-blocks` writes it, and nobody types it |
 | `block` | None, and no control: see "A block among the fields" |
 
 ## Fields inside fields
@@ -195,6 +196,7 @@ const answer = await plane.openDialog("confirm", { kind: "danger", text: "Stop t
 | `confirm-word` | The same, and `word`, which a person types first. It is an error without one |
 | `ask-value` | The fields of the data, and OK |
 | `link` | `link`, an address with its copy button |
+| `link-blocked` | The same, where the browser opened no tab for it |
 | `leave` | The command `leave`, where typed text would be lost |
 | `sign-in-ways` | The ways are the `commands` of the data |
 | `sign-in-address`, `sign-in-code`, `sign-in-password` | Their fields, marked for the password store of the browser |
@@ -207,14 +209,28 @@ What the data may hold, for each of them:
 - `about`: an element or a list of them, shown after the text. `detail`: a text that is folded.
 - `kind`: `alert`, `error`, `danger`, `info` or `success`. It gives the ground, the text colour, the head and the picture. `icon` is another picture. An `icon` with no `kind` gives the box the tone of that picture, as `data-tone`.
 - `commands`: the names of its buttons. An empty list leaves OK alone. With the kind `danger` they are harmful ones, and the box starts on Cancel.
-- `fields`, `values`, `word`, `plan` and `blocks`, as those of a form. `askPlan(planName, formValues)` gives the plan. `formId` names the form for a template of its own. The `fields` follow those that the dialog has.
+- `fields`, `values`, `word`, `plan` and `blocks`, as those of a form. `askPlan(planName, formValues)` gives the plan. `formId` names the form: one added with `addForms` brings its fields, its commands and its picture, and a template may lay it out. The `fields` follow those of that form.
 
 An application makes one its own in two ways:
 
 - **By a template** with the ID `mlt-dialog-<id>`. It holds a `modal-body`. `header-body`, `view-image`, `view-text`, `view-detail` and `view-commands` name the places. A text, a detail and commands with no place follow at the end.
 - **By a function**: `plane.addDialogs({ "<id>": (plane, data) => <a promise> })`. A dialog of its own is added the same way, and may open a basic one. An ID that nobody added is an error.
 
-Escape and a press beside the box close it, unless something is typed in it. `plane.closeModal()` closes the box on top, and `plane.view.isTouched` says whether something is typed there. One box is open at a time.
+Escape, a press beside the box and the button in its head close it. With something typed in it they ask first, in the box itself, with `Back` and `Leave`. The same again, or typing on, goes back to the text. `Cancel` closes at once, and while a command is under way nothing is asked. `plane.closeModal()` closes the box on top with no question, and `plane.view.isTouched` says whether something is typed there. One box is open at a time.
+
+## A form of your own
+
+A form is known by its ID. `addForms` adds one, and `new Form({ id })` or a dialog with that `formId` draws it:
+
+```js
+addForms({ lamp: { icon: "lamp", fields: [{ name: "place", kind: "text", required: true }], commands: ["add"] } });
+const form = new Form({ id: "lamp" }, { send });
+plane.openDialog("ask-value", { formId: "lamp", send });
+```
+
+- An ID that is there takes the new form. So an application replaces one of the library, such as `sign-in-code`, and nothing else changes.
+- What the data of a `new Form` gives goes before what was added. An ID that nobody added, with no `fields` in the data, is an error.
+- The title of its box comes from the stylesheet of the language, by the class `dialog-<id>`.
 
 ## A template of your own
 
@@ -236,7 +252,7 @@ A page that holds `<template id="mlt-form-<id>">` replaces the layout of that fo
 
 ## A control of your own
 
-`controls: { byName: { host: createHost }, byKind: { choice: createChoice } }` replaces the control of one field, or of a whole kind. A name goes before a kind. The function gets the field and returns a control:
+A kind of field is known by its name. `addFieldKinds({ host: createHost })` adds one for every form, and takes the place of one with that name. For one form alone, `controls: { byName: { host: createHost }, byKind: { choice: createChoice } }` replaces the control of one field, or of a whole kind. A name goes before a kind, and both before what was added. The function gets the field and returns a control:
 
 | Part | Does |
 |---|---|

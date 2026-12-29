@@ -167,9 +167,18 @@
 		min-inline-size: 0;
 	}
 
-	form-search > :is(input, option-list, search-none) {
+	form-search > :is(input, option-list, search-state) {
 		flex: 0 0 100%;
 		min-inline-size: 0;
+	}
+
+	search-state {
+		display: block;
+	}
+
+	/* empty it stays there for a screen reader, and takes no row */
+	search-state:has(> [hidden]) {
+		position: absolute;
 	}
 
 	form-search > .chosen-option {
@@ -385,12 +394,12 @@
 		overflow-wrap: anywhere;
 	}
 
-	form-colour {
+	form-colour, form-address {
 		display: flex;
 		gap: var(--lt-gap);
 	}
 
-	form-colour > input {
+	:is(form-colour, form-address) > input {
 		min-block-size: var(--lt-clickable-sz);
 		border: 1px solid;
 		border-radius: var(--lt-radius);
@@ -401,12 +410,25 @@
 		cursor: pointer;
 	}
 
-	form-colour > input[type="text"] {
+	form-colour > input[type="text"], form-address > input {
 		flex: 1;
 		min-inline-size: 0;
 		padding: var(--lt-gap);
 		user-select: text;
 		-webkit-user-select: text;
+	}
+
+	/* a small picture beside the text, as the button that copies */
+	form-address > a {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		min-inline-size: var(--lt-clickable-sz);
+	}
+
+	form-address > a::after {
+		font-size: 0;
 	}
 
 	form-commands {
@@ -427,7 +449,7 @@
 		opacity: 0.25;
 	}
 
-	form-row [aria-invalid="true"]:is(input, select, textarea, form-choice, form-search) {
+	form-row [aria-invalid="true"]:is(input, select, textarea, form-choice, form-search, form-address) {
 		outline: 2px solid var(--ui-bad, #c22);
 	}
 

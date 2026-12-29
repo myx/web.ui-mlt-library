@@ -1,9 +1,9 @@
 // The controls of the known kinds of field. See README, "A control of your own", for what a control is.
 
-import { buttonNode } from "../mlt261/buttons.js";
+import { buttonIcon, buttonNode } from "../mlt261/buttons.js";
 import { copyNode } from "../mlt261/copy.js";
 import { el, replaceChildren } from "../mlt261/markup.js";
-import { CLOCK_SHAPE, DAY_SHAPE, MAIL_SHAPE, PHONE_SHAPE, momentDate, optionId, optionName, valueNode } from "../mlt261/values.js";
+import { CLOCK_SHAPE, DAY_SHAPE, LINK_SHAPE, MAIL_SHAPE, PHONE_SHAPE, linkNode, momentDate, optionId, optionName, valueNode } from "../mlt261/values.js";
 import { FieldGroup, faultLines } from "./field-group.js";
 
 let choiceNumber = 0;
@@ -52,7 +52,8 @@ function createSearchControl(fieldData, isSeveral) {
 	// no stop of the Tab key, which a list that scrolls is in some browsers
 	const listNode = el("option-list", { role: "listbox", id: listName, tabindex: "-1", "aria-multiselectable": isSeveral ? "true" : null, hidden: true }, entryList.map((optionEntry) => optionEntry.itemNode));
 	const noneNode = el("search-none", { hidden: true });
-	const searchNode = el("form-search", null, inputNode, listNode, noneNode);
+	// a screen reader hears what comes into a place that it knows already
+	const searchNode = el("form-search", null, inputNode, listNode, el("search-state", { role: "status" }, noneNode));
 	// in the order of the presses, which the chosen buttons keep
 	const takenIds = new Set();
 	let activeEntry = null, isOpen = false;
@@ -364,11 +365,40 @@ function createShownControl(fieldData) {
 	};
 }
 
+/** The kinds of field, each by its name. `addFieldKinds` adds to them. */
 export const FIELD_KINDS = {
-	link: createShownControl,
+	/** Typed only where the field says `isTyped`, else shown. The link beside the input opens what is typed, once it is right. */
+	link(fieldData) {
+		if (!fieldData.isTyped) {
+			return createShownControl(fieldData);
+		}
+		const inputNode = el("input", { type: "url", autocomplete: "off", spellcheck: "false" }), linkControl = createShapedControl(inputNode, fieldData, LINK_SHAPE);
+		const addressNode = el("form-address", null, inputNode);
+		const showLink = () => {
+			addressNode.querySelector("a")?.remove();
+			const openNode = linkNode(inputNode.value);
+			// a text that is no address, or one that no link takes, has none
+			if (LINK_SHAPE.test(inputNode.value) && openNode.localName === "a") {
+				openNode.className = "button-open-tab command";
+				openNode.dataset.i = buttonIcon("open-tab");
+				addressNode.append(openNode);
+			}
+		};
+		inputNode.addEventListener("input", showLink);
+		return {
+			...linkControl,
+			node: addressNode,
+			write(newValue) {
+				linkControl.write(newValue);
+				showLink();
+			}
+		};
+	},
+
 	image: createShownControl,
 	bytes: createShownControl,
 	period: createShownControl,
+	elapsed: createShownControl,
 	list: createShownControl,
 
 	text: (fieldData) => createTextControl(el("input", { type: "text", autocomplete: fieldData.autocomplete ?? "off" }), fieldData),
@@ -642,3 +672,6 @@ export const FIELD_KINDS = {
 		};
 	}
 };
+
+/** Adds kinds of field for every form, `{ <kind>: (fieldData, formTools) => control }`. A kind that is there takes the new one. */
+export const addFieldKinds = (createByKind) => { Object.assign(FIELD_KINDS, createByKind); };

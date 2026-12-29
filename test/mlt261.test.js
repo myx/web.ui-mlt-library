@@ -2,7 +2,7 @@
 
 import {
 	VERSION, TemplateSet, Plane, BackSteps, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
-	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode
+	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox
 } from "../src/mlt261/index.js";
 
 const testStage = document.getElementById("testStage");
@@ -40,9 +40,9 @@ function createPlane() {
 }
 
 /** The other cases run without the layout, so the one that needs it takes it away again. */
-async function addLayout() {
+async function addLayout(sheetName = "mlt.css") {
 	const layoutLink = el("link", { rel: "stylesheet" });
-	layoutLink.href = "../src/mlt261/mlt.css";
+	layoutLink.href = `../src/mlt261/${sheetName}`;
 	await new Promise((loadDone, loadFailed) => {
 		layoutLink.onload = loadDone;
 		layoutLink.onerror = loadFailed;
@@ -56,6 +56,21 @@ function wantedMotion(styleSheet) {
 	return [...styleSheet.cssRules].filter((layerRule) => layerRule.name === "mlt.motion").flatMap((layerRule) => [...layerRule.cssRules])
 		.filter((mediaRule) => mediaRule.media?.mediaText === "(prefers-reduced-motion: no-preference)").flatMap((mediaRule) => [...mediaRule.cssRules])
 		.flatMap((innerRule) => innerRule.media?.mediaText === "(hover: hover)" ? [...innerRule.cssRules] : [innerRule]);
+}
+
+/** Turns the wanted motion on, whatever the machine asks for. The node returned takes it back when it is removed. */
+function forceMotion(layoutLink) {
+	const isPlainRule = (motionRule) => motionRule instanceof CSSStyleRule && !/:hover|:active/u.test(motionRule.selectorText);
+	return document.head.appendChild(el("style", null, wantedMotion(layoutLink.sheet).filter(isPlainRule).map((motionRule) => motionRule.cssText).join("\n")));
+}
+
+/** The names of what moves on a node itself. */
+const movesOf = (movingNode) => movingNode.getAnimations().map((nodeAnimation) => nodeAnimation.animationName).filter(Boolean).join();
+
+/** Ends every motion that has an end, and lets what waited for it act. */
+async function finishMotion() {
+	document.getAnimations().filter((nodeAnimation) => nodeAnimation.effect.getComputedTiming().endTime !== Infinity).forEach((nodeAnimation) => nodeAnimation.finish());
+	await new Promise((shortWait) => setTimeout(shortWait));
 }
 
 /** What the last rule that sets `propertyName` and takes `testedNode` gives it. `.pointed` and `.pushed` stand for the pointer and the press. */
@@ -139,6 +154,495 @@ const testCases = {
 		assertEqual(testPlane.element.dataset.net, "connecting", "the word of the connection, for the styles");
 	},
 
+	async "the plane draws the states by itself, each with its picture, its words and its way on"() {
+		const layoutLinks = [await addLayout(), await addLayout("mlt-lang-en.css")], testPlane = createPlane();
+		testPlane.element.style.cssText = "position: fixed; inset: 0;";
+		const raisedCommands = [];
+		testPlane.onCommand(({ detail: commandDetail }) => raisedCommands.push(commandDetail.command));
+		for (const [stateName, pictureName, buttonNames] of [["connecting", "connect", ""], ["offline", "offline", "retry"], ["error", "warn", "retry"], ["unknown", "question", ""], ["obsolete", "warn", "refresh"]]) {
+			testPlane.openState(stateName);
+			const stateScreen = testPlane.view.screen, stateButtons = [...stateScreen.querySelectorAll("view-commands > button")];
+			assertEqual([testPlane.view.name, stateScreen.classList.contains(stateName), stateButtons.map((stateButton) => stateButton.className.replace("button-", ""))].join(), `${stateName},true,${buttonNames}`, stateName);
+			assertEqual(getComputedStyle(stateScreen.querySelector("view-image"), "::before").maskImage.endsWith(`/i/${pictureName}.svg")`), true, `the picture of ${stateName}`);
+			assertEqual(getComputedStyle(stateScreen.querySelector("view-text"), "::after").content.length > 8, true, `the words of ${stateName}`);
+			assertEqual(["view-image", "view-text"].map((partName) => getComputedStyle(stateScreen.querySelector(partName))).map((partStyle, partIndex) => parseFloat(partIndex === 0 ? partStyle.marginTop : partStyle.marginBottom) > 40).join(), "true,true", `${stateName} stands in the middle`);
+			stateButtons[0]?.click();
+		}
+		assertEqual(raisedCommands.join(), "retry,retry,refresh", "the ways on");
+		assertEqual(wantedMotion(layoutLinks[0].sheet).some((motionRule) => /^screen\.connecting .*view-image/u.test(motionRule.selectorText) && motionRule.style.animationIterationCount === "infinite"), true, "the picture of the wait moves, where motion is wanted");
+		layoutLinks.forEach((layoutLink) => layoutLink.remove());
+	},
+	async "a browser that misses something is told so before any module loads, in words of the page or of the library"() {
+		const checkSource = await (await fetch("../src/mlt261/mlt-check.js")).text();
+		assertEqual(checkSource.replace(/\/\*.*?\*\//gsu, "").match(/=>|`|\b(?:const|let|class|async|await|import|export)\b|\?\.|\?\?/u)?.[0], undefined, "nothing that an old browser cannot read");
+		const takeSupport = (missedText) => `var hadSupports = CSS.supports; CSS.supports = function (a, b) { return (a + b).indexOf("${missedText}") < 0 && hadSupports.apply(CSS, arguments); };`;
+		const checkPage = async (breakSource, ownWords = "") => {
+			const frameNode = testStage.appendChild(el("iframe", { srcdoc: `<plane>app</plane>${ownWords}<script>${breakSource}</script><script src="../src/mlt261/mlt-check.js"></script>` }));
+			await new Promise((frameLoaded) => frameNode.addEventListener("load", frameLoaded, { once: true }));
+			const frameDocument = frameNode.contentDocument, shownText = frameDocument.body.innerText.trim();
+			const frameWord = frameDocument.documentElement.getAttribute("data-browser");
+			frameNode.remove();
+			return `${frameWord}: ${shownText}`;
+		};
+		const libraryWords = "obsolete: This browser is too old for this page. Please update it, or use another one.";
+		assertEqual(await checkPage(""), "null: app", "a browser that has all");
+		for (const breakSource of ["CSS = undefined;", "delete Object.hasOwn;", "CSSLayerBlockRule = undefined;", "CSSContainerRule = undefined;", ...[":has(", "light-dark(", "subgrid", "dvh"].map(takeSupport)]) {
+			assertEqual(await checkPage(breakSource), libraryWords, breakSource);
+		}
+		assertEqual(await checkPage("delete Object.hasOwn;", "<style>[hidden] { display: none !important; }</style><plane-obsolete hidden>Zu alt.</plane-obsolete>"), "obsolete: Zu alt.", "the words of the page");
+		document.documentElement.setAttribute("data-browser", "obsolete");
+		try {
+			assertThrows(createPlane, /too old/, "no application starts there");
+		} finally {
+			document.documentElement.removeAttribute("data-browser");
+		}
+	},
+	async "a lost connection is said in a line, but not over the screen that says it"() {
+		const layoutLinks = [await addLayout(), await addLayout("mlt-lang-en.css")], testPlane = createPlane(), lineNode = testPlane.element.querySelector("net-line.connection");
+		assertEqual(lineNode?.getAttribute("role"), "status", "it stands there from the start, for a screen reader");
+		const isShown = (stateWord) => lineNode === testPlane.showConnection(stateWord).element.querySelector("net-line") && lineNode.getClientRects().length === 1;
+		assertEqual(["guest", "offline", "connecting", "member"].map(isShown).join(), "false,true,true,false", "over a screen of the application");
+		assertEqual(getComputedStyle(lineNode.querySelector("span"), "::after").content.length > 8, true, "its words");
+		testPlane.showConnection("offline").element.append(el("screen-head"));
+		assertEqual(lineNode.offsetHeight <= testPlane.element.lastElementChild.offsetHeight, true, "it covers the head alone");
+		const raisedCommands = [];
+		testPlane.onCommand(({ detail: commandDetail }) => raisedCommands.push(commandDetail.command));
+		isShown("offline");
+		lineNode.querySelector("button.button-retry").click();
+		assertEqual(raisedCommands.join(), "retry", "its button");
+		testPlane.openState("offline");
+		assertEqual(["offline", "connecting"].map(isShown).join(), "false,false", "over the state itself");
+		layoutLinks.forEach((layoutLink) => layoutLink.remove());
+	},
+
+	async "a command is declared once, and a menu, a box and a head get what fits the subject"() {
+		addButtons({ remove: ["break-lamp"], check: ["light-lamp"] });
+		addCommands({
+			"light-lamp": { kinds: ["lamp"], fits: ({ isLit }) => !isLit, refusal: ({ isBroken }) => isBroken && "It is broken" },
+			"dim-lamp": { kinds: ["lamp", "room"], command: "set-dim", value: ({ dimLevel }) => dimLevel, isPressed: ({ dimLevel }) => dimLevel > 0 },
+			"break-lamp": { kinds: ["lamp"], isDanger: true, isAsking: true }
+		});
+		const entryIds = (subjectData) => commandEntries(subjectData).map((entryData) => entryData.id).join();
+		assertEqual([{ kind: "lamp" }, { kind: "lamp", isLit: true }, { kind: "room" }, { kind: "cat" }].map(entryIds).join("|"), "light-lamp,dim-lamp,break-lamp|dim-lamp,break-lamp|dim-lamp|", "by kind and by state, in the order they were declared");
+		const layoutLink = await addLayout(), testPlane = createPlane(), raisedCommands = [], hallSubject = { kind: "lamp", argument: "hall", isBroken: true, dimLevel: 3 };
+		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => raisedCommands.push(`${commandName} ${pressedNode.dataset.arg}`));
+		const headNode = el("header-side"), boxNode = el("view-commands"), menuNode = el("context-body");
+		testPlane.element.append(el("screen-head", null, headNode), boxNode, menuNode);
+		new MenuStack(menuNode).show(() => [{ id: "hall", hasNoHead: true, blocks: [commandEntries(hallSubject)] }]);
+		for (const [placeName, placeNode] of [["a menu", menuNode], ["a box", boxNode], ["a head", headNode]]) {
+			placeNode === menuNode || placeNode.append(...commandButtons(hallSubject));
+			raisedCommands.length = 0;
+			const commandNodes = [...placeNode.querySelectorAll("button")];
+			commandNodes.forEach((commandNode) => commandNode.click());
+			assertEqual(raisedCommands.join(), "set-dim hall,break-lamp hall", `${placeName}: what is raised`);
+			assertEqual(commandNodes.map((commandNode) => [commandNode.getAttribute("aria-disabled"), commandNode.getAttribute("aria-pressed"), commandNode.getAttribute("aria-haspopup"), commandNode.classList.contains("danger")].join(" ")).join("|"), "true   false| true  false|  dialog true", `${placeName}: how each is marked`);
+			assertEqual(commandNodes[0].textContent, "It is broken", `${placeName}: why it is refused`);
+			assertEqual(commandNodes[0].querySelector("menu-refusal").getClientRects().length, placeNode === headNode ? 0 : 1, `${placeName}: where the reason is shown`);
+		}
+		assertEqual(headNode.firstElementChild.title, "It is broken", "in a head by the pointer");
+		addCommands({ "dim-lamp": { kinds: ["room"] } });
+		assertEqual(entryIds({ kind: "lamp" }), "light-lamp,break-lamp", "a later declaration takes the place");
+		assertThrows(() => addCommands({ "lose-lamp": {} }), /'lose-lamp'.*kinds/, "one that fits nothing");
+		layoutLink.remove();
+	},
+
+	async "a tree folds and opens its branches by a press and by keys, reads one when it is opened, and raises the command of the rest"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), heardPresses = [], treeNode = testPlane.enter(new PlainScreen()).screen.appendChild(el("tree-list"));
+		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => heardPresses.push(`${commandName} ${pressedNode.dataset.arg}`));
+		const hallEntries = [{ id: "lamp", name: "Lamp", command: "pick", argument: "lamp" }, { id: "shelf", name: "Shelf", entries: [{ id: "book", name: "Book" }] }];
+		const topEntries = [{ id: "hall", name: "Hall", count: 2, entries: hallEntries }, { id: "yard", name: "Yard", command: "pick", argument: "yard", hasEntries: true }, { id: "door", name: "Door", command: "pick", argument: "door", isPressed: true }];
+		const askedIds = [], readAnswers = [];
+		const houseTree = new TreeList(treeNode, { label: "House", readEntries: (entryData) => new Promise((readDone, readFailed) => { askedIds.push(entryData.id); readAnswers.push({ readDone, readFailed }); }) });
+		const shownRows = () => [...treeNode.querySelectorAll("tree-row:not([inert])")], shownNames = () => shownRows().map((rowNode) => rowNode.querySelector("b").textContent).join();
+		const rowOf = (rowName) => shownRows().find((rowNode) => rowNode.querySelector("b").textContent === rowName), focusedName = () => document.activeElement.querySelector("b")?.textContent;
+		const pressKey = (keyName) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
+		const describeRow = (rowName) => ["role", "aria-level", "aria-posinset", "aria-setsize", "aria-expanded", "aria-selected"].map((attributeName) => rowOf(rowName).getAttribute(attributeName)).join();
+		const answerRead = async (answerName, answerValue) => { readAnswers.pop()[answerName](answerValue); await new Promise((waitDone) => setTimeout(waitDone)); };
+		try {
+			houseTree.show(topEntries);
+			assertEqual([shownNames(), treeNode.getAttribute("role"), treeNode.getAttribute("aria-label")].join(), "Hall,Yard,Door,tree,House", "at first, folded");
+			assertEqual([describeRow("Hall"), describeRow("Door")].join(" "), "treeitem,1,1,3,false, treeitem,1,3,3,,true", "what a screen reader is told");
+			assertEqual(shownRows().map((rowNode) => rowNode.tabIndex).join(), "-1,-1,0", "Tab comes to the chosen row alone");
+			rowOf("Hall").querySelector("button").click();
+			assertEqual([shownNames(), describeRow("Shelf"), heardPresses.length].join(), "Hall,Lamp,Shelf,Yard,Door,treeitem,2,2,2,false,,0", "a branch with no command opens by a press");
+			assertEqual(rowOf("Lamp").querySelector("button").getBoundingClientRect().left > rowOf("Hall").querySelector("button").getBoundingClientRect().left, true, "what is inside stands further in");
+			rowOf("Lamp").querySelector("button").click();
+			rowOf("Yard").querySelector("button").click();
+			assertEqual([heardPresses.join(), askedIds.length, shownRows().length].join(), "pick lamp,pick yard,0,5", "a press raises the command, and a branch that has one stays as it is");
+			const keptRow = rowOf("Door");
+			rowOf("Yard").querySelector("menu-arrow").click();
+			assertEqual([askedIds.join(), rowOf("Yard").querySelector("button").getAttribute("aria-busy"), heardPresses.length].join(), "yard,true,2", "its arrow opens it, and it is read");
+			await answerRead("readFailed", new Error("No answer"));
+			assertEqual([shownNames(), rowOf("Yard").querySelector("button").hasAttribute("aria-busy")].join(), "Hall,Lamp,Shelf,Yard,No answer,Door,false", "a failure stands in its place");
+			rowOf("No answer").querySelector("button").click();
+			await answerRead("readDone", [{ id: "gate", name: "Gate" }]);
+			assertEqual([askedIds.join(), shownNames(), rowOf("Door") === keptRow, heardPresses.length].join(), "yard,yard,Hall,Lamp,Shelf,Yard,Gate,Door,true,2", "a press on it reads again, and the other rows stay");
+
+			rowOf("Lamp").querySelector("button").focus();
+			assertEqual(document.activeElement === rowOf("Lamp"), true, "the focus of a press goes to the row, where the keys work");
+			rowOf("Hall").focus();
+			assertEqual(shownRows().map((rowNode) => rowNode.tabIndex).join(), "0,-1,-1,-1,-1,-1", "Tab comes to the row that had the focus");
+			const walkedNames = ["ArrowDown", "End", "ArrowDown", "Home", "ArrowUp", "ArrowRight", "ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft", "ArrowLeft"].map((keyName) => { pressKey(keyName); return focusedName(); });
+			assertEqual([walkedNames.join(), shownNames()].join(" "), "Lamp,Door,Door,Hall,Hall,Lamp,Shelf,Shelf,Book,Book,Shelf,Shelf,Hall Hall,Lamp,Shelf,Yard,Gate,Door", "the keys go, open and fold");
+			pressKey("ArrowLeft");
+			assertEqual([shownNames(), focusedName()].join(), "Hall,Yard,Gate,Door,Hall", "folded by a key, the focus stays");
+			pressKey("End");
+			pressKey("Enter");
+			pressKey(" ");
+			assertEqual(heardPresses.slice(2).join(), "pick door,pick door", "Enter and Space press the row");
+			treeNode.style.direction = "rtl";
+			pressKey("Home");
+			pressKey("ArrowLeft");
+			assertEqual(shownNames(), "Hall,Lamp,Shelf,Yard,Gate,Door", "from right to left the arrows change their sides");
+			treeNode.style.direction = "";
+
+			rowOf("Yard").querySelector("menu-arrow").click();
+			rowOf("Yard").querySelector("menu-arrow").click();
+			const lateAnswer = readAnswers.pop();
+			rowOf("Yard").querySelector("menu-arrow").click();
+			rowOf("Yard").querySelector("menu-arrow").click();
+			await answerRead("readDone", [{ id: "pond", name: "Pond" }]);
+			lateAnswer.readDone([{ id: "gate", name: "Gate" }]);
+			await new Promise((waitDone) => setTimeout(waitDone));
+			assertEqual([askedIds.length, shownNames()].join(), "4,Hall,Lamp,Shelf,Yard,Pond,Door", "opened again it is read again, and a late answer is dropped");
+			houseTree.show(topEntries, { isAllOpen: true });
+			assertEqual(shownNames(), "Hall,Lamp,Shelf,Book,Yard,Pond,Door", "all that is at hand, as for a search");
+			houseTree.show(topEntries);
+			assertEqual(shownNames(), "Hall,Lamp,Shelf,Yard,Pond,Door", "and as it was after it");
+			rowOf("Pond").focus();
+			houseTree.show([topEntries[0]]);
+			assertEqual([shownNames(), shownRows().map((rowNode) => rowNode.tabIndex).join()].join(), "Hall,Lamp,Shelf,0,-1,-1", "with the row of the focus gone, Tab comes to the first");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "a conversation follows its end, stays where a person reads, and keeps a text until it is sent"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), talkNode = testPlane.enter(new PlainScreen()).screen.appendChild(el("talk-view", { style: { "block-size": "300px" } }));
+		const sentTexts = [], sendAnswers = [];
+		const houseTalk = new TalkView(talkNode, { label: "House", onSend: (sentText) => new Promise((sendDone, sendFailed) => { sentTexts.push(sentText); sendAnswers.push({ sendDone, sendFailed }); }) });
+		const makeMessage = (messageId, messageParts = {}) => ({ id: messageId, writer: "Ann", moment: "2026-12-29T10:00:00Z", text: `Message ${messageId}\nin two lines`, ...messageParts });
+		const listNode = talkNode.querySelector("talk-list"), fieldNode = talkNode.querySelector("textarea"), sendButton = talkNode.querySelector(".button-send"), newestButton = talkNode.querySelector(".button-newest"), faultNode = talkNode.querySelector("[role='alert']");
+		const isAtEnd = () => listNode.scrollHeight - listNode.scrollTop - listNode.clientHeight < 2;
+		const pressEnter = (keyParts = {}) => fieldNode.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...keyParts }));
+		const typeText = (typedText) => { fieldNode.value = typedText; fieldNode.dispatchEvent(new InputEvent("input", { bubbles: true })); };
+		const waitTurn = () => new Promise((waitDone) => setTimeout(waitDone, 50));
+		const firstMessages = Array.from({ length: 12 }, (emptySlot, messageIndex) => makeMessage(messageIndex));
+		try {
+			houseTalk.show(firstMessages);
+			assertEqual([listNode.getAttribute("role"), listNode.getAttribute("aria-label"), listNode.tabIndex, listNode.children.length, isAtEnd(), newestButton.hidden].join(), "log,House,0,12,true,true", "at first, at its end");
+			assertEqual([listNode.firstElementChild.querySelector("b").textContent, listNode.firstElementChild.querySelector("time") !== null, listNode.firstElementChild.querySelector("talk-text").innerText].join(), "Ann,true,Message 0\nin two lines", "a message");
+			const keptNode = listNode.children[3];
+			houseTalk.show([...firstMessages, makeMessage(12, { isOwn: true, state: "sent" })]);
+			assertEqual([isAtEnd(), listNode.children[3] === keptNode, listNode.lastElementChild.matches(".own"), listNode.lastElementChild.querySelector("i.state").dataset.state].join(), "true,true,true,sent", "at the end it follows, and an own one is told apart");
+			listNode.scrollTop = 40;
+			await waitTurn();
+			const longerTalk = [...firstMessages, makeMessage(12, { isOwn: true, state: "read" }), makeMessage(13), makeMessage(14)];
+			houseTalk.show(longerTalk);
+			assertEqual([listNode.scrollTop, newestButton.hidden, newestButton.querySelector(".count").textContent].join(), "40,false,2", "above the end it stays, and says how many came");
+			newestButton.click();
+			await waitTurn();
+			assertEqual([isAtEnd(), newestButton.hidden].join(), "true,true", "a press leads to the end");
+			listNode.scrollTop = 40;
+			await waitTurn();
+			houseTalk.show([makeMessage("older"), ...longerTalk]);
+			assertEqual([newestButton.hidden, Math.abs(listNode.scrollTop - 40 - listNode.firstElementChild.offsetHeight) < 12].join(), "true,true", "an older one before them is no news, and moves nothing");
+
+			pressEnter();
+			typeText("  ");
+			pressEnter();
+			assertEqual([sentTexts.length, sendButton.getAttribute("aria-disabled")].join(), "0,true", "nothing to send");
+			typeText("Hello\nthere");
+			pressEnter({ shiftKey: true });
+			pressEnter({ isComposing: true });
+			assertEqual([sentTexts.length, sendButton.hasAttribute("aria-disabled")].join(), "0,false", "a new line, and a word still being composed, send nothing");
+			pressEnter();
+			pressEnter();
+			sendButton.click();
+			assertEqual([sentTexts.join("|"), sendButton.getAttribute("aria-busy"), fieldNode.value].join(), "Hello\nthere,true,Hello\nthere", "sent once, and kept while it is on its way");
+			sendAnswers.pop().sendFailed(new Error("No connection"));
+			await waitTurn();
+			assertEqual([fieldNode.value, faultNode.textContent, sendButton.hasAttribute("aria-busy")].join(), "Hello\nthere,No connection,false", "a failure is said, and the text is still there");
+			sendButton.click();
+			typeText("Hello\nthere, and more");
+			sendAnswers.pop().sendDone();
+			await waitTurn();
+			assertEqual([fieldNode.value, faultNode.textContent, isAtEnd()].join(), "Hello\nthere, and more,,true", "what was typed meanwhile stays, and the talk goes to its end");
+			sendButton.click();
+			sendAnswers.pop().sendDone();
+			await waitTurn();
+			assertEqual([fieldNode.value, sentTexts.length, document.activeElement === fieldNode].join(), ",3,true", "a sent text goes, and the focus is on the next");
+			const recordNode = el("talk-view");
+			new TalkView(recordNode, { label: "Record", drawText: (messageData) => el("em", null, messageData.text) }).show([makeMessage(0)]);
+			assertEqual([recordNode.querySelector("textarea"), recordNode.querySelector("em").textContent].join(), ",Message 0\nin two lines", "a talk that is only read has no line to write in, and the application may draw a text");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "a search finds at hand while a person types, asks the rest once the typing rests, and says of each what became of it"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), screenNode = testPlane.enter(new PlainScreen()).screen, heardPresses = [];
+		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => heardPresses.push(`${commandName} ${pressedNode.dataset.arg}`));
+		const inputNode = el("input", { type: "search" }), fieldNode = el("search-field", { "data-i": "search" }, inputNode), listNode = el("index-list");
+		screenNode.append(fieldNode, listNode);
+		let roomNames = ["Hall", "Hall of the guests", "Yard"], rowLine = "Dark";
+		const askedTexts = [], paperAnswers = [], shownTexts = [], makeRow = (rowName) => ({ id: rowName, name: rowName, lines: [rowLine], command: "pick", argument: rowName });
+		const houseFind = new FindBox(fieldNode, listNode, {
+			label: "Find in the house", onText: (shownText) => shownTexts.push(shownText),
+			groups: [
+				{ id: "rooms", label: "Rooms", icon: "open", find: (findText) => roomNames.filter((roomName) => roomName.toLowerCase().includes(findText.toLowerCase())).map(makeRow) },
+				{ id: "papers", label: "Papers", isRemote: true, find: (findText) => new Promise((findDone, findFailed) => { askedTexts.push(findText); paperAnswers.push({ findDone, findFailed }); }) }
+			]
+		});
+		const typeText = (typedText) => { inputNode.value = typedText; inputNode.dispatchEvent(new InputEvent("input", { bubbles: true })); };
+		const shownRows = () => [...listNode.children].filter((rowNode) => !rowNode.inert).map((rowNode) => rowNode.matches("index-header") ? `[${rowNode.querySelector("span").textContent} ${rowNode.querySelector("small")?.textContent ?? ""}${rowNode.getAttribute("aria-busy") ? " busy" : ""}]` : rowNode.className.includes("find-none") ? "none" : rowNode.matches("find-fault") ? `failed ${rowNode.querySelector("span").textContent}` : rowNode.querySelector("b").textContent).join();
+		const waitTime = (milliseconds) => new Promise((waitDone) => setTimeout(waitDone, milliseconds)), clearButton = fieldNode.querySelector(".button-clear"), countNode = fieldNode.querySelector("[role='status']");
+		const pressKey = (keyName) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
+		try {
+			assertEqual([inputNode.getAttribute("aria-label"), listNode.hidden, clearButton.hidden, countNode.textContent].join(), "Find in the house,true,true,", "at rest");
+			typeText("ha");
+			assertEqual([shownRows(), listNode.hidden, clearButton.hidden, countNode.textContent].join(), "[Rooms 2],Hall,Hall of the guests,false,false,2", "what is at hand, at once");
+			await waitTime(400);
+			assertEqual(askedTexts.length, 0, "two letters are too few to ask with");
+			typeText("hal");
+			typeText("hall");
+			assertEqual([askedTexts.length, shownRows()].join(), "0,[Rooms 2],Hall,Hall of the guests,[Papers  busy]", "nothing is asked while the typing goes on");
+			await waitTime(150);
+			assertEqual(askedTexts.length, 0, "nor before the typing has rested");
+			await waitTime(250);
+			assertEqual(askedTexts.join(), "hall", "asked once");
+			paperAnswers[0].findDone({ rows: [makeRow("Plan of the hall")], hasMore: true });
+			await waitTime(0);
+			assertEqual([shownRows(), countNode.textContent].join(), "[Rooms 2],Hall,Hall of the guests,[Papers 1+],Plan of the hall,3+", "answered, and there is more");
+			typeText("hall ");
+			await waitTime(400);
+			assertEqual(askedTexts.length, 1, "a space more is no other search");
+			listNode.querySelector(".tile").click();
+			assertEqual(heardPresses.join(), "pick Hall", "a find raises its command");
+
+			roomNames = ["Hall", "Small hall"];
+			houseFind.refresh();
+			await waitTime(400);
+			assertEqual([shownRows(), askedTexts.length].join(), "[Rooms 2],Hall,Small hall,[Papers 1+],Plan of the hall,1", "what is at hand is looked through again, and nothing is asked");
+			listNode.querySelectorAll("index-header button")[1].click();
+			assertEqual([shownRows(), listNode.querySelector("index-header button").getAttribute("aria-pressed")].join(), "[Papers 1+],Plan of the hall,true", "one kind alone");
+			listNode.querySelector("index-header button").click();
+			assertEqual(shownRows(), "[Rooms 2],Hall,Small hall,[Papers 1+],Plan of the hall", "and all again");
+
+			inputNode.focus();
+			const walkedNames = ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp", "ArrowUp"].map((keyName) => { pressKey(keyName); return document.activeElement === inputNode ? "field" : document.activeElement.querySelector("b").textContent; });
+			assertEqual(walkedNames.join(), "Hall,Small hall,Plan of the hall,Plan of the hall,Small hall,Hall,field", "the arrows go from the field through the finds and back");
+
+			typeText("yard");
+			await waitTime(400);
+			typeText("small");
+			await waitTime(400);
+			paperAnswers[2].findFailed(new Error("No answer"));
+			await waitTime(0);
+			paperAnswers[1].findDone({ rows: [makeRow("Plan of the yard")] });
+			await waitTime(0);
+			assertEqual([shownRows(), countNode.textContent].join(), "[Rooms 1],Small hall,[Papers ],failed No answer,1", "a failure is said, and a late answer dropped");
+			listNode.querySelector("find-fault button").click();
+			assertEqual([askedTexts.join(), shownRows()].join(), "hall,yard,small,small,[Rooms 1],Small hall,[Papers  busy]", "asked again by a press");
+			paperAnswers[3].findDone([]);
+			await waitTime(0);
+			assertEqual(shownRows(), "[Rooms 1],Small hall", "a kind with no find has no head");
+			listNode.querySelector("index-header button").click();
+			typeText("hall of");
+			roomNames = ["Yard"];
+			houseFind.refresh();
+			assertEqual([shownRows(), countNode.textContent].join(), "[Rooms ],none,0", "a chosen kind keeps its head, so there is a way back");
+			listNode.querySelector("index-header button").click();
+			typeText("zzz");
+			assertEqual(shownRows(), "[Papers  busy]", "nothing found is not said while one is still asked");
+			typeText("qq");
+			assertEqual([shownRows(), countNode.textContent].join(), "none,0", "nothing found");
+			clearButton.focus();
+			clearButton.click();
+			assertEqual([inputNode.value, listNode.hidden, document.activeElement === inputNode, clearButton.hidden, countNode.textContent, shownTexts.at(-1) === ""].join(), ",true,true,true,,true", "emptied, and ready for the next");
+			roomNames = ["Hall", "Small hall"];
+			houseFind.find("hall");
+			assertEqual([inputNode.value, shownRows(), shownTexts.at(-1)].join(), "hall,[Rooms 2],Hall,Small hall,[Papers  busy],hall", "words that the application gives");
+			clearButton.click();
+			await waitTime(400);
+			assertEqual(askedTexts.length, 4, "emptied before the typing rested, it asks nothing");
+
+			houseFind.find("hall");
+			rowLine = "Lit";
+			houseFind.refresh();
+			assertEqual([...listNode.querySelectorAll(".tile:not([inert])")].map((tileNode) => tileNode.textContent.includes("Lit")).join(), "true,true", "a find that changed is drawn anew");
+			inputNode.focus();
+			inputNode.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", isComposing: true, bubbles: true, cancelable: true }));
+			assertEqual(document.activeElement === inputNode, true, "an arrow in a word still being composed is its own");
+			await waitTime(400);
+			paperAnswers[4].findFailed(new Error("No answer"));
+			await waitTime(0);
+			typeText("halls");
+			assertEqual(shownRows(), "[Papers  busy]", "new words take the old failure away");
+			typeText("hall");
+			listNode.querySelector("index-header button").click();
+			clearButton.click();
+			typeText("ha");
+			assertEqual(listNode.querySelector("index-header button").getAttribute("aria-pressed"), "false", "the choice of a kind goes with the words");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "a second round adds finds below the first ones, says nothing of a failure, and goes with the words"() {
+		const inputNode = el("input", { type: "search" }), fieldNode = el("search-field", null, inputNode), listNode = el("index-list"), firstAnswers = [], moreAnswers = [], moreCalls = [];
+		const makeRow = (rowName) => ({ id: rowName, name: rowName, command: "pick" }), waitTime = (milliseconds) => new Promise((waitDone) => setTimeout(waitDone, milliseconds));
+		const paperFind = new FindBox(fieldNode, listNode, { label: "Find", groups: [{
+			id: "papers", label: "Papers", isRemote: true,
+			find: (findText) => new Promise((findDone, findFailed) => firstAnswers.push({ findText, findDone, findFailed })),
+			findMore: (findText, firstRows) => new Promise((findDone, findFailed) => { moreCalls.push(`${findText}: ${firstRows.map(({ id: rowId }) => rowId)}`); moreAnswers.push({ findDone, findFailed }); })
+		}] });
+		const shownFinds = () => [...listNode.querySelectorAll(".tile:not([inert]) b")].map((nameNode) => nameNode.textContent).join(), isBusy = () => listNode.querySelector("index-header[aria-busy]") !== null, shownCount = () => fieldNode.querySelector("[role='status']").textContent;
+		document.getElementById("testStage").append(fieldNode, listNode);
+		try {
+			paperFind.find("hall");
+			await waitTime(400);
+			assertEqual(moreCalls.length, 0, "the second round waits for the first answer");
+			firstAnswers[0].findDone([makeRow("Plan"), makeRow("Bill")]);
+			await waitTime(0);
+			assertEqual([moreCalls.join(), shownFinds(), isBusy()].join(), "hall: Plan,Bill,Plan,Bill,false", "the first finds stand, and the search has ended for the person");
+			moreAnswers[0].findDone({ rows: [makeRow("Bill"), makeRow("Letter"), makeRow("Letter")], hasMore: true });
+			await waitTime(0);
+			assertEqual([shownFinds(), shownCount()].join(), "Plan,Bill,Letter,3+", "more stand below, each once");
+
+			paperFind.refresh({ isAskedAnew: true });
+			assertEqual([shownFinds(), isBusy()].join(), ",true", "asked anew, as for another role, what was found goes at once");
+			await waitTime(400);
+			assertEqual(firstAnswers.map(({ findText }) => findText).join(), "hall,hall", "the same words are asked again");
+			firstAnswers[1].findDone([makeRow("Plan")]);
+			await waitTime(0);
+			moreAnswers[1].findFailed(new Error("No model"));
+			await waitTime(0);
+			assertEqual([shownFinds(), listNode.querySelector("find-fault"), shownCount()].join(), "Plan,,1", "a failed second round takes nothing away and says nothing");
+
+			paperFind.find("yard");
+			await waitTime(400);
+			firstAnswers[2].findDone([makeRow("Map")]);
+			await waitTime(0);
+			paperFind.find("pond");
+			moreAnswers[2].findDone([makeRow("Late")]);
+			await waitTime(0);
+			assertEqual([shownFinds(), isBusy()].join(), "Map,true", "a second answer to words that have changed is dropped");
+			await waitTime(400);
+			firstAnswers[3].findFailed(new Error("No answer"));
+			await waitTime(0);
+			assertEqual(moreCalls.length, 3, "where the first round failed there is no second");
+			paperFind.find("lake");
+			await waitTime(400);
+			firstAnswers[4].findDone([]);
+			await waitTime(0);
+			moreAnswers[3].findDone([makeRow("Shore")]);
+			await waitTime(0);
+			assertEqual([moreCalls.at(-1), shownFinds(), listNode.querySelector(".find-none:not([inert])")].join(), "lake: ,Shore,", "a first round that found nothing has a second one too");
+		} finally {
+			fieldNode.remove();
+			listNode.remove();
+		}
+	},
+
+	async "a button opens its menu in a panel, which closes by a choice, a press beside it, Escape and the button itself"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), screenNode = testPlane.enter(new PlainScreen()).screen, heardPresses = [];
+		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => heardPresses.push([commandName, pressedNode.dataset.arg, document.activeElement === lampButton].join(" ")));
+		let askedCount = 0;
+		const lampButton = menuButton("show-more", () => { askedCount += 1; return [[{ id: "light", argument: "hall", label: "Light" }, { id: "break", label: "Break", refusal: "Not now" }], [{ id: "colour", label: "Colour", entries: () => [{ id: "red", label: "Red" }] }]]; });
+		const besideNode = el("button", null, "beside");
+		screenNode.append(lampButton, besideNode);
+		const panelNode = () => testPlane.element.querySelector("drop-panel:not([inert])"), entryNode = (entryText) => [...panelNode().querySelectorAll("button")].find((buttonNode) => buttonNode.textContent.startsWith(entryText));
+		const pressAt = (pressedNode) => { pressedNode.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); pressedNode.click(); };
+		const isOpen = () => [panelNode() !== null, lampButton.getAttribute("aria-expanded")].join();
+		try {
+			assertEqual([isOpen(), askedCount].join(), "false,false,0", "at rest");
+			const arrowCount = (buttonNode) => buttonNode.querySelector("menu-arrow").getClientRects().length;
+			assertEqual([arrowCount(lampButton), arrowCount(screenNode.appendChild(el("header-side", null, menuButton("show-more", () => []))).firstChild)].join(), "1,0", "an arrow beside the word, and none in a head");
+			pressAt(lampButton);
+			assertEqual([isOpen(), panelNode().matches(":popover-open"), document.activeElement === entryNode("Light")].join(), "true,true,true,true", "opened over everything, with the focus on the first entry");
+			document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+			assertEqual(document.activeElement === entryNode("Break"), true, "an arrow goes on");
+			pressAt(entryNode("Break"));
+			pressAt(entryNode("Colour"));
+			assertEqual([isOpen(), entryNode("Red") !== undefined, heardPresses.length].join(), "true,true,true,0", "a refused entry and a branch leave it open");
+			pressAt(entryNode("Light"));
+			assertEqual([isOpen(), heardPresses.join()].join(), "false,false,light hall true", "a choice is raised, with the focus back on the button");
+			for (const [closingName, closingAct] of [["the button", () => pressAt(lampButton)], ["a press beside it", () => pressAt(besideNode)], ["the focus gone elsewhere", () => besideNode.focus()], ["Escape", () => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))]]) {
+				pressAt(lampButton);
+				assertEqual(isOpen(), "true,true", `open before ${closingName}`);
+				closingAct();
+				assertEqual(isOpen(), "false,false", closingName);
+			}
+			assertEqual(heardPresses.length, 1, "Escape is taken by the panel alone");
+			assertEqual(testPlane.element.querySelector("drop-panel"), null, "nothing is left in the page");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "a panel stands under its thing, or over it where there is more room, and inside the window"() {
+		const layoutLink = await addLayout(), { clientWidth, clientHeight } = document.documentElement;
+		const placeOf = (anchorStyle, contentHeight, panelOptions) => {
+			const anchorNode = testStage.appendChild(el("button", { style: { position: "fixed", width: "40px", height: "20px", ...anchorStyle } }));
+			const closePanel = openPanel(anchorNode, el("div", { style: { width: "200px", height: `${contentHeight}px` } }), panelOptions);
+			const panelBox = testStage.querySelector("drop-panel:not([inert])").getBoundingClientRect(), anchorBox = anchorNode.getBoundingClientRect();
+			closePanel();
+			return { isUnder: panelBox.top >= anchorBox.bottom, isOver: panelBox.bottom <= anchorBox.top + .01, isInside: panelBox.top >= 0 && panelBox.left >= 0 && panelBox.right <= clientWidth + .01 && panelBox.bottom <= clientHeight + .01, atStart: panelBox.left === anchorBox.left, atEnd: Math.abs(panelBox.right - anchorBox.right) < .1 };
+		};
+		const namesOf = (placeData) => Object.keys(placeData).filter((placeName) => placeData[placeName]).join();
+		try {
+			assertEqual(namesOf(placeOf({ top: "100px", left: "100px" }, 100)), "isUnder,isInside,atStart", "under");
+			assertEqual(namesOf(placeOf({ bottom: "10px", left: "100px" }, 100)), "isOver,isInside,atStart", "over");
+			assertEqual(namesOf(placeOf({ top: "100px", right: "0" }, 100)), "isUnder,isInside,atEnd", "at the edge");
+			assertEqual(namesOf(placeOf({ top: "100px", left: "100px" }, 5000)), "isUnder,isInside,atStart", "a long one scrolls inside");
+			assertEqual(namesOf(placeOf({ bottom: "100px", left: "100px" }, 5000)), "isOver,isInside,atStart", "also over its thing");
+			const closeText = openPanel(testStage.appendChild(el("button", { style: { position: "fixed", top: "100px", right: "0" } })), el("p", null, "word ".repeat(40))), textPanel = testStage.querySelector("drop-panel:not([inert])"), textWidth = textPanel.offsetWidth;
+			// as it stands after the window became narrower
+			textPanel.style.left = `${clientWidth - 100}px`;
+			assertEqual(textPanel.offsetWidth < textWidth, true, "a text is squeezed by the edge");
+			window.dispatchEvent(new Event("resize"));
+			assertEqual(textPanel.offsetWidth, textWidth, "and takes its width again");
+			closeText();
+			testStage.dir = "rtl";
+			assertEqual(namesOf(placeOf({ top: "100px", left: "400px" }, 100)), "isUnder,isInside,atEnd", "from right to left");
+			testStage.removeAttribute("dir");
+			const hintButton = testStage.appendChild(el("button")), closeHint = openPanel(hintButton, el("p", null, "A hint"), { isStaying: true });
+			window.dispatchEvent(new PointerEvent("pointerdown"));
+			testStage.appendChild(el("button")).focus();
+			assertEqual(testStage.querySelector("drop-panel:not([inert])") !== null, true, "one that stays is closed by its button alone");
+			closeHint();
+			assertEqual(testStage.querySelector("drop-panel:not([inert])"), null, "or by the one who opened it");
+		} finally {
+			testStage.removeAttribute("dir");
+			layoutLink.remove();
+		}
+	},
+
+	"the application is told of each open window, which one is in sight, and when one is let go"() {
+		const testPlane = createPlane(), hallScreen = Object.assign(new PlainScreen(), { isKept: true }), gardenScreen = Object.assign(new PlainScreen(), { isKept: true }), toldLists = [];
+		const namesOf = (openWindows) => openWindows.map(({ screen: openScreen, isShown }) => `${openScreen === hallScreen ? "hall" : "garden"}${isShown ? "+" : ""}`).join(" ");
+		testPlane.onWindows(({ detail: windowDetail }) => toldLists.push(namesOf(windowDetail.windows)));
+		const toldBy = (windowStep) => {
+			toldLists.length = 0;
+			windowStep();
+			return `${toldLists.join("|")}/${namesOf(testPlane.windows)}`;
+		};
+		assertEqual(toldBy(() => testPlane.enter(new PlainScreen())), "/", "a screen that is not kept is no window");
+		assertEqual(toldBy(() => testPlane.enter(hallScreen)), "hall+/hall+", "opened");
+		assertEqual(toldBy(() => testPlane.enter(gardenScreen)), "hall garden+/hall garden+", "a second one over it");
+		assertEqual(toldBy(() => testPlane.enter(hallScreen)), "hall+ garden/hall+ garden", "the first one back, in its place");
+		assertEqual(toldBy(() => testPlane.enter(hallScreen)), "/hall+ garden", "the same one again tells nothing");
+		assertEqual(toldBy(() => testPlane.enter(new ScreenModal(pageTemplates))), "/hall+ garden", "a box over it hides no window");
+		testPlane.closeModal();
+		assertEqual(toldBy(() => testPlane.enter(new PlainScreen())), "hall garden/hall garden", "minimised");
+		assertEqual(toldBy(() => gardenScreen.release()), "hall/hall", "let go out of sight");
+		testPlane.enter(hallScreen);
+		assertEqual(toldBy(() => hallScreen.release()), "/", "let go in sight");
+		assertEqual(toldLists.length, 1, "told that none is left");
+		assertEqual(toldBy(() => testPlane.enter(new PlainScreen())), "/", "and left without a word");
+	},
+
 	async "a kept screen stays as it was left while others are shown, its frame included, and goes when it is let go"() {
 		const layoutLink = await addLayout(), testPlane = createPlane(), keptScreen = new PlainScreen(), frameNode = el("iframe", { srcdoc: '<body style="height:4000px"><input>' });
 		keptScreen.isKept = true;
@@ -195,7 +699,7 @@ const testCases = {
 	"one set of buttons: the name alone gives the icon, wherever the button stands"() {
 		assertEqual(buttonNode("cancel", "close").outerHTML, '<button type="button" class="button-cancel" data-i="close" mlt-click="close"></button>', "a button");
 		assertEqual(buttonNode("ok", "take", { argument: "h/1", look: "main", isPressed: true }).outerHTML, '<button type="button" class="button-ok main" data-i="check" data-arg="h/1" mlt-click="take" aria-pressed="true"></button>', "with all it can have");
-		assertEqual(["ok", "confirm", "cancel", "close", "back", "menu", "copy", "clear", "retry", "refresh", "add", "remove", "show-more", "open", "open-tab", "open-address"].filter((buttonName) => !buttonIcon(buttonName)).join(), "", "those the library brings");
+		assertEqual(["ok", "confirm", "cancel", "close", "back", "menu", "copy", "clear", "retry", "refresh", "add", "remove", "show-more", "open", "open-tab"].filter((buttonName) => !buttonIcon(buttonName)).join(), "", "those the library brings");
 		addButtons({ lamp: ["test-oil", "test-dim"], stop: ["test-dim"] });
 		assertEqual(`${buttonIcon("test-oil")} ${buttonIcon("test-dim")} ${buttonIcon("test-gone")}`, "lamp stop undefined", "an application adds its own, and the last word counts");
 	},
@@ -214,10 +718,19 @@ const testCases = {
 
 	"what opens an item is the same in every menu, and only what is possible"() {
 		const entryIds = (openOptions) => openEntries({ argument: "lamps/h", ...openOptions }).map((entryData) => `${entryData.id} ${entryData.argument}`).join();
-		assertEqual(entryIds({ isOpenable: true, address: "https://example.org/h" }), "open lamps/h,open-tab lamps/h,open-address lamps/h", "opened here and beside");
+		assertEqual(entryIds({ isOpenable: true, address: "https://example.org/h" }), "open lamps/h,open-tab lamps/h", "opened here and beside");
 		assertEqual(entryIds({ isOpenable: true }), "open lamps/h", "no address");
-		assertEqual(entryIds({ address: "https://example.org/h" }), "open-tab lamps/h,open-address lamps/h", "only beside");
+		assertEqual(entryIds({ address: "https://example.org/h" }), "open-tab lamps/h", "only beside");
 		assertEqual(entryIds({}), "", "nothing to open");
+		assertEqual(entryIds({ address: true }), "open-tab lamps/h", "an address that the service makes on request");
+		assertEqual(entryIds({ isOpenable: true, address: "mailto:lamp@example.org" }), "open lamps/h,open-address lamps/h", "an address that no tab can open is shown, and never both");
+	},
+	async "every button of the library has its words, in a button and in a menu"() {
+		const sourceTexts = await Promise.all(["mlt261/buttons.js", "mlt261/mlt-lang-en.css", "mlt261-forms/mlt-forms-lang-en.css"].map(async (fileName) => (await fetch(`../src/${fileName}`)).text()));
+		const buttonNames = [...sourceTexts[0].match(/\naddButtons\(\{([^}]*)\}/u)[1].matchAll(/"([a-z-]+)"/gu)].map(([, buttonName]) => buttonName);
+		assertEqual([buttonNames.includes("open-tab"), buttonNames.includes("open-address")].join(), "true,true", "both ways to an address are in the set");
+		assertEqual(buttonNames.filter((buttonName) => !new RegExp(`button\\.button-${buttonName}\\b(?!-)`, "u").test(sourceTexts[1] + sourceTexts[2])).join(), "", "a button with no words");
+		assertEqual(["open", "open-tab", "open-address"].filter((entryName) => !new RegExp(`\\.menu-${entryName}\\b(?!-)`, "u").test(sourceTexts[1])).join(), "", "an entry with no words");
 	},
 
 	"a link is the same element for a text and for a copy, and a refused scheme is a text"() {
@@ -418,6 +931,115 @@ const testCases = {
 		}
 	},
 
+	async "a value of the kind elapsed counts on by itself, up from a moment behind and down to one ahead"() {
+		const nativeNow = Date.now, startTime = 1770000000, countNode = (momentValue) => testStage.appendChild(valueNode(momentValue, { kind: "elapsed" }));
+		let nowTime = startTime;
+		Date.now = () => nowTime * 1000;
+		try {
+			const [pastNode, dueNode] = [countNode(startTime - 58), countNode({ time: startTime + 61 })], readNodes = () => [pastNode, dueNode].map((timeNode) => `${timeNode.textContent}${timeNode.classList.contains("to-come") ? " to come" : ""}`).join();
+			assertEqual([readNodes(), pastNode.localName, pastNode.getAttribute("datetime"), pastNode.title.length > 0].join(), `58 sec,1 min 1 sec to come,time,${new Date((startTime - 58) * 1000).toISOString()},true`, "at first");
+			nowTime += 2;
+			await new Promise((longWait) => setTimeout(longWait, 1100));
+			assertEqual(readNodes(), "1 min,59 sec to come", "later");
+			pastNode.remove();
+			nowTime += 60;
+			await new Promise((longWait) => setTimeout(longWait, 1100));
+			assertEqual(readNodes(), "1 min,1 sec", "one that left the page counts no more, and one that is over counts up");
+			assertEqual(testStage.appendChild(el("p", null, valueNode("soon", { kind: "elapsed" }))).textContent, "soon", "no moment");
+		} finally {
+			Date.now = nativeNow;
+		}
+	},
+
+	async "the frame of a page says that it waits, until the page is there"() {
+		const madeFrame = frameNode("https://rig.example/", "Rig"), innerFrame = madeFrame.firstElementChild;
+		assertEqual([innerFrame.getAttribute("src"), innerFrame.title, madeFrame.getAttribute("aria-busy"), madeFrame.dataset.i].join(), "https://rig.example/,Rig,true,connect", "at first");
+		innerFrame.dispatchEvent(new Event("load"));
+		assertEqual(madeFrame.hasAttribute("aria-busy"), false, "once it is there");
+		assertEqual(frameNode("javascript:alert(1)", "Bad").firstElementChild.hasAttribute("src"), false, "an address that nothing loads");
+	},
+
+	async "motion: a box grows and shrinks, and a screen fades in over the one that stays until then"() {
+		const layoutLink = await addLayout(), motionNode = forceMotion(layoutLink), testPlane = createPlane();
+		try {
+			const hallScreen = testPlane.enter(new PlainScreen());
+			await finishMotion();
+			const boxScreen = testPlane.enter(new ScreenModal(pageTemplates));
+			assertEqual([movesOf(boxScreen.screen), movesOf(boxScreen.blocker.screen)].join(), "mlt-grow,mlt-appear", "a box that opens");
+			await finishMotion();
+			assertEqual([movesOf(boxScreen.screen), boxScreen.screen.classList.contains("ui-appear")].join(), ",false", "and stands");
+			testPlane.closeModal();
+			assertEqual([movesOf(boxScreen.screen), boxScreen.screen.isConnected].join(), "mlt-shrink,true", "a box that closes");
+			await finishMotion();
+			assertEqual([boxScreen.screen.isConnected, movesOf(hallScreen.screen)].join(), "false,", "and is gone, with the screen below at rest");
+			const keptScreen = testPlane.enter(Object.assign(new PlainScreen(), { isKept: true })), placeOf = (shownScreen) => Number(getComputedStyle(shownScreen.screen).zIndex);
+			assertEqual([movesOf(hallScreen.screen), movesOf(keptScreen.screen), placeOf(keptScreen) > placeOf(hallScreen)].join(), "mlt-stay,mlt-appear,true", "a screen over another");
+			await finishMotion();
+			assertEqual(hallScreen.screen.isConnected, false, "the old one goes");
+			testPlane.openState("connecting");
+			assertEqual([movesOf(keptScreen.screen), keptScreen.screen.getClientRects().length].join(), "mlt-stay,1", "a kept one stays as well");
+			await finishMotion();
+			assertEqual([keptScreen.screen.isConnected, keptScreen.screen.getClientRects().length].join(), "true,0", "and is then out of sight");
+			const waitScreen = testPlane.view;
+			testPlane.enter(keptScreen);
+			assertEqual(movesOf(keptScreen.screen), "mlt-appear", "it comes back as one that comes");
+			await finishMotion();
+			assertEqual(waitScreen.screen.isConnected, false, "a picture that turns without end holds no screen");
+			testPlane.enter(new PlainScreen());
+			testPlane.enter(keptScreen);
+			assertEqual(movesOf(keptScreen.screen), "mlt-appear", "back while it still goes");
+			await finishMotion();
+			assertEqual([keptScreen.screen.getClientRects().length, keptScreen.screen.className.includes("ui-")].join(), "1,false", "back before it was gone");
+		} finally {
+			motionNode.remove();
+			layoutLink.remove();
+		}
+	},
+
+	async "motion: a row comes, goes and lights up, but not the first time and not many at once"() {
+		const layoutLink = await addLayout(), motionNode = forceMotion(layoutLink), listNode = testStage.appendChild(el("index-list"));
+		const drawRows = (...rowTexts) => {
+			syncList(listNode, rowTexts.map((rowText) => ({ id: rowText[0], rowText })), { stamp: ({ rowText }) => rowText, build: ({ rowText }) => el("button", { class: "tile" }, rowText) });
+			return [...listNode.children].map((rowNode) => `${rowNode.textContent}:${movesOf(rowNode).replace("mlt-row-", "")}${rowNode.inert ? "!" : ""}`).join(" ");
+		};
+		try {
+			assertEqual(drawRows("a", "b"), "a: b:", "the first time");
+			assertEqual(drawRows("a", "c", "b"), "a: c:in b:", "one comes");
+			await finishMotion();
+			assertEqual(drawRows("a", "c2", "b"), "a: c2:light b:", "one changes");
+			await finishMotion();
+			assertEqual(drawRows("a", "b"), "a: c2:out! b:", "one goes, and cannot be pressed");
+			assertEqual(drawRows("a", "c", "b"), "a: c2:out! c:in b:", "and comes again meanwhile");
+			await finishMotion();
+			assertEqual(drawRows("a", "c", "b"), "a: c: b:", "and all is at rest");
+			assertEqual(drawRows(..."abcdefghijklmnopqrstuvwxyz").replaceAll(/[a-z]:( |$)/gu, ""), "", "many at once");
+			assertEqual(drawRows("a").trim(), "a:", "many that go");
+			motionNode.remove();
+			assertEqual([drawRows("b"), drawRows("b2")].join(), "b:,b2:", "with less motion all is done at once");
+		} finally {
+			motionNode.remove();
+			layoutLink.remove();
+		}
+	},
+
+	async "styles: the chosen item is lifted, and the others are dimmed where an open pane leaves little of the list"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), [chosenNode, otherNode] = ["true", "false"].map((isPressed) => el("button", { class: "tile", "aria-pressed": isPressed }));
+		try {
+			assertEqual(givenStyle(wantedMotion(layoutLink.sheet), chosenNode, "transform")?.transform, "translate(-0.07em, -0.07em)", "lifted");
+			testPlane.element.append(el("screen", null, el("index-list", null, chosenNode, otherNode)), el("context-screen"));
+			const readShades = (planeWidth, isOpen) => {
+				testPlane.element.style.inlineSize = planeWidth;
+				testPlane.element.lastElementChild.classList.toggle("-lt-open", isOpen);
+				return [chosenNode, otherNode].map((tileNode) => getComputedStyle(tileNode).opacity).join();
+			};
+			assertEqual([readShades("300px", false), readShades("300px", true), readShades("60rem", true)].join("|"), "1,1|1,0.5|1,1", "narrow and closed, narrow and open, wide and open");
+			chosenNode.setAttribute("aria-pressed", "false");
+			assertEqual(readShades("300px", true), "1,1", "with none chosen");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	async "styles: a box and the dimmed layer open in 155ms and close in 175ms"() {
 		const layoutLink = await addLayout();
 		try {
@@ -467,7 +1089,7 @@ const testCases = {
 		}
 	},
 
-	async "styles: a section, its entries, a card and a tile unfold, over 155ms"() {
+	async "styles: a section, its entries and a card unfold, over 155ms"() {
 		const layoutLink = await addLayout();
 		try {
 			const wantedRules = wantedMotion(layoutLink.sheet);
@@ -476,7 +1098,7 @@ const testCases = {
 				const easedStyle = givenStyle(wantedRules, testedNode, "transitionDuration");
 				assertEqual([easedStyle?.transitionProperty, milliSeconds(easedStyle?.transitionDuration)].join(), "transform, opacity,155,155", testedNode.localName);
 			}
-			for (const [testedNode, startTransform] of [[el("menu-section"), "translateX(2em)"], [el("menu-entries"), "translateY(-0.8em)"], [el("div", { class: "card" }), "translateY(0.8em)"], [el("button", { class: "tile" }), "scale(0.94)"]]) {
+			for (const [testedNode, startTransform] of [[el("menu-section"), "translateX(2em)"], [el("menu-entries"), "translateY(-0.8em)"], [el("div", { class: "card" }), "translateY(0.8em)"]]) {
 				assertEqual([givenStyle(startRules, testedNode, "transform")?.transform, givenStyle(startRules, testedNode, "opacity")?.opacity].join(), `${startTransform},0`, `where ${testedNode.localName} starts`);
 			}
 		} finally {
@@ -833,6 +1455,27 @@ const testCases = {
 		assertEqual([document.activeElement === key("account/leave"), hostNode.scrollTop].join(), "true,30", "focus and scroll");
 	},
 
+	"menu: the pane starts at its top for a new subject, and keeps its place for the same one"() {
+		const menuList = TWO_MENUS();
+		menuList[2].subject = "s1";
+		const { menu, hostNode } = createMenu(menuList);
+		hostNode.style.cssText = "display:block;block-size:10px;line-height:60px;overflow:auto";
+		const placeAfter = (changeMenus) => {
+			hostNode.scrollTop = 30;
+			changeMenus();
+			menu.draw();
+			return hostNode.scrollTop;
+		};
+		assertEqual(placeAfter(() => { menuList[2].label = "Renamed"; }), 30, "the same subject under another name");
+		assertEqual(placeAfter(() => { menuList[2].subject = "s2"; }), 0, "another subject that reads the same");
+		assertEqual(placeAfter(() => { menuList[2].subject = "s3"; menuList[2].label = "Other"; }), 0, "another subject");
+		assertEqual(placeAfter(() => { menuList.unshift({ id: "window", blocks: [[{ id: "close" }]] }); }), 30, "a menu of no subject before it");
+		assertEqual(placeAfter(() => { menuList.push({ id: "group", subject: "g1", blocks: [[{ id: "close" }]] }); }), 0, "one subject more");
+		assertEqual(placeAfter(() => { menuList.pop(); }), 30, "one subject less");
+		menu.openCard(() => ({ id: "card", subject: "c1", blocks: [[{ id: "a" }, { id: "b" }, { id: "c" }]] }));
+		assertEqual(placeAfter(() => menu.back()), 30, "the way back from a card");
+	},
+
 	"menu: a redraw keeps every element that stands for the same thing"() {
 		const menuList = TWO_MENUS();
 		const { menu, hostNode, key } = createMenu(menuList);
@@ -903,6 +1546,35 @@ const testCases = {
 				assertEqual(Math.round(paneBox[wantedSide]), Math.round(planeBox[wantedSide]), `${checkedCase}: the edge of the pane at the ${wantedSide}`);
 				assertEqual(Math.round(parseFloat(screenStyle[wantedSide === "left" ? "paddingLeft" : "paddingRight"])), Math.round(paneBox.width), `${checkedCase}: the room the screen leaves`);
 				assertEqual(parseFloat(screenStyle[wantedSide === "left" ? "paddingRight" : "paddingLeft"]), 0, `${checkedCase}: the other side`);
+			}
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "styles: what stands at the edge of the display leaves room for its notch"() {
+		const layoutLink = await addLayout();
+		const [headNode, bodyNode, paneBody] = ["screen-head", "screen-body", "context-body"].map((nodeName) => el(nodeName, null, "text"));
+		const paneElement = el("context-screen", null, paneBody), planeElement = el("plane", null, el("screen", null, headNode, bodyNode), paneElement);
+		testStage.append(planeElement);
+		planeElement.style.setProperty("--lt-safe-left", "30px");
+		planeElement.style.setProperty("--lt-safe-right", "50px");
+		const sidesOf = (sideNode, ownRoom = 0) => {
+			const { paddingLeft, paddingRight } = getComputedStyle(sideNode);
+			return [paddingLeft, paddingRight].map((sideText) => Math.round(parseFloat(sideText) - ownRoom)).join(" ");
+		};
+		try {
+			const sideCases = [["ltr", "", "30 0", "0 50"], ["ltr", "1", "0 50", "30 0"], ["rtl", "", "0 50", "30 0"], ["rtl", "1", "30 0", "0 50"]];
+			for (const [textDirection, paneStart, screenSides, paneSides] of sideCases) {
+				planeElement.dir = textDirection;
+				planeElement.style.setProperty("--lt-pane-start", paneStart);
+				for (const isOpen of [false, true]) {
+					paneElement.classList.toggle("-lt-open", isOpen);
+					const checkedCase = `${textDirection} "${paneStart}" ${isOpen ? "open" : "closed"}`;
+					assertEqual(sidesOf(bodyNode), isOpen ? screenSides : "30 50", `${checkedCase}: the body of the screen`);
+					assertEqual(sidesOf(headNode, parseFloat(getComputedStyle(headNode).paddingTop)), isOpen ? screenSides : "30 50", `${checkedCase}: the head of the screen`);
+				}
+				assertEqual(sidesOf(paneBody), paneSides, `${textDirection} "${paneStart}": the pane`);
 			}
 		} finally {
 			layoutLink.remove();

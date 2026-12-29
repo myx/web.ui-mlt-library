@@ -1,9 +1,9 @@
 // Runs in forms.html. A test passes when its function returns, and fails when it throws.
 
-import { Plane, TemplateSet, el } from "../src/mlt261/index.js";
+import { Plane, TemplateSet, buttonNode, el, itemNode } from "../src/mlt261/index.js";
 import { ScreenModal } from "../src/mlt261/screens.js";
 
-const { Form, basicDialogs, foldText } = await import(
+const { Form, addFieldKinds, addForms, basicDialogs, foldText } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-forms"}/index.js`
 );
 
@@ -184,20 +184,53 @@ const testCases = {
 	async "every basic dialog is drawn by its ID alone, with its kind, its fields and its commands"() {
 		const { plane, box, partsOf } = createDialogs();
 		const wantedDialogs = {
-			"message": ["info", [], []], "error": ["error", [], []], "confirm": [undefined, [], ["confirm"]], "ask-value": [undefined, [], ["ok"]], "link": [undefined, [], []],
+			"message": ["info", [], []], "error": ["error", [], []], "confirm": [undefined, [], ["confirm"]], "ask-value": [undefined, [], ["ok"]], "link": [undefined, [], []], "link-blocked": [undefined, [], []],
 			"leave": ["alert", [], ["leave"]], "sign-in-ways": [undefined, [], []], "sign-in-address": [undefined, ["address"], ["sign-in"]], "sign-in-code": [undefined, ["code"], ["sign-in"]],
 			"sign-in-password": [undefined, ["address", "password"], ["sign-in"]], "new-version": ["info", [], ["new-version"]], "install": [undefined, [], []],
 			"offline": ["alert", [], ["retry"]], "connecting": ["info", [], []], "expired": ["alert", [], ["sign-in"]], "refused": ["error", [], []], "obsolete": ["alert", [], ["refresh"]]
 		};
 		for (const [dialogId, wantedParts] of Object.entries(wantedDialogs)) {
 			plane.openDialog(dialogId);
-			assertEqual(partsOf(), wantedParts, dialogId);
+			assertEqual([box().querySelector("header-body > b").className, ...partsOf()], [`dialog-${dialogId}`, ...wantedParts], dialogId);
 			assertEqual(getComputedStyle(box().querySelector("header-body > b"), "::before").content.length > 4, true, `the title of ${dialogId}`);
 		}
 		plane.openDialog("confirm-word", { word: "hall" });
 		await nextTurn();
 		assertEqual([partsOf()[2], box().querySelector("form-review label") !== null], [["confirm"], true], "confirm-word");
 		assertEqual([...document.querySelectorAll("modal-screen:not([inert])")].length, 1, "one box at a time");
+	},
+	async "every button and every basic dialog has its picture from the library, and a button its words beside it"() {
+		const { plane, box } = createDialogs();
+		const pictureOf = (pictureNode) => getComputedStyle(pictureNode, "::before").maskImage.match(/^url\("(.*)"\)$/u)?.[1];
+		const sourceTexts = await Promise.all(["mlt261/buttons.js", "mlt261-forms/dialogs.js"].map(async (fileName) => (await fetch(`../src/${fileName}`)).text()));
+		const rowNode = plane.element.querySelector("screen").appendChild(el("view-commands", null, [...sourceTexts[0].match(/\naddButtons\(\{([^}]*)\}/u)[1].matchAll(/"([a-z-]+)"/gu)].map(([, buttonName]) => buttonNode(buttonName, "none"))));
+		assertEqual([...rowNode.children].filter((shownButton) => getComputedStyle(shownButton, "::before").content !== '""' || getComputedStyle(shownButton, "::after").content.length < 4).map((shownButton) => shownButton.className), [], "a button with no words after its picture");
+		const pictureAddresses = [...rowNode.children].map((shownButton) => pictureOf(shownButton) ?? shownButton.className);
+		for (const [, dialogId] of sourceTexts[1].match(/\nconst BASIC_DIALOGS = \{([^;]*)\};/u)[1].matchAll(/\n\t"([a-z-]+)"/gu)) {
+			plane.openDialog(dialogId, { word: "hall" });
+			pictureAddresses.push(pictureOf(box().querySelector("view-image") ?? box()) ?? dialogId);
+		}
+		const goneAddresses = await Promise.all([...new Set(pictureAddresses)].map(async (pictureAddress) => (await (await fetch(pictureAddress)).text()).startsWith("<svg ") ? null : pictureAddress));
+		assertEqual(goneAddresses.filter(Boolean), ["install"], "pictures that are not there; the install of this page has a template with no picture");
+		assertEqual(new Set(["open", "open-tab", "open-address"].map((buttonName) => pictureOf(rowNode.querySelector(`.button-${buttonName}`)))).size, 3, "three ways to open, three pictures");
+		rowNode.firstChild.dataset.i = "unknown";
+		assertEqual([pictureOf(rowNode.firstChild), getComputedStyle(rowNode.firstChild, "::before").maskImage.includes("gradient")], [undefined, true], "an unknown picture is empty room, and no filled square");
+	},
+	"a box stands in the middle of its plane, with a small picture above the text"() {
+		const { plane, box } = createDialogs();
+		plane.element.style.cssText = "position: fixed; inset: 0;";
+		plane.openDialog("confirm", { text: "Stop the lamp?" });
+		const [planeRect, boxRect, pictureRect, textRect] = [plane.element, box(), box().querySelector("view-image"), box().querySelector("view-text")].map((shownNode) => shownNode.getBoundingClientRect());
+		assertEqual([Math.abs(boxRect.left - planeRect.left - planeRect.right + boxRect.right) <= 1, Math.abs(boxRect.top - planeRect.top - planeRect.bottom + boxRect.bottom) <= 1, boxRect.height < planeRect.height / 2 + 100], [true, true, true], "in the middle, and as high as what is in it");
+		assertEqual([Math.round(pictureRect.width / parseFloat(getComputedStyle(box()).fontSize)), pictureRect.bottom <= textRect.top + 1], [5, true], "the picture, in letters of the box");
+	},
+	"an item has its picture at the side of its lines, in a list and in a pane"() {
+		const lampItem = { icon: "key", name: "Hall", lines: ["since May"], state: "on" };
+		const placeNode = testStage.appendChild(el("div", { style: "inline-size: 300px" }, el("index-list", null, itemNode({ ...lampItem, command: "pick" })), itemNode(lampItem)));
+		for (const shownNode of [placeNode.querySelector(".tile"), placeNode.querySelector("pane-block")]) {
+			const [itemRect, nameRect, lineRect] = [shownNode, shownNode.querySelector("b"), shownNode.querySelector("span")].map((partNode) => partNode.getBoundingClientRect());
+			assertEqual([nameRect.left - itemRect.left > 32, nameRect.left === lineRect.left, lineRect.top >= nameRect.bottom - 1, itemRect.width > 250], [true, true, true, true], shownNode.localName);
+		}
 	},
 	async "a dialog gives the command and the values, and nothing where it was closed"() {
 		const { plane, box, press } = createDialogs();
@@ -249,6 +282,47 @@ const testCases = {
 		assertEqual([plane.view.isTouched, box().querySelector("input").value], [true, "x"], "it stays");
 		press(".button-cancel");
 		assertEqual([await boxAnswer, box()], [undefined, null], "closed by its button");
+	},
+	async "a box with something typed asks before Escape, its head or a press beside it closes it"() {
+		const { plane, box, press } = createDialogs();
+		const pressEscape = () => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+		const closingPresses = { "Escape": pressEscape, "the head": () => press(".button-close"), "beside it": () => plane.element.querySelector("modal-plane").click() };
+		const isAsked = () => box().querySelector("view-text.leave") !== null;
+		const areCommandsShown = () => getComputedStyle(box().querySelector("form-commands")).display !== "none";
+		let finishSend;
+		const openTyped = () => {
+			const boxAnswer = plane.openDialog("ask-value", { fields: [{ name: "first", kind: "text" }, { name: "second", kind: "text" }], send: () => new Promise((resolveSend) => { finishSend = resolveSend; }) });
+			const secondInput = box().querySelectorAll("input")[1];
+			secondInput.focus();
+			secondInput.value = "x";
+			secondInput.dispatchEvent(new Event("input", { bubbles: true }));
+			return { boxAnswer, secondInput };
+		};
+		for (const [pressName, closingPress] of Object.entries(closingPresses)) {
+			const { boxAnswer, secondInput } = openTyped();
+			closingPress();
+			assertEqual([isAsked(), areCommandsShown(), document.activeElement.matches(".button-back"), box().querySelector(".leave").getAttribute("role")], [true, false, true, "alert"], `${pressName} asks`);
+			press("button.button-back");
+			assertEqual([isAsked(), areCommandsShown(), secondInput.value], [false, true, "x"], `${pressName}, back to the text`);
+			closingPress();
+			press("button.button-leave");
+			assertEqual([await boxAnswer, box()], [undefined, null], `${pressName}, left`);
+		}
+		const { boxAnswer, secondInput } = openTyped();
+		pressEscape();
+		pressEscape();
+		assertEqual([isAsked(), document.activeElement === secondInput], [false, true], "a second Escape goes back to the same field");
+		pressEscape();
+		secondInput.focus();
+		secondInput.dispatchEvent(new Event("input", { bubbles: true }));
+		assertEqual([isAsked(), areCommandsShown()], [false, true], "who types on is asked no more");
+		press("button[type=submit]");
+		pressEscape();
+		assertEqual([isAsked(), box() !== null], [false, true], "what is being sent is not called unsent");
+		press(".button-close");
+		assertEqual(box(), null, "the head closes a box that is sending");
+		finishSend("kept");
+		assertEqual((await boxAnswer).result, "kept", "sent");
 	},
 	async "a dialog that cannot be undone starts on Cancel, and one with a word asks for it at once"() {
 		const { plane, box } = createDialogs();
@@ -422,6 +496,33 @@ const testCases = {
 		};
 		const { form } = createForm([{ name: "host", kind: "text", value: "h" }, { name: "other", kind: "text", value: "o" }, { name: "plain", kind: "long", value: "p" }], { controls: { byName: { host: createMarked("name") }, byKind: { text: createMarked("kind") } } });
 		assertEqual(form.values(), { host: "name:h", other: "kind:o", plain: "p" }, "values");
+	},
+
+	"a kind of field is known by its name in every form, and the last word counts"() {
+		const createLevel = (markText) => () => {
+			const inputNode = el("input", { type: "range" });
+			return { node: inputNode, read: () => `${markText}:${inputNode.value}`, write(newValue) { inputNode.value = newValue; } };
+		};
+		const levelField = [{ name: "level", kind: "test-level", value: 7 }], levelOf = (...formParts) => createForm(levelField, ...formParts).form.values().level;
+		assertThrows(() => createForm(levelField), /unknown kind 'test-level'/u, "before it is added");
+		addFieldKinds({ "test-level": createLevel("first") });
+		assertEqual([levelOf(), levelOf({}, { id: "other" })], ["first:7", "first:7"], "in two forms");
+		addFieldKinds({ "test-level": createLevel("own") });
+		assertEqual([levelOf(), levelOf({ controls: { byKind: { "test-level": createLevel("here") } } })], ["own:7", "here:7"], "a later layer, and one form alone");
+	},
+
+	async "a form is known by its ID, with its fields and its commands, and what is given goes before"() {
+		const formOptions = { send: async () => {} }, partsOf = (formData) => { const { node } = new Form(formData, formOptions); return [[...node.querySelectorAll("form-row label")].map((labelNode) => labelNode.className), [...node.querySelectorAll("form-commands > button")].map((buttonNode) => buttonNode.value)]; };
+		assertThrows(() => new Form({ id: "test-lamp" }, formOptions), /no form 'test-lamp'/u, "before it is added");
+		addForms({ "test-lamp": { icon: "lamp", fields: [{ name: "place", kind: "text" }], commands: ["add"] } });
+		assertEqual(partsOf({ id: "test-lamp" }), [["label-place"], ["add"]], "by the ID alone");
+		assertEqual(partsOf({ id: "test-lamp", fields: [{ name: "colour", kind: "text" }] }), [["label-colour"], ["add"]], "other fields are given");
+		const { plane, box } = createDialogs();
+		plane.openDialog("ask-value", { formId: "test-lamp", fields: [{ name: "note", kind: "text" }] });
+		assertEqual([box().querySelector("header-body > b").className, box().dataset.tone, [...box().querySelectorAll("form-row label")].map((labelNode) => labelNode.className), box().querySelector("button[type=submit]").value], ["dialog-test-lamp", "lamp", ["label-place", "label-note"], "add"], "in a box, with one field more");
+		plane.closeModal();
+		addForms({ "test-lamp": { fields: [{ name: "room", kind: "text" }], commands: ["save"] } });
+		assertEqual(partsOf({ id: "test-lamp" }), [["label-room"], ["save"]], "a later layer takes its place");
 	},
 
 	async "commands: the pressed one is sent, a broken connection keeps the form"() {
@@ -851,6 +952,35 @@ testCases["the kind mail keeps its max and its pattern, and has a keyboard of it
 	const { form } = createForm([{ name: "long", kind: "mail", label: "Long", max: 5, value: "abc@rig" }, { name: "odd", kind: "mail", label: "Odd", pattern: ".+@rig", value: "a@sea" }]);
 	await form.submit("confirm");
 	assertEqual([faultOf(form, "Long"), faultOf(form, "Odd"), inputOf(form, "Long").inputMode], ["long", "wrong", "email"], "words");
+};
+
+testCases["a typed link is checked, opened by the link beside it, sent as a text, and null where empty"] = async () => {
+	const rightAddress = "https://rig.example/i/1", { form, sent } = createForm([
+		{ name: "one", kind: "link", label: "One", isTyped: true, value: rightAddress }, { name: "none", kind: "link", label: "None", isTyped: true },
+		{ name: "kept", kind: "link", label: "Kept", isTyped: true, value: rightAddress, readOnly: true }, { name: "long", kind: "link", label: "Long", isTyped: true, max: 29 }, { name: "shown", kind: "link", label: "Shown", value: rightAddress }
+	]);
+	const openLink = (labelText) => rowOf(form, labelText).querySelector("form-address > a");
+	const linkState = (labelText) => [openLink(labelText)?.getAttribute("href"), openLink(labelText)?.target].join();
+	assertEqual([inputOf(form, "One").type, inputOf(form, "One").value, inputOf(form, "Kept").readOnly, inputOf(form, "Shown")], ["url", rightAddress, true, null], "typed only where it says so");
+	assertEqual([linkState("One"), linkState("None"), linkState("Kept"), openLink("One").rel], [`${rightAddress},_blank`, ",", `${rightAddress},_blank`, "noreferrer"], "the links at the start");
+	for (const wrongAddress of ["rig.example", "javascript:alert(1)", "https:", "https://", "https:rig.example", "https://rig example", "data:text/html,a", "/i/1", "mailto:"]) {
+		enterValue(form, "One", wrongAddress);
+		assertEqual(linkState("One"), ",", `no link to '${wrongAddress}'`);
+		await form.submit("confirm");
+		assertEqual([faultOf(form, "One"), sent], ["wrong", []], `of '${wrongAddress}'`);
+	}
+	enterValue(form, "One", "mailto:ada@rig");
+	assertEqual(linkState("One"), "mailto:ada@rig,", "a mail address opens in its application");
+	enterValue(form, "Long", `${rightAddress}/longer`);
+	await form.submit("confirm");
+	assertEqual([faultOf(form, "One"), faultOf(form, "Long")], ["", "long"], "its max");
+	enterValue(form, "Long", "");
+	await form.submit("confirm");
+	document.body.append(form.node);
+	const shownNodes = [inputOf(form, "One"), openLink("One")], [inputBox, linkBox] = shownNodes.map((shownNode) => shownNode.getBoundingClientRect());
+	form.node.remove();
+	assertEqual([linkBox.width > 0, linkBox.left >= inputBox.right, Math.abs(linkBox.top - inputBox.top) < 1], [true, true, true], "the link stands beside the input");
+	assertEqual(sent, [["confirm", { one: "mailto:ada@rig", none: null, kept: rightAddress, long: null, shown: rightAddress }]], "sent");
 };
 
 /** A kind that chooses a record: the kind, and the collection it takes where the field names none. */
@@ -1291,6 +1421,17 @@ testCases["200 options of several are used with no pointer, and the values are i
 	assertEqual([form.values().places, chosenNames(form, "Places"), isOpenOf(form, "Places"), document.activeElement === inputNode], [[], [], false, true], "a press takes it out");
 };
 
+testCases["a box is called by its title for a screen reader, also while the one before it goes"] = () => {
+	const { plane, box } = createDialogs();
+	const titleOf = () => document.getElementById(box().getAttribute("aria-labelledby"))?.querySelector("b");
+	plane.openDialog("ask-value", { title: "Name of the lamp", fields: [{ name: "first", kind: "text" }] });
+	const firstBox = box();
+	assertEqual(titleOf()?.textContent, "Name of the lamp", "a title of the application");
+	plane.openDialog("confirm");
+	assertEqual([titleOf()?.className, box().contains(titleOf())], ["dialog-confirm", true], "a title of the library");
+	assertEqual(firstBox.getAttribute("aria-labelledby") === box().getAttribute("aria-labelledby"), false, "each has an ID of its own");
+};
+
 testCases["a text is compared with its case and accents left out"] = () => {
 	assertEqual(["Zürich", "GENÈVE", "Ёлка й", "abc 1"].map(foldText), ["zurich", "geneve", "елка и", "abc 1"], "the texts");
 };
@@ -1300,6 +1441,9 @@ testCases["typed words are all found, in any order, with case and accents left o
 	const foundBy = (typedText) => (typeText(form, "Place", typedText), shownOptions(form, "Place").map(nameOf));
 	assertEqual(["zur", "MAIN  zür", "lake main", "zrh", "zh", "genève", "ge-9"].map(foundBy), [["Zürich Main"], ["Zürich Main"], ["Zürich Main"], ["Zürich Main"], ["Zürich Main"], ["Geneve"], ["Geneve"]], "found");
 	const noneNode = searchOf(form, "Place").querySelector("search-none");
+	const stateNode = noneNode.closest("[role=status]");
+	assertEqual([stateNode?.getClientRects().length, stateNode?.offsetHeight, searchOf(form, "Place").contains(stateNode)], [1, 0, true], "the place where a screen reader hears it is there before");
+	assertEqual(searchOf(form, "Place").getBoundingClientRect().bottom, searchOf(form, "Place").querySelector("option-list").getBoundingClientRect().bottom, "and takes no row");
 	assertEqual([foundBy("zur lake nowhere"), noneNode.offsetHeight > 0, searchOf(form, "Place").querySelector("option-list").offsetHeight, getComputedStyle(noneNode, "::before").content], [[], true, 0, "\"Nothing found\""], "nothing found");
 	assertEqual([pressKey(form, "Place", "Enter").defaultPrevented, form.values().place, isOpenOf(form, "Place")], [true, null, true], "Enter takes nothing and sends nothing");
 	foundBy("zur");
@@ -1560,7 +1704,7 @@ testCases["a block that fails, or throws at once, leaves its text and a retry, a
 	});
 	await nextTurn();
 	const retryNodes = blockRows(form).map((rowNode) => rowNode.querySelector("button.button-retry"));
-	assertEqual([blockTexts(form), retryNodes.map((retryNode) => retryNode?.getAttribute("type")), retryNodes.map((retryNode) => retryNode && getComputedStyle(retryNode, "::before").content), blockRows(form).map((rowNode) => rowNode.getAttribute("aria-busy"))],
+	assertEqual([blockTexts(form), retryNodes.map((retryNode) => retryNode?.getAttribute("type")), retryNodes.map((retryNode) => retryNode && getComputedStyle(retryNode, "::after").content), blockRows(form).map((rowNode) => rowNode.getAttribute("aria-busy"))],
 		[["The rigs are away", "No such rig"], ["button", "button"], ["\"Retry\"", "\"Retry\""], [null, null]], "the lines");
 	enterValue(form, "First", "x");
 	const outcome = await form.submit("confirm");

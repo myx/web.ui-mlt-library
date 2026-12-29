@@ -4,7 +4,7 @@ import { buttonNode } from "../mlt261/buttons.js";
 import { copyNode } from "../mlt261/copy.js";
 import { el } from "../mlt261/markup.js";
 import { ScreenModal } from "../mlt261/screens.js";
-import { Form } from "./form.js";
+import { Form, formOf } from "./form.js";
 
 /** What each has where the data says nothing. One with no command has the button OK alone, which closes it. */
 const BASIC_DIALOGS = {
@@ -14,11 +14,12 @@ const BASIC_DIALOGS = {
 	"confirm-word": { icon: "question", commands: ["confirm"], needsWord: true },
 	"ask-value": { icon: "question", commands: ["ok"] },
 	"link": { icon: "link" },
+	"link-blocked": { icon: "link" },
 	"leave": { kind: "alert", commands: ["leave"] },
 	"sign-in-ways": { icon: "key" },
-	"sign-in-address": { icon: "key", fields: [{ name: "address", kind: "mail", required: true, autocomplete: "username" }], commands: ["sign-in"] },
-	"sign-in-code": { icon: "key", fields: [{ name: "code", kind: "text", required: true, autocomplete: "one-time-code" }], commands: ["sign-in"] },
-	"sign-in-password": { icon: "key", fields: [{ name: "address", kind: "mail", required: true, autocomplete: "username" }, { name: "password", kind: "password", required: true, autocomplete: "current-password" }], commands: ["sign-in"] },
+	"sign-in-address": { icon: "key" },
+	"sign-in-code": { icon: "key" },
+	"sign-in-password": { icon: "key" },
 	"new-version": { kind: "info", commands: ["new-version"] },
 	"install": { icon: "install" },
 	"offline": { kind: "alert", commands: ["retry"] },
@@ -39,13 +40,18 @@ class ScreenDialog extends ScreenModal {
 	#startNode = null;
 	#askedCommand = null;
 	#isSending = false;
+	/** The question before typed text is dropped, and where the person was typing. Empty while nothing is asked. */
+	#askNodes = [];
+	#typedNode = null;
 
 	constructor(templateSet, dialogId, dialogRow, dialogData, formOptions) {
 		super(templateSet, templateSet.has(`dialog-${dialogId}`) ? `dialog-${dialogId}` : undefined);
+		// a form that was added under its ID brings its picture, its fields and its commands
+		const knownForm = formOf(dialogData.formId ?? dialogId);
 		const {
-			kind: dialogKind = dialogData.icon ? undefined : dialogRow.kind, icon: iconName = dialogData.kind ? KIND_ICON[dialogKind] : dialogRow.icon ?? KIND_ICON[dialogKind],
+			kind: dialogKind = dialogData.icon ? undefined : dialogRow.kind, icon: iconName = dialogData.kind ? KIND_ICON[dialogKind] : knownForm?.icon ?? dialogRow.icon ?? KIND_ICON[dialogKind],
 			title: titleText, text: bodyText, about: aboutNodes = [], detail: detailText, link: linkAddress,
-			formId = dialogId, fields: addedFields = [], values: startValues, commands: commandNames = dialogRow.commands ?? [],
+			formId = dialogId, fields: addedFields = [], values: startValues, commands: commandNames = knownForm?.commands ?? dialogRow.commands ?? [],
 			word: neededWord, plan: planName, askPlan, blocks: readBlocks, send: sendValues
 		} = dialogData;
 		if (dialogRow.needsWord && !neededWord) {
@@ -55,7 +61,7 @@ class ScreenDialog extends ScreenModal {
 			this.#giveAnswer = giveAnswer;
 			this.#failAnswer = failAnswer;
 		});
-		const formFields = [...dialogRow.fields ?? [], ...addedFields], shownNodes = [aboutNodes].flat().filter(Boolean), linkNode = linkAddress ? copyNode(linkAddress) : null;
+		const formFields = [...knownForm?.fields ?? [], ...addedFields], shownNodes = [aboutNodes].flat().filter(Boolean), linkNode = linkAddress ? copyNode(linkAddress) : null;
 		let commandsNode = el("view-commands", null, buttonNode("ok", "close", { look: "main" }));
 		if (commandNames.length > 0) {
 			this.#dialogForm = new Form({ id: formId, fields: formFields, commands: commandNames.map((commandName) => ({ name: commandName, isDanger: dialogKind === "danger", word: neededWord, plan: planName })) }, {
@@ -76,6 +82,8 @@ class ScreenDialog extends ScreenModal {
 			});
 			commandsNode = this.#dialogForm.node;
 			commandsNode.querySelector("form-commands").prepend(buttonNode("cancel", "close"));
+			// who types on or sends has answered the question
+			["input", "submit"].forEach((eventName) => commandsNode.addEventListener(eventName, () => this.#dropQuestion()));
 			// with nothing to fill in first, the word and the plan are there at once
 			this.#askedCommand = (neededWord || planName) && formFields.length === 0 ? commandNames[0] : null;
 		}
@@ -86,7 +94,7 @@ class ScreenDialog extends ScreenModal {
 		} else {
 			this.screen.dataset.tone = iconName;
 		}
-		this.screen.querySelector("header-body")?.append(titleText instanceof Node ? titleText : el("b", { class: titleText ? null : `dialog-${dialogId}` }, titleText));
+		this.screen.querySelector("header-body")?.append(titleText instanceof Node ? titleText : el("b", { class: titleText ? null : `dialog-${knownForm ? formId : dialogId}` }, titleText));
 		this.screen.querySelector(".button-close")?.setAttribute("mlt-click", "close");
 		const bodyNode = this.screen.querySelector("modal-body");
 		bodyNode.querySelector("view-image")?.setAttribute("data-i", iconName);
@@ -127,13 +135,34 @@ class ScreenDialog extends ScreenModal {
 		this.#askedCommand && this.#dialogForm.submit(this.#askedCommand);
 	}
 
-	/** Escape and a press beside the box throw away nothing typed. The buttons of the box do. */
-	onEvent(commandName) {
-		if (commandName === "close" || commandName === "click-button-close") {
-			commandName === "click-button-close" && this.isTouched || this.plane.closeModal();
+	#dropQuestion() {
+		this.#askNodes.forEach((askNode) => askNode.remove());
+		this.#askNodes = [];
+		this.screen.querySelector("form-commands").classList.remove("ui-hide");
+	}
+
+	/** With something typed only Cancel closes at once. Escape, the head and a press beside the box ask first, and the same again goes back to the text. */
+	onEvent(commandName, commandData, targetNode) {
+		if (!["close", "click-button-close", "keep-typed", "drop-typed"].includes(commandName)) {
+			return undefined;
+		}
+		if (this.#isSending && commandName === "click-button-close" && this.isTouched) {
 			return true;
 		}
-		return undefined;
+		if (commandName === "drop-typed" || this.#isSending || !this.isTouched || targetNode?.matches(".button-cancel")) {
+			this.plane.closeModal();
+		} else if (this.#askNodes.length > 0) {
+			this.#dropQuestion();
+			(this.#typedNode ?? this.#dialogForm).focus();
+		} else {
+			const formCommands = this.screen.querySelector("form-commands");
+			this.#typedNode = this.#dialogForm.node.contains(document.activeElement) ? document.activeElement : null;
+			this.#askNodes = [el("view-text", { class: "leave", role: "alert" }), el("view-commands", null, buttonNode("back", "keep-typed", { look: "main" }), buttonNode("leave", "drop-typed", { look: "danger" }))];
+			formCommands.classList.add("ui-hide");
+			formCommands.after(...this.#askNodes);
+			this.#askNodes[1].firstElementChild.focus();
+		}
+		return true;
 	}
 
 	onDestroy() {

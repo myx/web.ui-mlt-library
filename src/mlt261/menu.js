@@ -55,6 +55,7 @@ export class MenuStack {
 	#keepOpen;
 	#readMenus = () => [];
 	#cardReaders = [];
+	#shownSubjects = [];
 	#drawnText = null;
 
 	/**
@@ -105,14 +106,22 @@ export class MenuStack {
 		this.#openKeys.has(entryKey) || this.#toggleEntry(entryKey);
 	}
 
-	/** Bring the pane up to date. Nothing is touched where nothing changed, and the focus and the scroll stay. */
+	/** Bring the pane up to date. Nothing is touched where nothing changed. The focus stays, and the scroll too, until a menu has a subject that was not shown before. */
 	draw() {
 		let cardMenu = null;
 		while (this.#cardReaders.length > 0 && !cardMenu) {
 			cardMenu = this.#cardReaders.at(-1)();
 			cardMenu || this.#cardReaders.pop();
 		}
-		const menuNodes = (cardMenu ? [cardMenu] : this.#readMenus().filter(Boolean)).map((menuData) => this.#buildMenu(menuData, cardMenu !== null));
+		const shownMenus = cardMenu ? [cardMenu] : this.#readMenus().filter(Boolean);
+		if (!cardMenu) {
+			const newSubjects = shownMenus.map((menuData) => menuData.subject).filter((menuSubject) => menuSubject !== undefined);
+			if (newSubjects.some((menuSubject) => !this.#shownSubjects.includes(menuSubject))) {
+				this.#hostNode.scrollTop = 0;
+			}
+			this.#shownSubjects = newSubjects;
+		}
+		const menuNodes = shownMenus.map((menuData) => this.#buildMenu(menuData, cardMenu !== null));
 		const drawnText = menuNodes.map((menuNode) => menuNode.outerHTML).join("");
 		if (drawnText === this.#drawnText) {
 			return;

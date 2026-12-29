@@ -24,6 +24,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 | `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id` |
 | `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
 | `BLOCK_KINDS` | The function of each kind, by its name |
+| `addBlockKinds({ <kind>: draw })` | Nothing. The kind is drawn so in every answer, and takes the place of one with that name |
 
 ## The declaration
 
@@ -73,6 +74,7 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `image` | `{ address, text }`, or an address | An `img` with the `text` as `alt`, loaded late, with no referrer, never wider than its place. Only an `https:`, a `blob:` or a `data:image/` address that is not SVG is loaded. Any other is written as the `text`, or else as the address, and nothing is loaded |
 | `bytes` | A number of bytes | In the unit that fits, a thousand to each step |
 | `period` | A number of seconds | In the greatest unit that fits and the one after it |
+| `elapsed` | A moment, as of `moment` | How long ago it was, or "in" how long it comes, as a `period` that counts on by itself. The moment stands in its hint |
 | `password` | A text | Six dots, whatever it is |
 | `rows` | A list of records | A table, by the `fields` of the field |
 

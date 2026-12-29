@@ -3,6 +3,10 @@ Title: MLT - layout and screen library for progressive web applications
 Requires: 
 Provides: \
 	myx/ui-mlt-library \
+	deploy-export:src/mlt261/:raw.githubusercontent.com/myx/web-static-cdn.myx/master/www-root/mlt261 \
+	deploy-export:src/mlt261-blocks/:raw.githubusercontent.com/myx/web-static-cdn.myx/master/www-root/mlt261-blocks \
+	deploy-export:src/mlt261-forms/:raw.githubusercontent.com/myx/web-static-cdn.myx/master/www-root/mlt261-forms \
+	deploy-export:src/mlt261-styles/:raw.githubusercontent.com/myx/web-static-cdn.myx/master/www-root/mlt261-styles \
 
 Keywords: \
 	web-ui \

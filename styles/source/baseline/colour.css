@@ -1,0 +1,6 @@
+/* baseline: the frame of a page in the colour of the heads, and the ring of a provider that is ready */
+@layer mlt.look.colour {
+	view-frame { border-color: var(--ui-head); }
+	view-commands > button.provider:not([aria-disabled=true]) { border-color: light-dark(#2a9d5c, #4ccf86); }
+	@media (hover: hover) { view-commands > button.provider:not([aria-disabled=true]):hover { border-color: light-dark(#1d6fd8, #7ab4ff); } }
+}

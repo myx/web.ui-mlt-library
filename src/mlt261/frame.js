@@ -1,0 +1,10 @@
+// The page of another address inside this one. See README, "A page in a frame".
+
+import { el } from "./markup.js";
+
+/** A frame that says that it waits until its page is there. `frameTitle` is its name for a screen reader. */
+export function frameNode(pageAddress, frameTitle) {
+	const innerFrame = el("iframe", { src: pageAddress, title: frameTitle, referrerpolicy: "no-referrer" }), outerFrame = el("view-frame", { "data-i": "connect", "aria-busy": "true" }, innerFrame);
+	innerFrame.addEventListener("load", () => outerFrame.removeAttribute("aria-busy"));
+	return outerFrame;
+}

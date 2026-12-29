@@ -1,7 +1,19 @@
 // Plane owns the screen stack and walks it. Screens know nothing about their siblings.
 // It does no layout: no measuring, no positioning, no getBoundingClientRect. Layout is CSS.
 
-import { ScreenInitial } from "./screens.js";
+import { buttonNode } from "./buttons.js";
+import { el } from "./markup.js";
+import { moveNode } from "./motion.js";
+import { ScreenInitial, ScreenNamed } from "./screens.js";
+
+/** The states that every application has. Each is a screen with a picture, the words of its name and the button that leads on. */
+const BASIC_STATES = {
+	connecting: { icon: "connect" },
+	offline: { icon: "offline", buttons: ["retry"] },
+	error: { icon: "warn", buttons: ["retry"] },
+	unknown: { icon: "question" },
+	obsolete: { icon: "warn", buttons: ["refresh"] }
+};
 
 const INTERACTIVE_TAGS = new Set(["BUTTON", "LABEL", "INPUT", "SELECT", "TEXTAREA", "A", "SUMMARY"]);
 
@@ -34,12 +46,19 @@ export class Plane {
 	#waitingNode = null;
 	#noteNode;
 	#noteTimer = 0;
+	// the kept screens, in the order they were opened
+	#windowScreens = new Set();
 	#dialogMakers = new Map();
-	#stateMakers = new Map();
+	#stateMakers = new Map(Object.entries(BASIC_STATES).map(([stateName, stateParts]) => [stateName, () => this.enter(new ScreenNamed(this.templates, stateName, stateParts))]));
+	#lineNode = el("net-line", { class: "connection", role: "status" }, el("span"), buttonNode("retry", "retry"));
 
 	constructor(rootElement, { templates: templateSet, contextTemplate = null } = {}) {
 		if (!rootElement) {
 			throw new TypeError("mlt: Plane needs its root element");
+		}
+		// `mlt-check.js` has told the person, and nothing of the application starts behind those words
+		if (document.documentElement.dataset.browser === "obsolete") {
+			throw new Error("mlt: this browser is too old for the page");
 		}
 		if (!templateSet) {
 			throw new TypeError("mlt: Plane needs a TemplateSet");
@@ -68,10 +87,10 @@ export class Plane {
 			rootElement.append(this.context);
 		}
 
-		// it stands there from the start, because a screen reader hears only a change of what it knows
+		// both stand there from the start, because a screen reader hears only a change of what it knows
 		this.#noteNode = document.createElement("plane-note");
 		this.#noteNode.setAttribute("role", "status");
-		rootElement.append(this.#noteNode);
+		rootElement.append(this.#lineNode, this.#noteNode);
 
 		const planeSignal = this.#abortController.signal;
 		rootElement.addEventListener("click", this.#onClick.bind(this), { capture: true, signal: planeSignal });
@@ -83,17 +102,34 @@ export class Plane {
 		return this.#abortController.signal;
 	}
 
+	/** The open windows, `{ screen, isShown }`: every screen with `isKept` that was entered and not let go, in the order they were opened. */
+	get windows() {
+		return [...this.#windowScreens].map((windowScreen) => ({ screen: windowScreen, isShown: windowScreen.status !== "initial" }));
+	}
+
+	/** Listen for a window that is opened, shown, put out of sight or let go. The `detail` of the event has the `windows`. Torn down with the plane. */
+	onWindows(windowsHandler) {
+		this.element.addEventListener("mlt:windows", windowsHandler, { signal: this.signal });
+		return this;
+	}
+
+	#tellWindows() {
+		this.element.dispatchEvent(new CustomEvent("mlt:windows", { detail: { windows: this.windows } }));
+	}
+
 	/** Remove every listener this plane registered and drop its stack. */
 	destroy() {
 		this.#abortController.abort();
 		clearTimeout(this.#noteTimer);
 		this.#noteNode.remove();
+		this.#lineNode.remove();
 		while (this.view) {
 			const leavingScreen = this.view;
 			this.view = leavingScreen.parent || null;
 			leavingScreen.dispose();
 		}
 		this.screen = null;
+		this.#windowScreens.clear();
 		return this;
 	}
 
@@ -104,6 +140,7 @@ export class Plane {
 	enter(enteringScreen) {
 		enteringScreen.plane = this;
 		enteringScreen.create();
+		let isWindowMoved = enteringScreen.isKept;
 
 		while (this.view && this.view.priority <= enteringScreen.priority) {
 			if (this.view === enteringScreen) {
@@ -114,22 +151,27 @@ export class Plane {
 			const leavingScreen = this.view;
 			this.view = leavingScreen.parent || null;
 			leavingScreen.dispose();
+			isWindowMoved ||= leavingScreen.isKept;
 		}
 
 		if (enteringScreen.parent === null) {
 			enteringScreen.parent = this.view;
 		}
-		if (enteringScreen.isKept && enteringScreen.screen.isConnected) {
-			enteringScreen.screen.classList.remove("ui-hide");
-		} else {
-			enteringScreen.insert(this);
-		}
+		// it may still be on its way out
+		enteringScreen.screen.classList.remove("ui-hide", "ui-disappear");
+		enteringScreen.isKept && enteringScreen.screen.isConnected || enteringScreen.insert(this);
+		moveNode(enteringScreen.screen, "ui-appear");
 		if (enteringScreen.isView) {
 			this.view && this.view.leave();
 			this.view = enteringScreen;
 		}
 		enteringScreen.activate(this);
 		this.checkContext();
+		if (enteringScreen.isKept) {
+			this.#windowScreens.add(enteringScreen);
+			enteringScreen.onRelease = () => this.#windowScreens.delete(enteringScreen) && this.#tellWindows();
+		}
+		isWindowMoved && this.#tellWindows();
 		return enteringScreen;
 	}
 
@@ -160,7 +202,7 @@ export class Plane {
 		return this.#dialogMakers.get(dialogId)(this, dialogData);
 	}
 
-	/** Adds the screens of a state by their names, `{ <name>: (plane) => <enters its screen> }`: offline, connecting and the like. A name that is there takes the new one. */
+	/** Adds the screens of a state by their names, `{ <name>: (plane) => <enters its screen> }`. A name that is there, those of the library among them, takes the new one. */
 	addStates(makersByName) {
 		for (const [stateName, stateMaker] of Object.entries(makersByName)) {
 			this.#stateMakers.set(stateName, stateMaker);
@@ -176,7 +218,7 @@ export class Plane {
 		return this;
 	}
 
-	/** Puts the word of the connection on the plane as `data-net`, where the styles show a line for it. */
+	/** Puts the word of the connection on the plane as `data-net`. While it is `offline` or `connecting` a line says so, unless the screen does. */
 	showConnection(stateWord) {
 		this.element.dataset.net = stateWord;
 		return this;

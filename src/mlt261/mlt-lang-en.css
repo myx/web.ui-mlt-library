@@ -12,32 +12,46 @@
 @layer mlt.lang {
 	/* screen states */
 	view-text.connecting::after { content: "Connecting…"; }
-	view-text.offline::after { content: "Offline."; }
+	view-text.offline::after { content: "No connection to the service."; }
+	view-text.unknown::after { content: "There is no such thing here."; }
+	view-text.obsolete::after { content: "This page is too old for the service."; }
+	net-line.connection > span::after { content: "No connection. What you see may be old."; }
 	view-text.error::after { content: "Something went wrong."; }
 	view-text.empty::after { content: "Nothing here yet."; }
+	p.find-none::after { content: "Nothing found."; }
 	view-text.loading::after { content: "Loading…"; }
 	view-text.javascript::after { content: "JavaScript is required for this application."; }
 	view-text.unsupported::after { content: "This browser is not supported."; }
 
 	/* values */
 	span.flag-unanswered::after { content: "Not answered"; }
+	time.to-come::before { content: "in "; }
+	:is(.tile, pane-block) > b:empty::after { content: "No name"; }
+	or-line > b::after { content: "or"; }
 	summary.more-items::after { content: "More"; }
 	summary.more-detail::after { content: "Details"; }
 	summary.all-fields::after { content: "All fields"; }
-	button.button-copy::before { content: "⧉"; content: "⧉" / "Copy"; }
-	value-copy.copied > button.button-copy::before { content: "✓"; content: "✓" / "Copy"; }
 	value-copy.copied::after { content: "Copied"; }
 	value-copy.blocked::after { content: "The browser opened no tab, so the address is copied."; }
 	value-copy.refused::after { content: "Selected. Copy it with the keyboard."; }
 
-	/* commands */
-	button.button-close::before { content: "Close"; }
-	button.button-cancel::before { content: "Cancel"; }
-	button.button-confirm::before { content: "OK"; }
-	button.button-retry::before { content: "Retry"; }
-	button.button-back::before { content: "Back"; }
-	button.button-menu::before { content: "Menu"; }
-	button.button-refresh::before { content: "Refresh"; }
+	/* commands: the words stand in ::after, because ::before holds the picture */
+	button.button-copy::after { content: "Copy"; }
+	button.button-close::after { content: "Close"; }
+	button.button-cancel::after { content: "Cancel"; }
+	button.button-confirm::after { content: "OK"; }
+	button.button-retry::after { content: "Retry"; }
+	button.button-back::after { content: "Back"; }
+	button.button-newest::after { content: "Newest"; }
+	button.button-send::after { content: "Send"; }
+	label.label-message::after { content: "Message"; }
+	button.button-menu::after { content: "Menu"; }
+	button.button-refresh::after { content: "Refresh"; }
+	button.button-clear::after { content: "Clear"; }
+	button.button-show-more::after { content: "More"; }
+	:is(button.button-open, .menu-open)::after { content: "Open"; }
+	:is(button.button-open-tab, a.button-open-tab, .menu-open-tab)::after { content: "Open in a new tab"; }
+	:is(button.button-open-address, .menu-open-address)::after { content: "Address"; }
 
 	/* modal chrome */
 	modal-head.modal-alert::before { content: "Notice"; }

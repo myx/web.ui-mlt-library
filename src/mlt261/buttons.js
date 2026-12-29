@@ -13,7 +13,7 @@ export function addButtons(namesByIcon) {
 
 addButtons({
 	add: ["add"], back: ["back"], check: ["confirm", "ok"], close: ["cancel", "clear", "close"], copy: ["copy"], install: ["install"], key: ["sign-in"], link: ["open-address"],
-	logout: ["leave"], menu: ["menu"], more: ["show-more"], open: ["open", "open-tab"], remove: ["remove"], retry: ["new-version", "refresh", "retry"]
+	logout: ["leave"], menu: ["menu"], more: ["show-more"], newest: ["newest"], open: ["open"], "open-tab": ["open-tab"], remove: ["remove"], retry: ["new-version", "refresh", "retry"], send: ["send"]
 });
 
 export const buttonIcon = (buttonName) => iconOfButton.get(buttonName);

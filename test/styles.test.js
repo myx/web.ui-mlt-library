@@ -21,7 +21,7 @@ async function fetchText(fileAddress) {
 /** What each aspect of a style may set. A property has one aspect, so replacing an aspect replaces all of it. */
 const ASPECT_PROPERTIES = {
 	"mlt.look.element": /^(font-(weight|style)|opacity|letter-spacing|text-decoration)/,
-	"mlt.look.layout": /^(display|align-|justify-|grid|row-gap|column-gap|gap|padding|margin|min-|max-|inline-size|block-size|font-size|line-height|order|z-index)/,
+	"mlt.look.layout": /^(display|align-|justify-|grid|row-gap|column-gap|gap|padding|margin|min-|max-|inline-size|block-size|font-size|line-height|order|z-index|scrollbar-width)/,
 	"mlt.look.decor": /^(border-.*(width|style|radius)|outline|box-shadow|background-image|filter|transform|translate|scale|transition|animation|--look-)/,
 	"mlt.look.colour": /^(color|background-color|border-.*color|scrollbar-color|font-family|--(ui|tone)-)/
 };
@@ -62,7 +62,121 @@ const luminanceOf = (hexColour) => (hexColour.length < 7 ? [...hexColour.slice(1
 
 const readSheet = async (styleName) => new CSSStyleSheet().replace(await fetchText(`${libraryPath}/mlt-style-${styleName}.css`));
 
+/** Draws `stageMarkup` in every style and scheme with the layout and the words, and gives each to `checkLook`. */
+async function eachLook(stageMarkup, checkLook) {
+	const lookStage = document.getElementById("testStage"), rootStyle = document.documentElement.style, sharedSheets = await Promise.all(["mlt.css", "mlt-lang-en.css"].map(async (sheetName) => new CSSStyleSheet().replace(await fetchText(`../src/mlt261/${sheetName}`))));
+	lookStage.innerHTML = stageMarkup;
+	try {
+		for (const [styleName] of styleRows) {
+			document.adoptedStyleSheets = [...sharedSheets, await readSheet(styleName)];
+			for (const schemeName of ["light", "dark"]) {
+				rootStyle.colorScheme = schemeName;
+				checkLook(lookStage, styleName, `${styleName} ${schemeName}`);
+			}
+		}
+	} finally {
+		document.adoptedStyleSheets = [];
+		rootStyle.colorScheme = "";
+		lookStage.replaceChildren();
+	}
+}
+
+/** The parts of a computed colour. */
+const colourParts = (shownColour) => shownColour.match(/[\d.]+/g).slice(0, 3).map(Number);
+
 const testCases = {
+	"the screen before the script runs is all in greys, with a word and a picture": () => eachLook("<plane style='position: relative; display: block; height: 300px'><screen class='loading'><screen-head></screen-head><screen-body><view-image data-i='connect'></view-image><view-text class='loading'></view-text></screen-body></screen></plane>", (lookStage, styleName, lookName) => {
+		for (const greyNode of lookStage.querySelectorAll("screen, screen-head")) {
+			const { backgroundColor, color } = getComputedStyle(greyNode);
+			assertEqual([backgroundColor, color].map((shownColour) => Math.max(...colourParts(shownColour)) - Math.min(...colourParts(shownColour))), [0, 0], `${lookName}, ${greyNode.localName}`);
+		}
+		assertEqual(getComputedStyle(lookStage.querySelector("view-text"), "::after").content, '"Loading…"', `${lookName}, the word`);
+	}),
+
+	"a thing with no name has a faded word in its place, in every style": () => eachLook("<index-list><button class='tile'><b></b></button><button class='tile'><b>Hall</b></button></index-list><pane-block><b></b></pane-block>", (lookStage, styleName, lookName) => {
+		const [emptyName, fullName, paneName] = [...lookStage.querySelectorAll("b")].map((nameNode) => getComputedStyle(nameNode, "::after"));
+		assertEqual([emptyName.content, fullName.content, paneName.content], ['"No name"', "none", '"No name"'], lookName);
+		assertEqual([Number(emptyName.opacity) < 1, Number(paneName.opacity) < 1], [true, true], `${lookName}, faded`);
+	}),
+
+	"the page of another address has a frame, and a picture until it is there": () => eachLook("<div style='width: 300px; height: 200px; display: flex'><view-frame aria-busy='true' data-i='connect'><iframe></iframe></view-frame></div>", (lookStage, styleName, lookName) => {
+		const frameNode = lookStage.querySelector("view-frame"), [outerBox, innerBox] = [frameNode, frameNode.firstElementChild].map((boxNode) => boxNode.getBoundingClientRect());
+		assertEqual([outerBox.width, outerBox.height, innerBox.width > 280, innerBox.height > 180, getComputedStyle(frameNode.firstElementChild).borderTopWidth], [300, 200, true, true, "0px"], `${lookName}, fills its place`);
+		assertEqual([innerBox.top > outerBox.top, getComputedStyle(frameNode).borderTopStyle], [styleName === "baseline", styleName === "baseline" ? "solid" : "none"], `${lookName}, the frame`);
+		const { position, width, fontSize } = getComputedStyle(frameNode, "::before");
+		assertEqual([position, parseFloat(width) >= 4 * parseFloat(fontSize)], ["absolute", true], `${lookName}, the picture`);
+		frameNode.removeAttribute("aria-busy");
+		assertEqual(getComputedStyle(frameNode, "::before").display, "none", `${lookName}, once it is there`);
+		frameNode.setAttribute("aria-busy", "true");
+	}),
+
+	"a box of one line is as high with an arrow as without one, and not higher than one of two lines, in every style": () => eachLook("<plane style='width: 1000px'><tree-list><tree-row aria-expanded='false'><button class='tile' data-i='info'><b>Hall</b><menu-arrow></menu-arrow></button></tree-row><tree-row><button class='tile' data-i='info'><b>Lamp</b></button></tree-row><tree-row><button class='tile' data-i='info'><b>Door</b><span>In the hall</span></button></tree-row></tree-list></plane>", (lookStage, styleName, lookName) => {
+		const [branchHeight, plainHeight, linedHeight] = [...lookStage.querySelectorAll(".tile")].map((tileNode) => tileNode.offsetHeight);
+		assertEqual([branchHeight === plainHeight, plainHeight <= linedHeight], [true, true], `${lookName}, ${branchHeight} ${plainHeight} ${linedHeight} px`);
+		const [arrowTile, plainTile] = lookStage.querySelectorAll(".tile"), nameNode = plainTile.querySelector("b");
+		assertEqual([getComputedStyle(plainTile, "::before"), getComputedStyle(plainTile, "::after"), getComputedStyle(arrowTile.querySelector("menu-arrow"))].map(({ gridRowEnd }) => gridRowEnd === getComputedStyle(nameNode).gridRowEnd), [true, true, true], `${lookName}, the picture and the arrows stand in the rows of the name`);
+	}),
+
+	"the state and the count of a box stand apart, in every style": () => eachLook("<plane style='width: 1000px'><index-list><button class='tile' data-i='info'><b>Hall</b><span>In the hall</span><i class='state'>running</i><i class='count'>12</i></button></index-list></plane>", (lookStage, styleName, lookName) => {
+		const [nameBox, stateBox, countBox] = ["b", ".state", ".count"].map((partSelector) => lookStage.querySelector(partSelector).getBoundingClientRect());
+		assertEqual([stateBox.right <= countBox.left || stateBox.bottom <= countBox.top, nameBox.right <= stateBox.left], [true, true], lookName);
+	}),
+
+	"the button that empties a search shows its picture alone, in every style": () => eachLook("<search-field data-i='search'><input type='search'><button class='button-clear' data-i='close'></button></search-field>", (lookStage, styleName, lookName) => {
+		const clearButton = lookStage.querySelector("button");
+		// an inline picture has no size
+		assertEqual([getComputedStyle(clearButton, "::before").display, getComputedStyle(clearButton, "::after").fontSize, clearButton.offsetWidth >= 24], ["block", "0px", true], lookName);
+	}),
+
+	"the head of a kind takes the whole width of its list, with its number at the end, in every style": () => eachLook("<plane style='width: 1000px'><index-list><index-header><button class='fold'><span>Rooms</span></button><small>2</small></index-header><button class='tile' data-i='info'><b>Hall</b></button><find-fault><span>No answer</span><button class='command button-retry' data-i='retry'></button></find-fault></index-list></plane>", (lookStage, styleName, lookName) => {
+		const [headBox, countBox, listBox, faultBox] = ["index-header", "index-header > small", "index-list", "find-fault"].map((partSelector) => lookStage.querySelector(partSelector).getBoundingClientRect());
+		assertEqual([headBox.width > listBox.width * .9, countBox.left > listBox.width * .8, faultBox.width > listBox.width * .9, getComputedStyle(lookStage.querySelector("find-fault")).color !== getComputedStyle(lookStage.querySelector(".tile")).color], [true, true, true, true], lookName);
+	}),
+
+	"in a conversation each message has a ground, an own one another, and a button its picture beside its words, in every style": () => eachLook("<screen><screen-body><talk-view><talk-list><talk-message>One</talk-message><talk-message class='own'>Two</talk-message></talk-list><button class='button-newest command' data-i='newest'></button><talk-line><label class='label-message'><textarea placeholder=' '></textarea></label><button class='button-send command' data-i='send'></button></talk-line></talk-view></screen-body></screen>", (lookStage, styleName, lookName) => {
+		const groundOf = (partSelector) => getComputedStyle(lookStage.querySelector(partSelector)).backgroundColor;
+		assertEqual(new Set([groundOf("screen-body"), groundOf("screen"), groundOf("talk-message"), groundOf("talk-message.own")].filter((groundColour) => groundColour !== "rgba(0, 0, 0, 0)")).size, 3, `${lookName}, the grounds`);
+		for (const lineButton of lookStage.querySelectorAll("button")) {
+			assertEqual([getComputedStyle(lineButton).display.endsWith("flex"), lineButton.offsetHeight < 60, lineButton.offsetWidth > lineButton.offsetHeight * 1.5], [true, true, true], `${lookName}, ${lineButton.className}`);
+		}
+	}),
+
+	"a search field in a head has a picture, a ground of its own and its whole width, in every style": () => eachLook("<screen-head style='width: 300px'><header-body><search-field data-i='search'><input type='search'></search-field></header-body></screen-head>", (lookStage, styleName, lookName) => {
+		const fieldNode = lookStage.querySelector("search-field"), fieldStyle = getComputedStyle(fieldNode), pictureStyle = getComputedStyle(fieldNode, "::before"), inputStyle = getComputedStyle(fieldNode.firstElementChild);
+		assertEqual([pictureStyle.maskImage.includes("search.svg"), parseFloat(pictureStyle.width) > 5, fieldNode.offsetWidth > 250, fieldNode.firstElementChild.offsetWidth > 200], [true, true, true, true], `${lookName}, its parts`);
+		assertEqual([fieldStyle.backgroundColor === "rgba(0, 0, 0, 0)", fieldStyle.borderTopStyle, inputStyle.borderTopStyle, inputStyle.color === fieldStyle.color], [false, "solid", "none", true], `${lookName}, its ground`);
+	}),
+
+	"a line with the word or parts two ways": () => eachLook("<div style='width: 300px'><or-line><b></b></or-line></div>", (lookStage, styleName, lookName) => {
+		const lineNode = lookStage.querySelector("or-line"), wordBox = lineNode.firstElementChild.getBoundingClientRect(), lineBox = lineNode.getBoundingClientRect();
+		assertEqual([getComputedStyle(lineNode.firstElementChild, "::after").content, wordBox.width > 0, Math.abs(wordBox.left + wordBox.right - lineBox.left - lineBox.right) < 2], ['"or"', true, true], `${lookName}, the word in the middle`);
+		for (const lineSide of ["::before", "::after"]) {
+			const sideStyle = getComputedStyle(lineNode, lineSide);
+			assertEqual([sideStyle.borderTopStyle, parseFloat(sideStyle.width) > 100], ["dashed", true], `${lookName}, ${lineSide}`);
+		}
+	}),
+
+	"the button of a provider is grey until its script is ready, and ringed then, in baseline": () => eachLook("<view-commands><button class='provider' aria-disabled='true'>A</button><button class='provider'>B</button><button>C</button></view-commands>", (lookStage, styleName, lookName) => {
+		if (styleName !== "baseline") {
+			return;
+		}
+		const [greyStyle, readyStyle, plainStyle] = [...lookStage.querySelectorAll("button")].map((buttonNode) => { const { filter, opacity, borderTopColor } = getComputedStyle(buttonNode); return { filter, opacity, borderTopColor }; });
+		assertEqual([greyStyle.filter, Number(greyStyle.opacity) < 1, readyStyle.filter, readyStyle.opacity], ["grayscale(1)", true, "none", "1"], lookName);
+		assertEqual([readyStyle.borderTopColor === greyStyle.borderTopColor, readyStyle.borderTopColor === plainStyle.borderTopColor], [false, false], `${lookName}, its ring`);
+	}),
+
+	"a brand sets the space between the letters, and baseline scrolls with a thin bar": () => eachLook("<screen><p>words</p><div class='-ui-scrollable'></div></screen>", (lookStage, styleName, lookName) => {
+		const readSpace = () => getComputedStyle(lookStage.querySelector("p")).letterSpacing;
+		assertEqual(readSpace(), "normal", `${lookName}, with no brand`);
+		document.documentElement.style.setProperty("--ui-font-space", "-1px");
+		try {
+			assertEqual(readSpace(), "-1px", `${lookName}, with one`);
+		} finally {
+			document.documentElement.style.removeProperty("--ui-font-space");
+		}
+		assertEqual(getComputedStyle(lookStage.querySelector(".-ui-scrollable")).scrollbarWidth, styleName === "baseline" ? "thin" : "auto", `${lookName}, its bar`);
+	}),
+
 	async "every style is one file, built from the parts as they stand"() {
 		for (const [styleName, ...partFolders] of styleRows) {
 			const partTexts = [await fetchText("../styles/source/header.css")];

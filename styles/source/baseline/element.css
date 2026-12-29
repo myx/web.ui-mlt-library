@@ -1,4 +1,5 @@
 /* baseline: the picture of a state in full, and the picture and the arrow of a chosen row in full */
 @layer mlt.look.element {
 	view-image::before, .tile:is(:hover, [aria-pressed=true])::before, .tile:is(:hover, [aria-pressed=true])::after { opacity: 1; }
+	button.provider[aria-disabled=true] { opacity: .6; }
 }

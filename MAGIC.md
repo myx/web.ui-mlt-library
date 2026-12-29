@@ -14,16 +14,17 @@ Maintainer notes for the MLT library. How to use it, test it and integrate an ap
 
 ## MLT and MPA
 
-This project holds two libraries. MPA has begun: `src/mpa261/mpa.js` holds the connection, the keys, the model, the kept values, the offers, the tasks, the way of a command, the lists of the service, the routing of messages, the break and the return, and the session. The rest of it still stands in the page of the Hub.
+This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-library`, and holds what most applications need besides their interface. An application takes each from its own project.
 
 - **MLT draws and routes.** It holds all a person sees and touches: styles, screens, planes, menus, buttons, links, values, blocks, forms, fields and their choosers, the basic dialogs, and which press is which command.
 - **MPA is all else that most applications need.** It holds logic, input and output, and flow: connection, messages, session, model, caches, sign-in and confirmation flows, addresses, worker, install, and the state of the view that the service steers.
 - **The application** holds what is its own: its lists, commands, screens, words and the dialect of its service.
 - The test of a piece: an element or a style makes it MLT. The service, the storage, the clock or the address line makes it MPA. Where it needs both, it is two pieces with a contract between them.
-- Neither imports the other. The application makes both and hands one to the other, so each is tested alone.
-- A dialog is opened by its ID. MLT draws the basic ones, and an application replaces or extends one by that ID. MPA knows the ID and never the look.
-- MPA says a state or a reason by a word. The sentence stands in the language file.
-- `mlt261-transport` and `mlt261-model` only hand on the names, for a page that still loads them. New code names `mpa261` and `mlt261`.
+- Neither imports the other, and no code here names MPA. The application makes both and hands one to the other, so each is tested alone. `syncList` stands here, because it draws a list from records.
+- **Everything that may be replaced has an ID**: a command, a kind of field, a kind of block, a form, a dialog, a state. It is defined once and used by the ID. The layers are MLT, MPA, the application, then the part of a project, and a later one takes an ID over or adds one. New kinds of thing follow the same form, `add<Kind>({ <id>: <definition> })`.
+- The icon and the words of a command stand in MLT or in the language file of the application, and its action in MPA or the application. They meet by the ID, so MPA knows no look.
+- `Open` shows a subject inside the application and never leads the page away. `Open in a new tab` goes to its own site. `Address` is an entry only for what no tab opens, never beside the second.
+- An address that is known is used at once, with no request. The service is asked only for one that it must make, by the command of that kind of subject.
 - The design, the contracts and the order of the moves are S118 of the epic `epic-blueprint-20261228T1820Z-mlt-library`. The floor both are measured by is S117 there.
 
 ## Styles
@@ -48,9 +49,16 @@ This project holds two libraries. MPA has begun: `src/mpa261/mpa.js` holds the c
 - `el()` refuses `data:` and `blob:` addresses. A picture kept as data is drawn by `valueNode` with the kind `image`.
 - The tests run in a view that is not on screen, where `requestAnimationFrame` never comes. A test waits by a timer.
 - WebKit now and then never reports that a frame has loaded. A test that waits for a frame puts a limit on the wait and asks again.
-- A new test is run once against a copy with the fault in it, and must fail there: `transport.html?library=<folder>` names the copy.
+- A new test is run once against a copy with the fault in it, and must fail there: `index.html?library=<folder>` names the copy.
+- The picture of an element with `data-i` or `data-icon` takes its `::before`, so a word of the language never stands there. The base rule of the pictures has an empty mask: a name with no picture would else be a filled square. An application that writes that rule again with a bare `mask` brings the square back.
+- A rule of the layout that an application has too, in its own layer, changes nothing there. The Hub has such copies, so a repair here is seen in the Hub only once its copy is gone.
+- A test that adds a stylesheet and fails leaves it in the page. The cases after it may then fail too, so the first failure is read first.
+- `test/run-tests.py` and `test/run-page.js` have copies in `ui-mpa-library`. A repair of one goes into both. `python3 -m http.server` drops some of the many files of a page, and `run-tests.py --serve` does not.
+- A motion has a case that runs it: `forceMotion` lifts the wanted rules out of their query, and `finishMotion` ends them, because no frame is drawn offscreen. A case that only reads the rules passed for a box that never grew. `getAnimations` finds nothing on a node that is not in the page yet, so a motion is asked for after the node stands there.
+- A wait for the animations of a node leaves out those with no end. A turning picture inside would else hold the node for ever.
 
 ## Open
 
-- The export to the CDNs is not declared in `project.inf`.
+- The export to the CDNs is declared in `project.inf`, one line for each folder of `src`, and no build has run with it. The tree is not published to its repository yet: S102 of the epic. A new folder of `src` gets its line.
+- The source of an export line ends with a slash. Without it the build puts the folder inside itself.
 - The build that prepares the page of an application from its settings is planned. It will be a package of its own, not a part of this library.

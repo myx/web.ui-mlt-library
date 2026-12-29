@@ -2,7 +2,7 @@
 
 import { el } from "../src/mlt261/index.js";
 
-const { blockNode } = await import(
+const { addBlockKinds, blockNode } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`
 );
 
@@ -243,6 +243,15 @@ const testCases = {
 		const drawingOf = (shownText) => () => el("b", null, shownText), blockTools = { ...testTools, drawings: { byId: { hall: drawingOf("id") }, byKind: { text: drawingOf("kind"), lamp: drawingOf("lamp") } } };
 		assertEqual([{ kind: "text", id: "hall" }, { kind: "text" }, { kind: "lamp" }].map((blockData) => drawBlock(blockData, blockTools).textContent), ["id", "kind", "lamp"], "the order");
 		assertEqual(textsOf(drawBlock({ kind: "message", text: "on" }, blockTools), "p"), ["on"], "a kind of the library");
+	},
+
+	"a kind of block is known by its name in every answer, and the last word counts"() {
+		const drawingOf = (shownText) => () => el("b", null, shownText), lampBlock = { kind: "test-lamp", text: "plain" };
+		assertEqual(textsOf(drawBlock(lampBlock), "p"), ["plain"], "before it is added");
+		addBlockKinds({ "test-lamp": drawingOf("first") });
+		assertEqual([textsOf(drawBlock(lampBlock), "b"), textsOf(drawBlock({ kind: "record", fields: [["Lamp", lampBlock]] }), "b")], [["first"], ["first"]], "alone and nested");
+		addBlockKinds({ "test-lamp": drawingOf("own") });
+		assertEqual([textsOf(drawBlock(lampBlock), "b"), textsOf(drawBlock(lampBlock, { ...testTools, drawings: { byKind: { "test-lamp": drawingOf("here") } } }), "b")], [["own"], ["here"]], "a later layer, and one place alone");
 	},
 
 	"on a narrow plane a block inside a cell keeps its own shape"() {

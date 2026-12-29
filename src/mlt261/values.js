@@ -16,6 +16,8 @@ export const DAY_SHAPE = /^\d{4}-\d\d-\d\d$/;
 export const CLOCK_SHAPE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 export const MAIL_SHAPE = /^[^\s@]+@[^\s@]+$/;
 export const PHONE_SHAPE = /^(?=(?:\D*\d){3})[\d +().-]+$/;
+/** An address that a link takes, whole and with its scheme. */
+export const LINK_SHAPE = /^(?:https?:\/\/[^\s/?#]+\S*|(?:mailto|tel):[^\s?]+\S*)$/i;
 
 /** An option is a text, or a record with `id` and `name`. One with no name shows its id. */
 export const optionId = (optionData) => String(optionData?.id ?? optionData);
@@ -100,6 +102,26 @@ function periodText(secondCount) {
 	return `${unitText(firstUnit, Math.floor(wholeSeconds / firstSeconds))}${nextCount > 0 ? ` ${unitText(nextUnit, nextCount)}` : ""}`;
 }
 
+/** The values that count, each with its moment. One that left the page is dropped at the next count, and with none left nothing runs. */
+const countedNodes = new Map();
+let countTimer = null;
+
+function writeCount(timeNode, momentTime) {
+	const secondCount = Math.round((Date.now() - momentTime) / 1000), countText = periodText(Math.abs(secondCount));
+	timeNode.classList.toggle("to-come", secondCount < 0);
+	timeNode.textContent === countText || (timeNode.textContent = countText);
+}
+
+function countOn() {
+	for (const [timeNode, momentTime] of countedNodes) {
+		timeNode.isConnected ? writeCount(timeNode, momentTime) : countedNodes.delete(timeNode);
+	}
+	if (countedNodes.size === 0) {
+		clearInterval(countTimer);
+		countTimer = null;
+	}
+}
+
 const VALUE_WRITERS = {
 	moment: momentNode,
 	// a day and a clock are read and written as UTC, so no time zone shifts them
@@ -153,6 +175,20 @@ const VALUE_WRITERS = {
 	code: (codeText, fieldData) => el("code", { "data-language": fieldData.language }, codeText),
 	bytes: bytesText,
 	period: periodText,
+	/** How long ago a moment was, or how long until it comes, counted on each second. */
+	elapsed(momentValue) {
+		const timeNode = momentNode(momentValue);
+		if (typeof timeNode === "string") {
+			return timeNode;
+		}
+		const momentTime = momentDate(momentValue).getTime();
+		// a screen reader and the hint give the moment itself
+		timeNode.title = momentText(momentValue);
+		writeCount(timeNode, momentTime);
+		countedNodes.set(timeNode, momentTime);
+		countTimer ??= setInterval(countOn, 1000);
+		return timeNode;
+	},
 	password: () => "••••••"
 };
 

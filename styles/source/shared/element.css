@@ -3,4 +3,8 @@
 	screen-head, modal-head, menu-head, index-header, net-line { font-weight: 600; }
 	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { font-weight: 500; }
 	.tile::before { opacity: .55; }
+	:is(.tile, pane-block) > b:empty::after { opacity: .55; }
+	/* a font set too wide or too tight for an interface is put right by its brand */
+	body { letter-spacing: var(--ui-font-space, normal); }
+	header-side > button[aria-disabled=true] { opacity: .5; }
 }
