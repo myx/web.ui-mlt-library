@@ -181,6 +181,15 @@ model.addEventListener("change", () => menu.draw());
 - `state` is written by the stylesheet of the language, from `data-state`. `count` is a number or an element.
 - `openEntries({ argument, isOpenable, address })` gives the entries that open the item: `open`, `open-tab` and `open-address`. The last two are there with an address alone. The application answers the three commands, and each gets the `argument`.
 
+## One set of buttons
+
+A button is known by its name alone. The set gives its icon, and the stylesheet of the language gives its words, so a button looks and reads the same wherever it stands. The service says which buttons are shown, and nothing about how they look.
+
+- `buttonNode(name, command, { argument, look, isPressed })` draws one: the class is `button-<name>`, with the words of `look` after it.
+- `addButtons({ <icon>: [<name>, …] })` adds the buttons of an application. The library brings those every interface has: `ok`, `confirm`, `cancel`, `close`, `clear`, `back`, `menu`, `copy`, `retry`, `refresh`, `add`, `remove`, `show-more`, `open`, `open-tab` and `open-address`.
+- An entry of a menu and a command of a form take the icon of their name from the set. One that has a label, or an icon of its own, keeps that.
+- `buttonIcon(name)` is the icon of a button, and `undefined` for a name the set does not hold.
+
 ## One link
 
 `linkNode(address, ...content)` is the one link. An address of the web opens in a tab beside the page. A mail address and a phone number go to their application. Any other address is shown as a text, with the address on hover.
@@ -215,6 +224,7 @@ beside it, and reports pass or fail in the page. Serve the directory and open it
 | `markup.js` | the two DOM paths, `safeUrl`, Trusted Types; `openTab`, which opens a tab and says whether the browser did |
 | `values.js` | `valueNode` — how a value is written, by the kind of its field, among them `day`, `clock`, `mail`, `phone`, `number`, `flag`, `map`, `person`, `team`, `icon`, `image` and `code`. A `person` or a `team` is a `value-name` and an `icon` is a `value-icon`, each with a `data-icon` for the application's stylesheet. An `image` is loaded only from an `https:`, a `blob:` or a `data:image/` address that is not SVG. The module also gives `linkNode`, `momentDate` and the texts of an option; `momentNode`, a moment in the time of the browser with the original on hover, and `textNodes`, a text whose full timestamps are such moments. An open `flag` with no answer is `span.flag-unanswered`, whose words the stylesheet of the language gives |
 | `copy.js` | `copyNode` — a text or a link with the button that copies it, see "One link" |
+| `buttons.js` | `buttonNode`, `addButtons` and `buttonIcon`, see "One set of buttons" |
 | `items.js` | `itemNode` and `openEntries`, see "One item, one box" |
 | `styles.js` | `StyleChannel` and the look/language channels |
 | `mlt.css` | the layout vocabulary, in five cascade layers |

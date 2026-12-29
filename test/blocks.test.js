@@ -124,6 +124,52 @@ const testCases = {
 		assertEqual(openNames(), [["By name"], ["Other"]], "another opened, and the other block left alone");
 	},
 
+	"of the pages behind tabs one is shown, and the arrows go round them"() {
+		const tabsNode = drawBlock({ kind: "tabs", title: "Lamp", pages: [{ name: "Facts", icon: "info", block: { kind: "text", text: "On" } }, { name: "Rules", isOpen: true, block: { kind: "form", command: "by-rule" } }, { name: "Log", block: { kind: "text", text: "None" } }] });
+		const tabNodes = [...tabsNode.querySelectorAll("[role=tab]")], openTexts = () => [...tabsNode.querySelectorAll("[role=tabpanel]:not([hidden])")].map((pageNode) => pageNode.textContent);
+		const tabStates = () => tabNodes.map((tabNode) => `${tabNode.ariaSelected} ${tabNode.tabIndex}`);
+		assertEqual([tabNodes.map((tabNode) => tabNode.textContent), tabNodes[0].dataset.icon, tabStates(), openTexts(), tabsNode.querySelector("form").dataset.path], [["Facts", "Rules", "Log"], "info", ["false -1", "true 0", "false -1"], ["by-rule"], "4/1"], "at first");
+		assertEqual(tabNodes.map((tabNode) => document.getElementById(tabNode.getAttribute("aria-controls")).getAttribute("aria-labelledby") === tabNode.id), [true, true, true], "each tab names its page, and the page its tab");
+		tabNodes[2].click();
+		assertEqual([tabStates(), openTexts()], [["false -1", "false -1", "true 0"], ["None"]], "a tab pressed");
+		for (const [keyName, pageText] of [["ArrowRight", "On"], ["ArrowLeft", "None"], ["Home", "On"], ["End", "None"]]) {
+			document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
+			assertEqual([openTexts(), document.activeElement.ariaSelected], [[pageText], "true"], keyName);
+		}
+	},
+
+	async "a page with an address is read when it is first opened, and again after a failure"() {
+		const readAsked = [], readAnswers = [Promise.reject(new Error("The rig is away")), Promise.resolve([el("p", null, "Two lines")])];
+		const tabsNode = drawBlock({ kind: "tabs", pages: [{ name: "Facts", block: { kind: "text", text: "On" } }, { name: "Log", address: "log", values: { lamp: "hall" } }] }, { ...testTools, readBlocks: (...askedWords) => { readAsked.push(askedWords); return readAnswers.shift(); } });
+		const [factsTab, logTab] = tabsNode.querySelectorAll("[role=tab]"), logPage = document.getElementById(logTab.getAttribute("aria-controls"));
+		assertEqual(readAsked, [], "nothing is read before");
+		logTab.click();
+		assertEqual([readAsked, logPage.ariaBusy], [[["log", { lamp: "hall" }]], "true"], "while it is read");
+		await new Promise((resolveWait) => setTimeout(resolveWait));
+		assertEqual([logPage.querySelector("[role=alert]")?.textContent, logPage.ariaBusy], ["The rig is away", null], "a failure is said");
+		factsTab.click();
+		logTab.click();
+		await new Promise((resolveWait) => setTimeout(resolveWait));
+		factsTab.click();
+		logTab.click();
+		assertEqual([readAsked.length, logPage.textContent], [2, "Two lines"], "read again once, and then kept");
+	},
+
+	"a page that cannot be shown has no tab, and tabs with no page are no block"() {
+		const readTools = { itemNode: () => null, menuNode: () => null, formNode: () => null }, formPage = { name: "Add", block: { kind: "form", command: "add" } };
+		assertEqual(textsOf(drawBlock({ kind: "tabs", pages: [formPage, { name: "Facts", block: { kind: "text", text: "On" } }, { name: "Log", address: "log" }] }, readTools), "[role=tab]"), ["Facts"], "a form and an address nobody reads");
+		assertEqual([blockNode({ kind: "tabs", pages: [formPage] }, 4, readTools), blockNode({ kind: "columns", blocks: [formPage.block] }, 4, readTools)], [null, null], "nothing left");
+	},
+
+	"blocks stand in as many columns as asked for, and in fewer where the place is narrow"() {
+		const columnsNode = drawBlock({ kind: "columns", columnCount: 2, blocks: ["One", "Two", "Three"].map((blockText) => ({ kind: "text", text: blockText })) });
+		const rowCounts = [900, 200].map((placeWidth) => {
+			columnsNode.style.inlineSize = `${placeWidth}px`;
+			return new Set([...columnsNode.querySelectorAll("view-block")].map((innerNode) => innerNode.getBoundingClientRect().top)).size;
+		});
+		assertEqual([textsOf(columnsNode, "view-block"), rowCounts], [["One", "Two", "Three"], [2, 3]], "two in a row, then one");
+	},
+
 	"a moment is shown in the language of the page"() {
 		const momentTime = Date.UTC(2026, 4, 4, 9, 30) / 1000;
 		for (const pageLanguage of ["en", "ru"]) {

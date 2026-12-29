@@ -269,8 +269,13 @@ const testCases = {
 	},
 
 	"a command has its icon where one is declared"() {
-		const { form } = createForm(TWO_FIELDS, {}, { commands: [{ name: "save", icon: "disk" }, { name: "drop" }] });
-		assertEqual([...form.node.querySelectorAll("form-commands > button")].map((commandNode) => commandNode.dataset.icon ?? "none").join(), "disk,none", "icons");
+		const { form } = createForm(TWO_FIELDS, {}, { commands: [{ name: "save", icon: "disk" }, { name: "drop" }, { name: "confirm" }, { name: "retry", label: "Once more" }] });
+		assertEqual([...form.node.querySelectorAll("form-commands > button")].map((commandNode) => commandNode.dataset.icon ?? "none").join(), "disk,none,check,none", "its own, else that of its name in the one set of buttons");
+	},
+
+	"the buttons of rows take their icons from the one set of buttons"() {
+		const { form } = createForm([{ name: "ports", kind: "rows", label: "Ports", fields: [{ name: "port", kind: "number", label: "Port" }] }], { values: { ports: [{ port: 1 }] } });
+		assertEqual(["remove", "add"].map((buttonName) => form.node.querySelector(`.button-${buttonName}`).dataset.i), ["remove", "add"], "icons");
 	},
 
 	"a template places what it names, and nothing is lost"() {

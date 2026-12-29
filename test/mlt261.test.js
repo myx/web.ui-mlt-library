@@ -2,7 +2,7 @@
 
 import {
 	VERSION, TemplateSet, Plane, BackSteps, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
-	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries
+	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode
 } from "../src/mlt261/index.js";
 
 const testStage = document.getElementById("testStage");
@@ -125,6 +125,17 @@ const testCases = {
 		}
 	},
 
+	"one set of buttons: the name alone gives the icon, wherever the button stands"() {
+		assertEqual(buttonNode("cancel", "close").outerHTML, '<button type="button" class="button-cancel" data-i="close" mlt-click="close"></button>', "a button");
+		assertEqual(buttonNode("ok", "take", { argument: "h/1", look: "main", isPressed: true }).outerHTML, '<button type="button" class="button-ok main" data-i="check" data-arg="h/1" mlt-click="take" aria-pressed="true"></button>', "with all it can have");
+		assertEqual(["ok", "confirm", "cancel", "close", "back", "menu", "copy", "clear", "retry", "refresh", "add", "remove", "show-more", "open", "open-tab", "open-address"].filter((buttonName) => !buttonIcon(buttonName)).join(), "", "those the library brings");
+		addButtons({ lamp: ["test-oil", "test-dim"], stop: ["test-dim"] });
+		assertEqual(`${buttonIcon("test-oil")} ${buttonIcon("test-dim")} ${buttonIcon("test-gone")}`, "lamp stop undefined", "an application adds its own, and the last word counts");
+	},
+	"one set of buttons: an entry of a menu takes the icon of its name, and one with a label its own"() {
+		const { hostNode } = createMenu([{ id: "lamp", label: "Hall", blocks: [[{ id: "open" }, { id: "retry", icon: "own" }, { id: "open", argument: "2", label: "Open" }]] }]);
+		assertEqual([...hostNode.querySelectorAll("menu-block > button")].map((entryNode) => entryNode.dataset.icon ?? "-").join(), "open,own,-", "icons");
+	},
 	"one item box: a button in a list, and the same parts to read in a pane"() {
 		const lampItem = { icon: "lamp", name: "Hall <b>", lines: ["on", null, "since May"], state: "running", count: 3 };
 		const listNode = itemNode({ ...lampItem, command: "pick", argument: "lamps/h", group: "home", isPressed: false }), paneNode = itemNode(lampItem);

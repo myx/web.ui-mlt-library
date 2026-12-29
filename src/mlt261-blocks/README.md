@@ -39,6 +39,8 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `menu` | `items`, each with a `name`, and `isMore` | A row of buttons. Those with `isMore` stand under "More" |
 | `form` | `name`, `isFolded` and what the application reads | A form that folds. With no `name` it does not |
 | `select` | `options` of `name`, `block`, `isOpen` | Several offers, of which a person opens one. A browser older than 2024 may leave two open |
+| `tabs` | `pages` of `name`, `icon`, `isOpen`, and `block`, or `address` with `values` | Pages behind tabs, one shown. A page with an `address` is read when it is first opened, and again after a failure |
+| `columns` | `blocks`, `columnCount` | Blocks side by side, two in a row or `columnCount`, and fewer where the place is narrow |
 | `link` | `address`, `name`, `icon`, `hint`, `hasCopy` | A link. With `hasCopy` the address is shown, with the button that copies it |
 | `value` | `value`, `field` | One value alone, written as its `field` declares |
 | `list` | `items`, `isNumbered` | A list, plain or numbered. An item is a value or a block |
@@ -85,9 +87,10 @@ The library knows no command. The application makes what a person presses:
 | `itemNode` | An item of a `menu` or of `commands` | The item, and its path `<block>/<item>` or `<block>/commands/<item>` |
 | `menuNode` | A row of a `table` that has a `menu` | The path `<block>/<row>`, and the row |
 | `formNode` | A `form` | The block, and its path |
+| `readBlocks` | Optional. A page of `tabs` with an `address`, at its first opening | The address and the `values`. It gives a promise of the elements to show. The message of a failure is shown in their place. With no such tool the page has no tab |
 | `drawings` | Optional. `{ byId, byKind }`: the application's own drawings, by the `id` of a block or by a kind | The block, its path and the tools. An `id` goes before a kind, and both before the library's own |
 
-Each may give `null`, for an answer that is there to be read alone. The entry it stands for is then left out whole: the block, its field in a `record`, its offer in a `select`, the column of menus in a `table`. `blockNode` gives `null` for a block with nothing left in it.
+Each may give `null`, for an answer that is there to be read alone. The entry it stands for is then left out whole: the block, its field in a `record`, its offer in a `select`, its page and tab in `tabs`, the column of menus in a `table`. `blockNode` gives `null` for a block with nothing left in it.
 
 A path names one place in the answer. A block inside another adds its place to the path of the outer one:
 
@@ -99,6 +102,8 @@ A path names one place in the answer. A block inside another adds its place to t
 | A `value` | `<block>/value` |
 | A `list` | `<block>/<item>` |
 | A `select` | `<block>/<option>` |
+| `tabs` | `<block>/<page>` |
+| `columns` | `<block>/<block inside>` |
 
 ## Markdown
 
