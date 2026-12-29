@@ -1,6 +1,7 @@
 // The kinds of block a result is made of. Each function gets the block, its path and the tools of the application, and gives an element.
 
 import { copyNode } from "../mlt261/copy.js";
+import { stepNode } from "../mlt261/items.js";
 import { el } from "../mlt261/markup.js";
 import { linkNode, valueNode } from "../mlt261/values.js";
 import { markdownNodes } from "./markdown.js";
@@ -75,6 +76,8 @@ export const BLOCK_KINDS = {
 		const itemContent = placedNode(listItem, {}, `${blockPath}/${itemIndex}`, blockTools);
 		return itemContent && el("li", null, itemContent);
 	})),
+
+	steps: (blockData) => el("ol", { class: "steps" }, ...blockData.items.map(stepNode)),
 
 	/** A column is a name, or a declaration as a form takes it. A row is a list of cells, or `{ cells, menu }`, where `cells` may name the columns. */
 	table(blockData, blockPath, blockTools) {

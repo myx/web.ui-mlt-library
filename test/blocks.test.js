@@ -405,6 +405,22 @@ const testCases = {
 		assertEqual([tablePlace.scrollWidth <= tablePlace.clientWidth, getComputedStyle(drawnNode.querySelector("tbody td")).whiteSpace, wordRange.getClientRects().length], [true, "pre", 1], "the head wraps between its words, and a value does not");
 	},
 
+	"a state is the same mark in a table, in a record and alone"() {
+		const markText = '<i class="state" data-state="running"></i>';
+		assertEqual(blockNode({ kind: "table", columns: [{ label: "State", kind: "state" }], rows: [["running"], [null]] }, 0, testTools).querySelectorAll("td")[0].innerHTML, markText, "in a table");
+		assertEqual(blockNode({ kind: "table", columns: [{ label: "State", kind: "state" }], rows: [["running"], [null]] }, 0, testTools).querySelectorAll("td")[1].innerHTML, "", "no state, no mark");
+		assertEqual(blockNode({ kind: "record", fields: [{ name: "state", kind: "state" }], values: { state: "running" } }, 0, testTools).querySelector("dd").innerHTML, markText, "in a record");
+		assertEqual(blockNode({ kind: "value", value: "running", field: { kind: "state" } }, 0, testTools).querySelector("block-value").innerHTML, markText, "alone");
+	},
+
+	"steps show their order, what is done, what goes on now and what failed"() {
+		const stepsNode = blockNode({ kind: "steps", items: [{ name: "Read", state: "done", moment: "2026-12-29T10:00:00Z" }, { name: "Write", state: "now", hint: "Two files left" }, { name: "Check", state: "failed" }, { name: "Send" }, { name: "Rest", state: "asleep" }] }, 0, testTools), stepNodes = [...stepsNode.querySelectorAll("ol.steps > li")];
+		assertEqual(stepNodes.map((stepItem) => [stepItem.className, stepItem.dataset.i, stepItem.querySelector("step-state").className, stepItem.getAttribute("aria-current")]), [["done", "check", "step-done", null], ["now", "run", "step-now", "step"], ["failed", "warn", "step-failed", null], ["to-do", "to-do", "step-to-do", null], ["to-do", "to-do", "step-to-do", null]], "each state, and one nobody knows is still to do");
+		assertEqual([stepNodes[1].querySelector("b").textContent, stepNodes[1].querySelector("small").textContent, stepNodes[0].querySelector("time") !== null, stepNodes[3].querySelector("small, time")], ["Write", "Two files left", true, null], "its words");
+		testStage.append(stepsNode);
+		assertEqual([getComputedStyle(stepNodes[0], "::before").maskImage.includes("check.svg"), stepNodes[0].querySelector("step-state").getBoundingClientRect().width <= 1, getComputedStyle(stepNodes[0].querySelector("step-state"), "::after").content], [true, true, '"Done"'], "a picture to see, and a word to hear");
+	},
+
 	"a wide table scrolls in its own place, and on a narrow plane its rows stand as cards"() {
 		const wideTable = { kind: "table", columns: Array.from({ length: 12 }, (_, columnIndex) => `Column ${columnIndex}`), rows: [Array.from({ length: 12 }, () => "a value of some length")] };
 		for (const [planeSize, cellDisplay] of [["700px", "table-cell"], ["360px", "flex"]]) {

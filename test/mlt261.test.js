@@ -380,6 +380,30 @@ const testCases = {
 		}
 	},
 
+	async "a long message folds until it is opened, and typed text is handed to the application"() {
+		const layoutLink = await addLayout(), talkNode = createPlane().enter(new PlainScreen()).screen.appendChild(el("talk-view", { style: { "block-size": "300px" } })), typedTexts = [];
+		const longMessage = { id: 1, writer: "Ann", text: Array.from({ length: 40 }, (emptySlot, lineIndex) => `Line ${lineIndex}`).join("\n") };
+		const houseTalk = new TalkView(talkNode, { label: "House", typedText: "Half a", onType: (typedText) => typedTexts.push(typedText), onSend: () => Promise.resolve() });
+		const foldButtons = () => [...talkNode.querySelectorAll("talk-message .button-show-more")], fieldNode = talkNode.querySelector("textarea");
+		try {
+			houseTalk.show([longMessage, { id: 2, writer: "Bob", text: "Short" }, { id: 3, writer: "Bob", text: "x".repeat(3000) }]);
+			const longNode = talkNode.querySelector("talk-message"), foldedHeight = longNode.offsetHeight;
+			assertEqual([foldButtons().length, longNode.matches(".folded"), talkNode.querySelectorAll("talk-message")[1].matches(".folded")].join(), "2,true,false", "many lines fold, and many letters, and a short one does not");
+			foldButtons()[0].click();
+			assertEqual([foldButtons().length, longNode.matches(".folded"), longNode.offsetHeight > foldedHeight * 1.5].join(), "1,false,true", "opened by a press");
+			houseTalk.show([{ ...longMessage, state: "read" }]);
+			assertEqual([foldButtons().length, talkNode.querySelector("talk-message:not([inert])").matches(".folded")].join(), "0,false", "drawn anew, it stays open");
+			assertEqual([fieldNode.value, talkNode.querySelector(".button-send").hasAttribute("aria-disabled"), typedTexts.length].join(), "Half a,false,0", "a text kept from before stands in the line");
+			fieldNode.value = "Half a word";
+			fieldNode.dispatchEvent(new InputEvent("input", { bubbles: true }));
+			talkNode.querySelector(".button-send").click();
+			await new Promise((waitDone) => setTimeout(waitDone, 50));
+			assertEqual(typedTexts.join("|"), "Half a word|", "each change is told, and a sent text is gone");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	async "a search finds at hand while a person types, asks the rest once the typing rests, and says of each what became of it"() {
 		const layoutLink = await addLayout(), testPlane = createPlane(), screenNode = testPlane.enter(new PlainScreen()).screen, heardPresses = [];
 		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => heardPresses.push(`${commandName} ${pressedNode.dataset.arg}`));

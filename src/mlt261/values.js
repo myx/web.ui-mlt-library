@@ -189,6 +189,8 @@ const VALUE_WRITERS = {
 		countTimer ??= setInterval(countOn, 1000);
 		return timeNode;
 	},
+	/** The mark of a state. Its words come from the stylesheet of the language. */
+	state: (stateValue) => el("i", { class: "state", "data-state": stateValue }),
 	password: () => "••••••"
 };
 

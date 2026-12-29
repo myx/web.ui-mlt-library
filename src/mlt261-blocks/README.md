@@ -45,6 +45,7 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `link` | `address`, `name`, `icon`, `hint`, `hasCopy` | A link. With `hasCopy` the address is shown, with the button that copies it |
 | `value` | `value`, `field` | One value alone, written as its `field` declares |
 | `list` | `items`, `isNumbered` | A list, plain or numbered. An item is a value or a block |
+| `steps` | `items` of `name`, `state`, `hint`, `moment` | Steps in their order. `state` is `done`, `now` or `failed`, and any other is still to do |
 | `figures` | `items` of `name`, `value`, `note`, `state` | Single numbers, large |
 | `chart` | `items` of `name`, `value`, `label` | One bar a name, from zero up, with its value beside it. It takes no value below zero |
 
@@ -75,6 +76,7 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `bytes` | A number of bytes | In the unit that fits, a thousand to each step |
 | `period` | A number of seconds | In the greatest unit that fits and the one after it |
 | `elapsed` | A moment, as of `moment` | How long ago it was, or "in" how long it comes, as a `period` that counts on by itself. The moment stands in its hint |
+| `state` | The name of a state | The mark of an item's state, with its words from the stylesheet of the language |
 | `password` | A text | Six dots, whatever it is |
 | `rows` | A list of records | A table, by the `fields` of the field |
 

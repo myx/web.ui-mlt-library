@@ -26,6 +26,10 @@
 	/* values */
 	span.flag-unanswered::after { content: "Not answered"; }
 	time.to-come::before { content: "in "; }
+	step-state.step-done::after { content: "Done"; }
+	step-state.step-now::after { content: "Now"; }
+	step-state.step-failed::after { content: "Failed"; }
+	step-state.step-to-do::after { content: "To do"; }
 	:is(.tile, pane-block) > b:empty::after { content: "No name"; }
 	or-line > b::after { content: "or"; }
 	summary.more-items::after { content: "More"; }

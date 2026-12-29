@@ -216,7 +216,7 @@ model.addEventListener("change", () => menu.draw());
 
 - `name` and each of `lines` is a text, an element or a list of these. An empty line is left out.
 - Its layout comes with `mlt.css`, and that of `index-list`, the list of tiles, too.
-- `state` is written by the stylesheet of the language, from `data-state`. `count` is a number or an element.
+- `state` is written by the stylesheet of the language, from `data-state`. One that the language has no words for stands by its own name. `count` is a number or an element.
 - `openEntries({ argument, isOpenable, address })` gives the entries that open the item. The application answers their commands, and each gets the `argument`.
   - `open` shows the item inside the application. It is there where the application has a view for it, `isOpenable`, and never leads the page away.
   - `open-tab` opens the item at its own site. It is there for an address of the web, and for `address: true`, an address that the service makes on request.
@@ -279,6 +279,14 @@ The first screen stands in the page itself. With the class `loading` it is all i
 
 `<or-line><b></b></or-line>` is a broken line with the word "or", between two ways. A button of `view-commands` with the class `provider` is grey while `aria-disabled` says that its script is not there yet.
 
+## Steps
+
+```js
+syncList(document.querySelector("ol.steps"), steps, { build: stepNode });
+```
+
+`stepNode` gives one step of an `ol` with the class `steps`. A step is `{ id, name, state, hint, moment }`. Its `state` is `done`, `now` or `failed`, and any other is still to do. A picture shows it, and a screen reader hears its word from the language file. The block `steps` of `mlt261-blocks` draws a whole list by it.
+
 ## A tree
 
 ```js
@@ -336,6 +344,8 @@ roomTalk.show(messages);
 - `onSend(text)` gives a promise. The text stays in the line until it is sent, and a failure is said below it. What was typed meanwhile is not lost. Without `onSend` there is no line.
 - `Enter` sends, and with Shift it makes a new line. On a phone `Enter` makes a new line, because its keyboard has no other key for that.
 - The application shows a text of its own right away by a message with a `state`, and gives the same message without it once the service has it. The words of a state stand in the language file, as for an item.
+- A message of more than 1200 letters or 16 lines shows its beginning, with the button `show-more`. Once opened it stays open.
+- `onType(text)` hears each change of the line, and an empty text once it is sent. `typedText` is what stands in the line at the start. With these two an application keeps a half-typed text while the person is elsewhere, and knows that there is one before it closes.
 - `drawText(message)` draws a text in another way, as with `markdownNodes` of `mlt261-blocks`.
 
 ## A panel at a thing

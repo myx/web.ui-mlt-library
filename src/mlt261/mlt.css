@@ -272,6 +272,8 @@
 	:is([data-i="add"], [data-icon="add"])::before { mask-image: url(i/add.svg); }
 	:is([data-i="back"], [data-icon="back"])::before { mask-image: url(i/back.svg); }
 	:is([data-i="newest"], [data-icon="newest"])::before { mask-image: url(i/newest.svg); }
+	:is([data-i="run"], [data-icon="run"])::before { mask-image: url(i/run.svg); }
+	:is([data-i="to-do"], [data-icon="to-do"])::before { mask-image: url(i/to-do.svg); }
 	:is([data-i="send"], [data-icon="send"])::before { mask-image: url(i/send.svg); }
 	:is([data-i="check"], [data-icon="check"])::before { mask-image: url(i/check.svg); }
 	:is([data-i="close"], [data-icon="close"])::before { mask-image: url(i/close.svg); }
@@ -629,6 +631,12 @@
 		user-select: text;
 	}
 
+	.folded > talk-text {
+		max-block-size: 14em;
+		overflow: hidden;
+		mask-image: linear-gradient(#000 80%, transparent);
+	}
+
 	/* between the messages and the line, over the last of them */
 	talk-view > .button-newest {
 		align-self: center;
@@ -863,6 +871,55 @@
 		font-style: normal;
 		white-space: nowrap;
 		border-radius: 1em;
+	}
+
+	/* a state that the language has no words for is named by itself */
+	.state[data-state]:empty::after {
+		content: attr(data-state);
+	}
+
+	/* Steps, one below another: the picture, the name with its moment, and a hint under it. */
+	.steps {
+		display: grid;
+		gap: .4em;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.steps > li {
+		position: relative;
+		display: grid;
+		grid-template-columns: 1.6em minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0 .5em;
+	}
+
+	.steps > li > b {
+		font-weight: inherit;
+		overflow-wrap: anywhere;
+	}
+
+	.steps > li.now > b {
+		font-weight: 600;
+	}
+
+	.steps > li > :is(time, small) {
+		font-size: .8em;
+		opacity: .8;
+	}
+
+	.steps > li > small {
+		grid-column: 2 / -1;
+	}
+
+	/* the picture is to see, the word is to hear */
+	step-state {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		white-space: nowrap;
 	}
 
 	/* A press that waits. A quick answer shows no mark. */

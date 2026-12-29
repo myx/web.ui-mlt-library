@@ -30,7 +30,7 @@ export {
 export { addButtons, buttonIcon, buttonNode } from "./buttons.js";
 export { addCommands, commandButtons, commandEntries } from "./commands.js";
 export { copyNode } from "./copy.js";
-export { itemNode, openEntries } from "./items.js";
+export { itemNode, stepNode, openEntries } from "./items.js";
 export { menuButton, openPanel } from "./panel.js";
 export { frameNode } from "./frame.js";
 export { syncList } from "./sync-list.js";

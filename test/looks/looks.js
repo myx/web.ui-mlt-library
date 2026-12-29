@@ -1,6 +1,6 @@
 // Draws a sample of every decoration, by the rows of the table in the epic of the library, for a person who compares a style by eye.
 
-import { FindBox, MenuStack, TalkView, TreeList, buttonNode, el, itemNode } from "../../src/mlt261/index.js";
+import { FindBox, MenuStack, stepNode, TalkView, TreeList, buttonNode, el, itemNode } from "../../src/mlt261/index.js";
 
 const headNode = (titleText) => el("screen-head", null, el("header-logo"), el("header-body", null, titleText), el("header-side", null, buttonNode("refresh"), buttonNode("menu")));
 const screenNode = (screenClass, ...bodyNodes) => el("screen", { class: screenClass }, headNode(screenClass || "Lamps"), el("screen-body", null, bodyNodes));
@@ -34,6 +34,8 @@ const SAMPLES = [
 		] }).find("hall");
 		return el("screen", null, el("screen-head", null, el("header-body", null, fieldNode)), el("screen-body", null, listNode));
 	}],
+	["Steps, and states with and without words", () => screenNode("", el("ol", { class: "steps" }, [{ name: "Read the plan", state: "done", moment: "2026-12-29T10:00:00Z" }, { name: "Write the files", state: "now", hint: "Two are left" }, { name: "Check them", state: "failed", hint: "No answer" }, { name: "Send them" }].map(stepNode)),
+		el("p", null, ["running", "waiting", "failed", "idle"].map((stateName) => el("i", { class: "state", "data-state": stateName }))))],
 	["What was said, and a line to write in", () => {
 		const talkNode = el("talk-view");
 		new TalkView(talkNode, { label: "House", onSend: () => Promise.reject(new Error("No connection")) }).show([{ id: 1, writer: "Ann", moment: "2026-12-29T10:00:00Z", text: "Is the lamp of the hall on?" }, { id: 2, writer: "Bob", moment: "2026-12-29T10:01:00Z", text: "It is. I left it on for the guests, who come late.", isOwn: true }]);

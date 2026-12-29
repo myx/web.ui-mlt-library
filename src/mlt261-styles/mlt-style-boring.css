@@ -45,6 +45,7 @@
 	index-header { color: var(--ui-title); background-color: var(--ui-back); }
 	index-menu > button[aria-pressed=true] { color: var(--ui-main-ink); background-color: var(--ui-main); } index-menu > button:hover:not([aria-pressed=true]) { background-color: var(--ui-sunken); }
 	.tile[aria-pressed=true] { background-color: var(--ui-pick); }
+	.steps > li.done::before { background-color: var(--ui-ok); } .steps > li.failed { color: var(--ui-bad); } .steps > li.failed::before { background-color: var(--ui-bad); } .steps > li.to-do::before { background-color: var(--ui-calm); }
 	find-fault { color: var(--ui-bad); }
 	talk-message { color: var(--ui-ink); background-color: light-dark(var(--ui-sunken), var(--ui-command)); } talk-message.own { background-color: var(--ui-pick); }
 	talk-line textarea { color: var(--ui-ink); background-color: var(--ui-back); border-color: var(--ui-line); } talk-view > [role=alert] { color: var(--ui-bad); }

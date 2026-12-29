@@ -122,6 +122,11 @@ const testCases = {
 		assertEqual([stateBox.right <= countBox.left || stateBox.bottom <= countBox.top, nameBox.right <= stateBox.left], [true, true], lookName);
 	}),
 
+	"a state that the language has no words for is named by itself, and steps tell what is done from what failed, in every style": () => eachLook("<i class='state' data-state='odd'></i><ol class='steps'><li class='done' data-i='check'><b>Read</b></li><li class='failed' data-i='warn'><b>Check</b></li><li class='to-do' data-i='to-do'><b>Send</b></li></ol>", (lookStage, styleName, lookName) => {
+		const pictureColour = (stepSelector) => getComputedStyle(lookStage.querySelector(stepSelector), "::before").backgroundColor;
+		assertEqual([lookStage.querySelector(".state").offsetWidth > 20, new Set([".done", ".failed", ".to-do"].map(pictureColour)).size], [true, 3], lookName);
+	}),
+
 	"the button that empties a search shows its picture alone, in every style": () => eachLook("<search-field data-i='search'><input type='search'><button class='button-clear' data-i='close'></button></search-field>", (lookStage, styleName, lookName) => {
 		const clearButton = lookStage.querySelector("button");
 		// an inline picture has no size

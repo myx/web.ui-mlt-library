@@ -1,12 +1,10 @@
-/* The page of the samples itself. Nothing here belongs to the library. */
+/* The page of the samples itself. Nothing here belongs to the library, whose root size is left alone: its heads are measured by it. */
 html, body { block-size: auto; overflow: auto; }
-/* the library takes the size of its letters from the window, and a sample is as small as a phone */
-html { font-size: 16px; }
 body > header { position: sticky; inset-block-start: 0; z-index: 2000; display: flex; gap: 1em; padding: .6em 1em; color: #fff; background: #333; }
 body > header select { color: #000; background: #fff; border: 1px solid; padding: .2em; }
-main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); gap: 1.2rem; padding: 1rem; }
+main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22em, 100%), 1fr)); gap: 1.2em; padding: 1em; }
 figure { margin: 0; }
 figcaption { padding: .3em .6em; color: #fff; background: rgb(0 0 0 / .55); }
-figure > plane { position: relative; display: block; inline-size: 100%; block-size: 20rem; overflow: hidden; }
-figure modal-screen { position: absolute; inset: 1rem; margin: auto; }
+figure > plane { position: relative; display: block; inline-size: 100%; block-size: 20em; overflow: hidden; }
+figure modal-screen { position: absolute; inset: 1em; margin: auto; }
 figure context-screen { position: absolute; inset: 0; inline-size: 100%; translate: none; visibility: visible; }
