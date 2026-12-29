@@ -207,6 +207,59 @@ const testCases = {
 		assertEqual(planeNode.querySelector("chart-bar").getBoundingClientRect().width > 20, true, "the width of a bar");
 	},
 
+	"any block has a bar of commands, and what is marked stands under More"() {
+		const barNode = drawBlock({ kind: "text", text: "Two", commands: [{ name: "Off" }, { name: "Mend", isMore: true }, { name: "Count" }] });
+		assertEqual(textsOf(barNode, ":scope > block-items > button"), ["Off", "Count"], "at once");
+		assertEqual(textsOf(barNode, ":scope > block-items > details:not([open]) > block-items > button"), ["Mend"], "under More");
+		assertEqual([...barNode.querySelectorAll("button")].map((buttonNode) => buttonNode.dataset.path), ["4/commands/0", "4/commands/2", "4/commands/1"], "the paths");
+		assertEqual(getComputedStyle(barNode.querySelector("summary.more-items"), "::after").content, '"More"', "the word");
+		assertEqual(textsOf(drawBlock({ kind: "menu", items: [{ name: "Off" }, { name: "Mend", isMore: true }] }), "details button"), ["Mend"], "a menu folds alike");
+		assertEqual(drawBlock({ kind: "text", text: "Two", commands: [{ name: "Off" }] }, { ...testTools, itemNode: () => null }).childNodes.length, 1, "no bar where nothing may be done");
+	},
+
+	"a link stands on its own, with its icon, its hint and its copy"() {
+		const linkBlock = { kind: "link", address: "https://example.org/a", name: "Lamp <b>", icon: "lamp", hint: "The shop" };
+		const plainNode = drawBlock(linkBlock), copyBlock = drawBlock({ ...linkBlock, hasCopy: true });
+		assertEqual([plainNode.querySelector("a").target, plainNode.querySelector("a").dataset.icon, textsOf(plainNode, "a"), textsOf(plainNode, "small")], ["_blank", "lamp", ["Lamp <b>"], ["The shop"]], "the link");
+		assertEqual([textsOf(copyBlock, "b"), textsOf(copyBlock, "value-copy > a"), copyBlock.querySelectorAll("button.button-copy").length], [["Lamp <b>"], ["https://example.org/a"], 1], "with the address to copy");
+		assertEqual([drawBlock({ kind: "link", address: "javascript:alert(1)", name: "Lamp" }).querySelectorAll("a").length, textsOf(drawBlock({ kind: "link", address: "https://example.org/a" }), "a")], [0, ["https://example.org/a"]], "no address of a page is none, and no name shows the address");
+	},
+
+	"one value stands on its own, of any kind"() {
+		assertEqual(["bytes", "flag", "icon"].map((fieldKind) => drawBlock({ kind: "value", value: 1500, field: { kind: fieldKind } }).querySelector("block-value").firstChild.nodeName), ["#text", "INPUT", "VALUE-ICON"], "as its kind writes it");
+		assertEqual([textsOf(drawBlock({ kind: "value", value: 0 }), "block-value"), textsOf(drawBlock({ kind: "value", value: null }), "block-value")], [["0"], [""]], "with no field");
+	},
+
+	"a list holds values and blocks, plain or numbered"() {
+		const listNode = drawBlock({ kind: "list", isNumbered: true, items: ["Hall", 1200, { kind: "menu", items: [{ name: "Off" }] }, { kind: "text", text: "Two" }] });
+		assertEqual([textsOf(listNode, ":scope > ol > li"), listNode.querySelector("[data-path]").dataset.path], [["Hall", "1,200", "Off", "Two"], "4/2/0"], "numbered");
+		assertEqual(textsOf(drawBlock({ kind: "list", items: ["Hall", { kind: "menu", items: [{ name: "Off" }] }] }, { ...testTools, itemNode: () => null }), ":scope > ul > li"), ["Hall"], "plain, and what nobody may do is left out");
+	},
+
+	"a message carries its icon, its reason and its code, and folds a long detail"() {
+		const messageNode = drawBlock({ kind: "message", level: "error", icon: "warn", reason: "No lamp", code: "E-7", text: "The hall is dark", detail: "x".repeat(400) });
+		assertEqual([messageNode.querySelector("p[role=status] > message-head").dataset.icon, textsOf(messageNode, "message-head > *"), messageNode.querySelector("p").lastChild.data], ["warn", ["No lamp", "E-7"], "The hall is dark"], "the head");
+		assertEqual([messageNode.querySelector("details").open, textsOf(messageNode, "details > p")[0].length, getComputedStyle(messageNode.querySelector("summary.more-detail"), "::after").content], [false, 400, '"Details"'], "a long detail");
+		assertEqual(drawBlock({ kind: "message", text: "Off", detail: { kind: "record", fields: [["Lamp", "Hall"]] }, isFolded: true }).querySelectorAll("details:not([open]) dt").length, 1, "a detail folded by its service");
+		assertEqual(drawBlock({ kind: "message", text: "Off", detail: "Hall" }).querySelectorAll("details, message-head").length, 0, "a short one");
+	},
+
+	"a view shows the hint, the icon and the mark of a field, and keeps the rest under All fields"() {
+		const viewNode = drawBlock({ kind: "record", fields: [{ name: "lamp", label: "Name of the lamp", shortLabel: "Lamp", icon: "lamp", hint: "As the shop calls it", isMarked: true }, { name: "size", kind: "bytes", isExtra: true }], values: { lamp: "Hall", size: 1500 } });
+		const nameNode = viewNode.querySelector("dt");
+		assertEqual([nameNode.textContent, nameNode.title, nameNode.dataset.icon, nameNode.className], ["Lamp", "Name of the lamp", "lamp", "marked"], "the name");
+		assertEqual([textsOf(viewNode, ":scope > dl > dd > small"), textsOf(viewNode, "details:not([open]) > dl > *"), getComputedStyle(viewNode.querySelector("summary.all-fields"), "::after").content], [["As the shop calls it"], ["size", "1.5 kB"], '"All fields"'], "the hint and the rest");
+		assertEqual(drawBlock({ kind: "record", fields: [["Lamp", "Hall"]] }).querySelectorAll("details, small, [title], [class]").length, 0, "nothing more where nothing is said");
+	},
+
+	"a value is a link by the address in another field, in a view and in a table"() {
+		const fieldList = [{ name: "lamp", addressFrom: "page" }, { name: "page", hidden: true }], lampRow = { lamp: "Hall", page: "https://example.org/h" };
+		for (const drawnNode of [drawBlock({ kind: "record", fields: fieldList, values: lampRow }), drawBlock({ kind: "table", columns: fieldList, rows: [lampRow] }), drawBlock({ kind: "table", columns: fieldList, rows: [["Hall", "https://example.org/h"]] })]) {
+			assertEqual([...drawnNode.querySelectorAll("a")].map((linkedNode) => [linkedNode.textContent, linkedNode.getAttribute("href"), linkedNode.target]), [["Hall", "https://example.org/h", "_blank"]], drawnNode.dataset.kind);
+		}
+		assertEqual(drawBlock({ kind: "record", fields: fieldList, values: { lamp: "Hall" } }).querySelector("dd").innerHTML, "Hall", "no address");
+	},
+
 	"figures show the value, its name, its note and its state"() {
 		const drawnNode = drawBlock({ kind: "figures", items: [{ name: "Running", value: 1234, state: "running" }, { name: "Failed", value: 0, note: "since noon" }] });
 		assertEqual(textsOf(drawnNode, "dt"), ["Running", "Failed"], "names");
@@ -244,7 +297,7 @@ const testCases = {
 
 	"Markdown: marks inside a line"() {
 		assertEqual(markupOf("a **b** __c__ *d* _e_ ~~f~~ `g*h*` ``i`j``"), "<p>a <strong>b</strong> <strong>c</strong> <em>d</em> <em>e</em> <del>f</del> <code>g*h*</code> <code>i`j</code></p>", "marks");
-		assertEqual(markupOf("**a *b* c** and [**d**](https://example.org/)"), "<p><strong>a <em>b</em> c</strong> and <a href=\"https://example.org/\" rel=\"noreferrer\"><strong>d</strong></a></p>", "one inside another");
+		assertEqual(markupOf("**a *b* c** and [**d**](https://example.org/)"), "<p><strong>a <em>b</em> c</strong> and <a href=\"https://example.org/\" target=\"_blank\" rel=\"noreferrer\"><strong>d</strong></a></p>", "one inside another");
 		assertEqual(markupOf("some_file_name a_b_ 2 * 3 * 4 \\*x\\* `**`"), "<p>some_file_name a_b_ 2 * 3 * 4 *x* <code>**</code></p>", "no marks");
 	},
 

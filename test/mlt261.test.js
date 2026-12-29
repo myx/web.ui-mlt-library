@@ -2,7 +2,7 @@
 
 import {
 	VERSION, TemplateSet, Plane, BackSteps, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
-	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, momentNode, textNodes
+	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries
 } from "../src/mlt261/index.js";
 
 const testStage = document.getElementById("testStage");
@@ -111,8 +111,8 @@ const testCases = {
 			[{ kind: "flag", label: "Lit" }, true, '<input type="checkbox" disabled="" checked="" aria-label="Lit">'], [{ kind: "flag", name: "lit" }, false, '<input type="checkbox" disabled="" aria-label="lit">'],
 			[{ kind: "choice", options: lampOptions }, "h", "Hall"], [{ kind: "choice", options: lampOptions }, "Office", "Office"], [{ kind: "choice", options: lampOptions }, "gone", "gone"], [{ kind: "record", collection: "lamps" }, "h", "h"],
 			[{ kind: "several", options: lampOptions }, ["h", "Office"], "Hall, Office"], [{ kind: "list" }, ["a", 1200], "a, 1,200"], [{ kind: "list" }, [], ""],
-			[{ kind: "link" }, "https://example.org/a", '<a href="https://example.org/a" rel="noreferrer">https://example.org/a</a>'],
-			[{ kind: "link" }, { address: "https://example.org/a", name: "Lamp <b>" }, '<a href="https://example.org/a" rel="noreferrer">Lamp &lt;b&gt;</a>'],
+			[{ kind: "link" }, "https://example.org/a", '<a href="https://example.org/a" target="_blank" rel="noreferrer">https://example.org/a</a>'],
+			[{ kind: "link" }, { address: "https://example.org/a", name: "Lamp <b>" }, '<a href="https://example.org/a" target="_blank" rel="noreferrer">Lamp &lt;b&gt;</a>'],
 			[{ kind: "link" }, { address: "javascript:alert(1)", name: "Lamp" }, '<span title="javascript:alert(1)">Lamp</span>'],
 			[{ kind: "code" }, "a <b>", "<code>a &lt;b&gt;</code>"],
 			[{ kind: "bytes" }, 512, "512 byte"], [{ kind: "bytes" }, 1500, "1.5 kB"], [{ kind: "bytes" }, 999999, "1 MB"], [{ kind: "bytes" }, 2e18, "2,000 PB"], [{ kind: "bytes" }, "many", "many"],
@@ -122,6 +122,34 @@ const testCases = {
 		}
 		for (const fieldKind of [undefined, "number", "moment", "flag", "choice", "several", "link", "code", "bytes", "period", "list", "password"]) {
 			assertEqual(writtenValue(null, { kind: fieldKind }), "", `no value of ${fieldKind}`);
+		}
+	},
+
+	"one item box: a button in a list, and the same parts to read in a pane"() {
+		const lampItem = { icon: "lamp", name: "Hall <b>", lines: ["on", null, "since May"], state: "running", count: 3 };
+		const listNode = itemNode({ ...lampItem, command: "pick", argument: "lamps/h", group: "home", isPressed: false }), paneNode = itemNode(lampItem);
+		assertEqual(listNode.outerHTML, '<button type="button" class="tile" data-i="lamp" data-arg="lamps/h" data-group="home" mlt-click="pick" aria-pressed="false"><b>Hall &lt;b&gt;</b><span>on</span><span>since May</span><i class="state" data-state="running"></i><i class="count">3</i></button>', "in a list");
+		assertEqual(paneNode.cloneNode(false).outerHTML, '<pane-block data-i="lamp"></pane-block>', "in a pane");
+		assertEqual(paneNode.innerHTML, listNode.innerHTML, "the same parts");
+		assertEqual(itemNode({ name: "Bare" }).innerHTML, "<b>Bare</b>", "what is not known is not there");
+	},
+
+	"what opens an item is the same in every menu, and only what is possible"() {
+		const entryIds = (openOptions) => openEntries({ argument: "lamps/h", ...openOptions }).map((entryData) => `${entryData.id} ${entryData.argument}`).join();
+		assertEqual(entryIds({ isOpenable: true, address: "https://example.org/h" }), "open lamps/h,open-tab lamps/h,open-address lamps/h", "opened here and beside");
+		assertEqual(entryIds({ isOpenable: true }), "open lamps/h", "no address");
+		assertEqual(entryIds({ address: "https://example.org/h" }), "open-tab lamps/h,open-address lamps/h", "only beside");
+		assertEqual(entryIds({}), "", "nothing to open");
+	},
+
+	"a link is the same element for a text and for a copy, and a refused scheme is a text"() {
+		for (const linkAddress of ["https://example.org/a", "mailto:lamp@example.org", "tel:+3725123456", `${location.origin}/a`]) {
+			const textLink = linkNode(linkAddress, "a"), copyLink = copyNode(linkAddress).firstElementChild;
+			assertEqual(copyLink.cloneNode(false).outerHTML, textLink.cloneNode(false).outerHTML, linkAddress);
+			assertEqual(textLink.localName, "a", `${linkAddress} is a link`);
+		}
+		for (const plainText of ["javascript:alert(1)", "no address", "http://other.example/"]) {
+			assertEqual(copyNode(plainText).firstElementChild.outerHTML, `<span>${plainText}</span>`, plainText);
 		}
 	},
 

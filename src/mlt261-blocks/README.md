@@ -27,23 +27,27 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 
 ## The declaration
 
-Every block has a `kind`, and may have a `title` and an `id`. The `id` names the block, so an application can draw that one its own way.
+Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `id` names the block, so an application can draw that one its own way. `commands` is a bar of buttons below the block, a list of items as in a `menu`.
 
 | Kind | Fields | Shows |
 |---|---|---|
 | `text` | `text`, `level` | A text with its line ends. `level` is `error` or `warn` |
-| `message` | `text`, `level`, `detail` | The same, and a screen reader says it at once. `detail` is a text or a block |
+| `message` | `text`, `level`, `icon`, `reason`, `code`, `detail`, `isFolded` | The same, and a screen reader says it at once. `reason` is the short name of what happened, and `code` the one to look up. `detail` is a text or a block. It is folded with `isFolded`, and a long text by itself unless `isFolded` is `false` |
 | `markdown` | `text` | A formatted text, see below |
 | `record` | `fields`, `values` | Names and values side by side. A field is a pair of name and value, or a declaration, see below |
 | `table` | `rows`, `columns` | A column is a name or a declaration. A row is a list of values, or `{ cells, menu }`. `cells` is a list, or a record by the names of the columns |
-| `menu` | `items`, each with a `name` | A row of buttons |
+| `menu` | `items`, each with a `name`, and `isMore` | A row of buttons. Those with `isMore` stand under "More" |
 | `form` | `name`, `isFolded` and what the application reads | A form that folds. With no `name` it does not |
 | `select` | `options` of `name`, `block`, `isOpen` | Several offers, of which a person opens one. A browser older than 2024 may leave two open |
+| `link` | `address`, `name`, `icon`, `hint`, `hasCopy` | A link. With `hasCopy` the address is shown, with the button that copies it |
+| `value` | `value`, `field` | One value alone, written as its `field` declares |
+| `list` | `items`, `isNumbered` | A list, plain or numbered. An item is a value or a block |
 | `figures` | `items` of `name`, `value`, `note`, `state` | Single numbers, large |
 | `chart` | `items` of `name`, `value`, `label` | One bar a name, from zero up, with its value beside it. It takes no value below zero |
 
 - **A value is a text, a number, `{ time }` or a block of its own.** A block stands as a value in a `record`, in a cell of a `table` and in the `detail` of a `message`, at any depth. `{ time }` is a moment in seconds since 1970. Numbers and moments are written as the language of the page writes them, and a moment in the time zone of the person.
 - **A field is declared as a form declares it**: `name`, `label`, `kind`, `options`, `value`, `hidden`. One declaration serves a record, a table and a form.
+- **A field may say more.** `shortLabel` stands in place of the `label`, which is then a hint. `addressFrom` is the name of the field that holds an address, and the value is a link to it. A `record` also takes a `hint`, shown below the value, an `icon` beside the name, `isMarked` for a field that matters most, and `isExtra` for one that stands folded under "All fields".
 - A figure and a bar take a `kind` too.
 - **A block is never markup.** Whatever a service sends is shown as text.
 - A kind the library does not know shows its `text`, so an older application can still read a newer service.
@@ -60,7 +64,7 @@ Every block has a `kind`, and may have a `title` and an `id`. The `id` names the
 | `map` | A record of texts | The names with their values |
 | `choice`, `record` | The `id` of an option | Its name, or the `id` where no option has it |
 | `several`, `list` | A list | The names or values, with commas |
-| `link` | An address, or `{ address, name }` | A link, for `https`, `mailto` and `tel` alone |
+| `link` | An address, or `{ address, name, icon }` | A link, for `https`, `mailto` and `tel` alone |
 | `code` | A text | Code, with the `language` of the field as `data-language` |
 | `person`, `team` | An `id`, or `{ id, name }` | The name, in a `value-name` with `data-icon` `person` or `group`. The name is that of the option of the field, else the `name` of the value, else the text of the value |
 | `icon` | The name of an icon | A `value-icon` with `data-icon`, and the name as its `title` and its accessible name. An option of the field gives its own `icon` and `name` |
@@ -78,7 +82,7 @@ The library knows no command. The application makes what a person presses:
 
 | Tool | Called for | Gets |
 |---|---|---|
-| `itemNode` | An item of a `menu` | The item, and its path `<block>/<item>` |
+| `itemNode` | An item of a `menu` or of `commands` | The item, and its path `<block>/<item>` or `<block>/commands/<item>` |
 | `menuNode` | A row of a `table` that has a `menu` | The path `<block>/<row>`, and the row |
 | `formNode` | A `form` | The block, and its path |
 | `drawings` | Optional. `{ byId, byKind }`: the application's own drawings, by the `id` of a block or by a kind | The block, its path and the tools. An `id` goes before a kind, and both before the library's own |
@@ -92,6 +96,8 @@ A path names one place in the answer. A block inside another adds its place to t
 | A `record` | `<block>/<field>` |
 | A `table` | `<block>/<row>/<cell>` |
 | A `message` | `<block>/detail` |
+| A `value` | `<block>/value` |
+| A `list` | `<block>/<item>` |
 | A `select` | `<block>/<option>` |
 
 ## Markdown

@@ -173,6 +173,20 @@ model.addEventListener("change", () => menu.draw());
 - `draw` touches nothing where nothing changed, and keeps the focus and the scroll where something did.
 - Up and down go through the entries, right opens one, and left closes it or goes to the one above.
 
+## One item, one box
+
+`itemNode({ icon, name, lines, state, count, command, argument, group, isPressed })` draws an item. With a `command` it is a button of a list, `button.tile`. Without one it is a `pane-block`, to be read at the head of a menu or in a box. What stands inside is the same in both, so a thing looks the same wherever it is met.
+
+- `name` and each of `lines` is a text, an element or a list of these. An empty line is left out.
+- `state` is written by the stylesheet of the language, from `data-state`. `count` is a number or an element.
+- `openEntries({ argument, isOpenable, address })` gives the entries that open the item: `open`, `open-tab` and `open-address`. The last two are there with an address alone. The application answers the three commands, and each gets the `argument`.
+
+## One link
+
+`linkNode(address, ...content)` is the one link. An address of the web opens in a tab beside the page. A mail address and a phone number go to their application. Any other address is shown as a text, with the address on hover.
+
+`copyNode(text)` is a text with a small button that copies it, and an address in it is that link. A click on the link opens the tab. Where the browser blocks the tab, the address is copied and a line says so. A click with a key held is left to the browser. The element is `value-copy`, with the class `copied`, `blocked` or `refused`, and the words stand in the stylesheet of the language.
+
 ## What this fixes
 
 `mlt201` exports eleven symbols and imports nothing. Ten of them cannot run from a real `import`,
@@ -200,6 +214,8 @@ beside it, and reports pass or fail in the page. Serve the directory and open it
 | `templates.js` | `TemplateSet` — adopt-from-page only |
 | `markup.js` | the two DOM paths, `safeUrl`, Trusted Types; `openTab`, which opens a tab and says whether the browser did |
 | `values.js` | `valueNode` — how a value is written, by the kind of its field, among them `day`, `clock`, `mail`, `phone`, `number`, `flag`, `map`, `person`, `team`, `icon`, `image` and `code`. A `person` or a `team` is a `value-name` and an `icon` is a `value-icon`, each with a `data-icon` for the application's stylesheet. An `image` is loaded only from an `https:`, a `blob:` or a `data:image/` address that is not SVG. The module also gives `linkNode`, `momentDate` and the texts of an option; `momentNode`, a moment in the time of the browser with the original on hover, and `textNodes`, a text whose full timestamps are such moments. An open `flag` with no answer is `span.flag-unanswered`, whose words the stylesheet of the language gives |
+| `copy.js` | `copyNode` — a text or a link with the button that copies it, see "One link" |
+| `items.js` | `itemNode` and `openEntries`, see "One item, one box" |
 | `styles.js` | `StyleChannel` and the look/language channels |
 | `mlt.css` | the layout vocabulary, in five cascade layers |
 | `mlt-look-normal.css` | reference look — colour and weight only, never position |

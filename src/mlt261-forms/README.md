@@ -93,7 +93,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `file` | A `File` or `null` |
 | `rows` | A list of records |
 | `group` | A record by the names of its fields |
-| `copy` | None. It shows a text with an icon button that copies it, and a line below then says so. An `https:` address is a link too: a click opens a tab, and where the browser blocks it, the address is copied and the control says so. Where the clipboard is refused or missing, the text stays selected, the control gets the class `refused` and says so |
+| `copy` | None. It shows a text, or the link of an address, with the button that copies it: the `copyNode` of `mlt261`, see "One link" there |
 | `link`, `code` with no `isTyped`, `bytes`, `period`, `list` | As it came. It is shown as `mlt261-blocks` writes it, and nobody types it |
 | `block` | None, and no control: see "A block among the fields" |
 
@@ -174,7 +174,7 @@ A field of the kind `block` shows what is no field, such as a table to look at, 
 
 ## A box with an address
 
-`new ScreenLink(templates, address)` is a `ScreenModal` that shows the control `copy` after its `view-text`. The page writes the words and the commands, enters the box, and gives the focus to its `focusNode`, the link. A page whose own command opens a tab shows this box where `openTab` of `mlt261` answers `false`.
+`new ScreenLink(templates, address)` is a `ScreenModal` that shows the `copyNode` of `mlt261` after its `view-text`. The page writes the words and the commands, enters the box, and gives the focus to its `focusNode`, the link. A page whose own command opens a tab shows this box where `openTab` of `mlt261` answers `false`.
 
 ## A template of your own
 

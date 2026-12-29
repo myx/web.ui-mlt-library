@@ -312,26 +312,32 @@ const testCases = {
 			const copyButton = form.node.querySelector(".button-copy"), iconWidth = copyButton.offsetWidth;
 			copyButton.click();
 			await new Promise((resolve) => setTimeout(resolve));
-			assertEqual([Math.abs(copyButton.offsetWidth - iconWidth) < 8, copyButton.offsetWidth < 64, getComputedStyle(form.node.querySelector("form-copy"), "::after").content], [true, true, '"Copied"'], "the button stays an icon, and a line of its own says it is copied");
+			assertEqual([Math.abs(copyButton.offsetWidth - iconWidth) < 8, copyButton.offsetWidth < 64, getComputedStyle(form.node.querySelector("value-copy"), "::after").content], [true, true, '"Copied"'], "the button stays an icon, and a line of its own says it is copied");
 		} finally {
 			delete navigator.clipboard;
 			form.node.remove();
 		}
-		assertEqual([copiedTexts, form.node.querySelector("form-copy").className, form.values()], [["https://rig.example/i/1"], "copied", {}], "copied, values");
+		assertEqual([copiedTexts, form.node.querySelector("value-copy").className, form.values()], [["https://rig.example/i/1"], "copied", {}], "copied, values");
 		assertEqual(Object.keys(form.values()), [], "names of the values");
 	},
 
 	async "an address to copy is a link: a click opens a tab, a blocked tab is copied, and a click with a key is left to the browser"() {
 		const copiedTexts = [], openedTabs = [], nativeOpen = window.open;
 		let openedTab = { opener: window };
-		const { form } = createForm([{ name: "link", kind: "copy", label: "Link", value: "https://rig.example/i/1" }, { name: "word", kind: "copy", label: "Word", value: "no address" }]);
-		const [linkCopy, wordCopy] = form.node.querySelectorAll("form-copy"), linkNode = linkCopy.firstElementChild;
+		const { form } = createForm([{ name: "link", kind: "copy", label: "Link", value: "https://rig.example/i/1" }, { name: "word", kind: "copy", label: "Word", value: "no address" }, { name: "mail", kind: "copy", label: "Mail", value: "mailto:rig@example.org?subject=Lamps" }]);
+		const [linkCopy, wordCopy, mailCopy] = form.node.querySelectorAll("value-copy"), linkNode = linkCopy.firstElementChild;
 		document.body.append(form.node);
 		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (copiedText) => copiedTexts.push(copiedText) } });
 		window.open = (...openWords) => { openedTabs.push(openWords); return openedTab; };
 		try {
-			assertEqual([linkNode.href, linkNode.target, linkNode.rel, linkNode.textContent], ["https://rig.example/i/1", "_blank", "noopener", "https://rig.example/i/1"], "the link");
+			assertEqual([linkNode.href, linkNode.target, linkNode.rel, linkNode.textContent], ["https://rig.example/i/1", "_blank", "noreferrer", "https://rig.example/i/1"], "the link");
 			assertEqual([wordCopy.querySelector("a[href]"), wordCopy.firstElementChild.textContent], [null, "no address"], "a text that is no address");
+			const mailLink = mailCopy.firstElementChild;
+			let isMailLeft = false;
+			assertEqual([mailLink.getAttribute("href"), mailLink.target, mailLink.textContent], ["mailto:rig@example.org?subject=Lamps", "", "rig@example.org"], "a mail address is a link with no tab, and its words are the address alone");
+			form.node.addEventListener("click", (clickEvent) => { isMailLeft = !clickEvent.defaultPrevented; clickEvent.preventDefault(); }, { once: true });
+			mailLink.click();
+			assertEqual([isMailLeft, openedTabs.length], [true, 0], "a click on a mail address is left to the browser");
 			linkNode.click();
 			await new Promise((resolve) => setTimeout(resolve));
 			assertEqual([openedTabs, openedTab.opener, copiedTexts, linkCopy.className], [[["https://rig.example/i/1", "_blank"]], null, [], ""], "opened, and nothing copied");
@@ -353,8 +359,8 @@ const testCases = {
 
 	"the box of an address shows its link after the text, and names it for the focus"() {
 		const { screen: boxNode, focusNode } = new ScreenLink(pageTemplates, "https://rig.example/i/1");
-		assertEqual([boxNode.querySelector("view-text").nextElementSibling.localName, boxNode.querySelector("form-copy > a").href], ["form-copy", "https://rig.example/i/1"], "the link in the box");
-		assertEqual(focusNode === boxNode.querySelector("form-copy > a"), true, "the node for the focus is the link");
+		assertEqual([boxNode.querySelector("view-text").nextElementSibling.localName, boxNode.querySelector("value-copy > a").href], ["value-copy", "https://rig.example/i/1"], "the link in the box");
+		assertEqual(focusNode === boxNode.querySelector("value-copy > a"), true, "the node for the focus is the link");
 	},
 
 	async "a colour is picked or typed, and one that is none is refused"() {
@@ -375,7 +381,7 @@ const testCases = {
 
 	async "a kind that nobody types is shown as a view shows it, and sent as it came"() {
 		const { form, sent } = createForm([{ name: "size", kind: "bytes", label: "Size" }, { name: "uptime", kind: "period", label: "Up", value: 5400 }, { name: "home", kind: "link", label: "Home" }, { name: "key", kind: "code", label: "Key" }, { name: "tags", kind: "list", label: "Tags", required: true }], { values: { size: 1500, home: "https://example.org/a", key: "k1", tags: ["a", "b"] } });
-		assertEqual(["Size", "Up", "Home", "Key", "Tags"].map((labelText) => rowOf(form, labelText).querySelector("form-value").innerHTML), ["1.5 kB", "1 hr 30 min", '<a href="https://example.org/a" rel="noreferrer">https://example.org/a</a>', "<code>k1</code>", "a, b"], "shown");
+		assertEqual(["Size", "Up", "Home", "Key", "Tags"].map((labelText) => rowOf(form, labelText).querySelector("form-value").innerHTML), ["1.5 kB", "1 hr 30 min", '<a href="https://example.org/a" target="_blank" rel="noreferrer">https://example.org/a</a>', "<code>k1</code>", "a, b"], "shown");
 		await form.submit("confirm");
 		assertEqual(sent, [["confirm", { size: 1500, uptime: 5400, home: "https://example.org/a", key: "k1", tags: ["a", "b"] }]], "sent");
 	},
@@ -542,7 +548,7 @@ const testCases = {
 
 	async "a clipboard that is refused or missing is told, and a later press that works takes it back"() {
 		const { form } = createForm([{ name: "link", kind: "copy", label: "Link", value: "https://rig.example/i/1" }]);
-		const copyNode = form.node.querySelector("form-copy"), copyButton = copyNode.querySelector("button"), unhandledReasons = [], nativeOpen = window.open;
+		const copyNode = form.node.querySelector("value-copy"), copyButton = copyNode.querySelector("button"), unhandledReasons = [], nativeOpen = window.open;
 		const noteUnhandled = (rejectionEvent) => unhandledReasons.push(String(rejectionEvent.reason));
 		const pressWith = async (clipboardValue, pressedNode = copyButton) => {
 			Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboardValue });
