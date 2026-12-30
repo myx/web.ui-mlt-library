@@ -41,6 +41,13 @@
 	.show-alone::after { content: "Solo"; }
 	.show-alone.all::after { content: "Tutti"; }
 	.whole-time::after { content: "Tutto il periodo"; }
+	[data-way=bars]::after { content: "Barre"; }
+	[data-way=columns]::after { content: "Colonne"; }
+	[data-way=areas]::after { content: "Aree"; }
+	[data-way=lines]::after { content: "Linee"; }
+	[data-way=pie]::after { content: "Torta"; }
+	[data-way=table]::after { content: "Tabella"; }
+	[data-way=share]::after { content: "Quota"; }
 	summary.as-table::before { content: "Come tabella"; }
 	button.button-reset::after { content: "Ripristina predefinito"; }
 	span.secret-there::before { content: "Impostato"; }

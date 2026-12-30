@@ -41,6 +41,9 @@ const pointAt = (placeNode, bucketIndex, bucketCount, eventName = "pointermove",
 	placeNode.dispatchEvent(new PointerEvent(eventName, { bubbles: true, pointerType, pointerId, clientX: leftEdge + (bucketIndex + .5) / bucketCount * placeWidth }));
 };
 const pressKey = (placeNode, keyName, shiftKey = false) => placeNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, shiftKey, bubbles: true, cancelable: true }));
+const showWay = (drawnNode, wayName) => drawnNode.querySelector(`chart-ways [data-way=${wayName}]`).click();
+/** The ways that a chart offers, and those that are pressed. */
+const waysOf = (drawnNode) => ["", "[aria-pressed=true]"].map((pressedPart) => [...drawnNode.querySelectorAll(`chart-ways button:not([hidden])${pressedPart}`)].map(({ dataset }) => dataset.way).join(" "));
 /** What a chart over time says and how many buckets it draws. */
 const stretchOf = (drawnNode) => [textsOf(drawnNode, "chart-head > span").join(), textsOf(drawnNode, "chart-head > b").join(), drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelector(".whole-time").getClientRects().length];
 const manyDays = (dayCount) => ({ eachLasts: "day", moments: Array.from({ length: dayCount }, (emptySlot, dayIndex) => new Date(Date.UTC(2026, 4, 1 + dayIndex)).toISOString().slice(0, 10)) });
@@ -230,6 +233,7 @@ const testCases = {
 
 	"the same figures stand in a table, where a gap is empty and a zero is a zero"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", name: "Hall", values: [3, null] }, { id: "yard", name: "Yard", values: [0, 5] }] });
+		showWay(drawnNode, "table");
 		assertEqual([...drawnNode.querySelectorAll("tbody tr")].map((rowNode) => textsOf(rowNode, "td")), [["0", "3", "3"], ["5", "", "5"]], "the rows, with the greatest source first");
 	},
 
@@ -266,7 +270,7 @@ const testCases = {
 		for (const drawnNode of [
 			drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [1, 2] }, { id: "yard", values: [1, 2] }] }),
 			testStage.appendChild(blockNode({ kind: "day-bars", label: "Visits", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", room: "hall", value: 3 }, { day: "2026-05-04", room: "yard", value: 2 }] }, "0", {}))]) {
-			drawnNode.querySelector("details").open = true;
+			drawnNode.dataset.kind === "chart" ? showWay(drawnNode, "table") : drawnNode.querySelector("details").open = true;
 			const cellLooks = [...drawnNode.querySelectorAll("bars-table tbody tr:first-child > *")].map((cellNode) => getComputedStyle(cellNode)).map(({ textAlign, borderBottomWidth }) => `${textAlign} ${borderBottomWidth}`);
 			assertEqual(cellLooks, ["start 1px", "end 1px", "end 1px", "end 1px"], drawnNode.dataset.kind);
 		}
@@ -387,16 +391,16 @@ const testCases = {
 
 	"the moment that is pointed at has its figures on top and in the legend"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: [{ id: "hall", values: [3, 4, 2] }, { id: "yard", values: [1, null, 0] }] }), plotNode = drawnNode.querySelector("chart-plot");
-		const shownNow = () => [...textsOf(drawnNode, "chart-head > *"), ...textsOf(drawnNode, "chart-legend b"), [...drawnNode.querySelectorAll("chart-bucket")].findIndex((bucketNode) => bucketNode.matches(".pointed"))], [, secondDay, thirdDay] = textsOf(drawnNode, "bars-table tbody th"), restingView = shownNow();
+		const shownNow = () => [...textsOf(drawnNode, "chart-head > *"), ...textsOf(drawnNode, "chart-legend b"), [...drawnNode.querySelectorAll("chart-bucket")].findIndex((bucketNode) => bucketNode.matches(".pointed"))], restingView = shownNow();
 		assertEqual([restingView, plotNode.tabIndex, plotNode.getAttribute("role"), plotNode.getAttribute("aria-label"), drawnNode.querySelector("chart-head").getAttribute("role")], [["May 1 – 3, 2026", "10", "9", "1", -1], 0, "group", "Visits", "status"], "at rest");
 		pointAt(plotNode, 1, 3);
-		assertEqual(shownNow(), [secondDay, "4", "4", "–", 1], "by the mouse");
+		assertEqual(shownNow(), ["May 2, 2026", "4", "4", "–", 1], "by the mouse");
 		plotNode.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
 		assertEqual(shownNow(), restingView, "it goes");
 		pressKey(plotNode, "ArrowRight");
 		pressKey(plotNode, "End");
 		pressKey(plotNode, "ArrowRight");
-		assertEqual(shownNow(), [thirdDay, "2", "2", "0", 2], "by keys, and it stops at the last");
+		assertEqual(shownNow(), ["May 3, 2026", "2", "2", "0", 2], "by keys, and it stops at the last");
 		pressKey(plotNode, "Escape");
 		assertEqual(shownNow(), restingView, "a key ends it");
 		const backKey = new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true });
@@ -429,7 +433,7 @@ const testCases = {
 		assertEqual([stretchOf(drawnNode), stylesOf(drawnNode, "chart-chosen", "inset-inline-start", "inline-size"), textsOf(drawnNode, "chart-legend b")], [["May 2 – 4, 2026", "12", 6, 0], ["16.6667% 50%"], ["9", "3"]], "while it is chosen");
 		pointAt(plotNode, 3, 6, "pointerup");
 		assertEqual([stretchOf(drawnNode), textsOf(drawnNode, "chart-legend b"), drawnNode.querySelectorAll("chart-chosen").length], [["May 2 – 4, 2026", "12", 3, 1], ["9", "3"], 0], "the stretch alone");
-		assertEqual([textsOf(drawnNode, "chart-scale > span")[0], textsOf(drawnNode, "chart-marks > span").length, drawnNode.querySelectorAll("chart-bucket.unfinished").length, drawnNode.querySelectorAll("bars-table tbody tr").length], ["5", 3, 0, 6], "a scale and marks of its own, no unfinished bucket, and the whole table");
+		assertEqual([textsOf(drawnNode, "chart-scale > span")[0], textsOf(drawnNode, "chart-marks > span").length, drawnNode.querySelectorAll("chart-bucket.unfinished").length], ["5", 3, 0], "a scale and marks of its own, and no unfinished bucket");
 		pointAt(plotNode, 0, 3);
 		assertEqual(stretchOf(drawnNode).slice(0, 2), ["May 2, 2026", "3"], "it is pointed at inside");
 		drawnNode.querySelectorAll("chart-legend .show-part")[1].click();
@@ -532,6 +536,79 @@ const testCases = {
 		assertEqual(textsOf(restNode, "li b"), ["5"], "of the last two days");
 	},
 
+	"a chart offers only the ways to look that fit its measure"() {
+		const twoSources = [{ id: "one", values: [1, 2] }, { id: "two", values: [3, 4] }], twoPlaces = { categories: [{ id: "a" }, { id: "b" }], sources: twoSources };
+		const offeredWays = (chartData) => waysOf(drawChart(chartData));
+		assertEqual(offeredWays({ ...AMOUNT, ...manyDays(2), sources: twoSources }), ["bars areas lines pie table share", "bars"], "an amount over time");
+		assertEqual(offeredWays({ ...LEVEL, ...manyDays(2), sources: twoSources }), ["bars areas lines pie table share", "lines"], "a level");
+		assertEqual(offeredWays({ ...RATIO, ...manyDays(2), sources: twoSources }), ["lines table", "lines"], "a ratio");
+		assertEqual(offeredWays({ ...AMOUNT, ...manyDays(2), sources: [{ id: "one", values: [1, -2] }, { id: "two", values: [3, 4] }] }), ["bars lines table", "bars"], "with a figure below zero");
+		assertEqual(offeredWays({ ...AMOUNT, ...manyDays(2), sources: [{ id: "one", values: [1, 2] }] }), ["bars areas lines table", "bars"], "one source is no pie and no share");
+		assertEqual(offeredWays({ ...AMOUNT, ...twoPlaces }), ["bars pie table share", "bars"], "by category");
+		assertEqual(offeredWays({ ...AMOUNT, ...twoPlaces, drawAs: "columns" }), ["columns bars pie table share", "columns"], "categories that the service draws as columns");
+		assertEqual(offeredWays({ ...RATIO, ...twoPlaces }), ["", ""], "bars that say all their figures have no other way");
+	},
+
+	"a press on a way draws the chart so, and the focus and the hidden sources stay"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: [{ id: "one", values: [1, 2, 3] }, { id: "two", values: [4, 5, 6] }] }), linesButton = drawnNode.querySelector("chart-ways [data-way=lines]");
+		drawnNode.querySelectorAll("chart-legend .show-part")[1].click();
+		pressKey(drawnNode.querySelector("chart-plot"), "End");
+		pressKey(drawnNode.querySelector("chart-plot"), "ArrowLeft", true);
+		pressKey(drawnNode.querySelector("chart-plot"), "Enter");
+		linesButton.focus();
+		linesButton.click();
+		assertEqual([drawnNode.querySelectorAll("chart-plot.lines").length, drawnNode.querySelectorAll("chart-bucket").length, document.activeElement === linesButton, waysOf(drawnNode)[1]], [1, 0, true, "lines"], "as lines");
+		assertEqual([textsOf(drawnNode, "chart-head > *"), [...drawnNode.querySelectorAll("chart-legend .show-part")].map((partButton) => partButton.getAttribute("aria-pressed"))], [["May 2 – 3, 2026", "11"], ["true", "false"]], "the same source is hidden, in the same stretch");
+		showWay(drawnNode, "table");
+		assertEqual([drawnNode.querySelectorAll("chart-frame, chart-legend, chart-head").length, textsOf(drawnNode, "bars-table tbody tr:first-child td")], [0, ["4", "1", "5"]], "the table has all sources and the whole time");
+		showWay(drawnNode, "bars");
+		assertEqual(stretchOf(drawnNode).slice(0, 3), ["May 2 – 3, 2026", "11", 2], "and back");
+		assertEqual([...drawnNode.querySelectorAll("chart-ways button")].map((wayButton) => getComputedStyle(wayButton, "::after").content), ["Bars", "Areas", "Lines", "Pie", "Table", "Share"].map((wayWord) => `"${wayWord}"`), "the words");
+	},
+
+	"the share fills every bucket, and a pie and a table have none"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "one", values: [1, 2] }, { id: "two", values: [3, 6] }] });
+		showWay(drawnNode, "share");
+		assertEqual([textsOf(drawnNode, "chart-scale > *")[0], waysOf(drawnNode)[1]], ["100%", "bars share"], "as a share");
+		showWay(drawnNode, "pie");
+		assertEqual(waysOf(drawnNode), ["bars areas lines pie table", "pie"], "a pie is a share itself");
+		showWay(drawnNode, "areas");
+		assertEqual([waysOf(drawnNode)[1], textsOf(drawnNode, "chart-scale > *")[0]], ["areas share", "100%"], "it is kept meanwhile");
+		showWay(drawnNode, "share");
+		assertEqual(textsOf(drawnNode, "chart-scale > *")[0], "8", "and goes with a second press");
+	},
+
+	"a chart with an ID is drawn anew as a person left it"() {
+		const chartData = { id: "kept-visits", ...AMOUNT, ...manyDays(3), sources: [{ id: "one", values: [1, 2, 3] }, { id: "two", values: [4, 5, 6] }] }, firstNode = drawChart(chartData);
+		firstNode.querySelectorAll("chart-legend .show-part")[0].click();
+		pressKey(firstNode.querySelector("chart-plot"), "End");
+		pressKey(firstNode.querySelector("chart-plot"), "ArrowLeft", true);
+		pressKey(firstNode.querySelector("chart-plot"), "Enter");
+		showWay(firstNode, "areas");
+		const laterNode = drawChart({ ...chartData, moments: ["2026-05-02", "2026-05-03", "2026-05-04"], sources: [{ id: "new", values: [90, 90, 90] }, { id: "one", values: [2, 3, 1] }, { id: "two", values: [5, 6, 1] }] });
+		assertEqual([waysOf(laterNode)[1], textsOf(laterNode, "chart-head > *"), [...laterNode.querySelectorAll("chart-legend [aria-pressed=false] > span")].map(({ textContent }) => textContent)], ["areas", ["May 2 – 3, 2026", "185"], ["two"]], "with newer figures");
+		assertEqual(waysOf(drawChart({ ...chartData, ...RATIO }))[1], "lines", "a way that does not fit any more is left");
+		assertEqual(stretchOf(drawChart({ ...chartData, moments: ["2026-06-01", "2026-06-02", "2026-06-03"] }))[3], 0, "and so is a stretch that is gone");
+		const [otherNode, namelessNode] = [{ ...chartData, id: "kept-other" }, { ...chartData, id: undefined }].map((otherData) => drawChart(otherData));
+		assertEqual([waysOf(otherNode)[1], waysOf(namelessNode)[1]], ["bars", "bars"], "another chart is its own");
+	},
+
+	"an application hears which way a person chose, and chooses one itself"() {
+		const heardCommands = [], hearCommand = ({ detail: { command: commandName, argument: commandArgument, ...commandRest } }) => heardCommands.push([commandName, commandArgument ?? commandRest]);
+		const drawnNode = testStage.appendChild(blockNode({ kind: "chart", label: "Visits", ...AMOUNT, ...manyDays(2), sources: [{ id: "one", values: [1, 2] }, { id: "two", values: [3, 4] }] }, "page/3", { chartCommand: "chart-way" }));
+		testStage.addEventListener("mlt:command", hearCommand);
+		showWay(drawnNode, "lines");
+		showWay(drawnNode, "lines");
+		testStage.removeEventListener("mlt:command", hearCommand);
+		assertEqual([heardCommands.length, heardCommands[0][0], JSON.stringify(heardCommands[0]).includes('"chart":"page/3"') && JSON.stringify(heardCommands[0]).includes('"drawAs":"lines"')], [1, "chart-way", true], "told once");
+		const waysNode = drawnNode.querySelector("chart-ways");
+		waysNode.mltInput({ chart: "page/3", drawAs: "bars", isPartOfWhole: true });
+		assertEqual(waysOf(drawnNode)[1], "bars share", "from outside");
+		waysNode.mltInput({ chart: "page/4", drawAs: "lines" });
+		waysNode.mltInput({ chart: "page/3", drawAs: "columns" });
+		assertEqual(waysOf(drawnNode)[1], "bars share", "for another chart, or a way it does not have");
+	},
+
 	"what a finger points at stays until the next touch elsewhere, and a scroll ends it"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [3, 4] }] }), plotNode = drawnNode.querySelector("chart-plot"), sumNow = () => textsOf(drawnNode, "chart-head > b")[0];
 		pointAt(plotNode, 1, 2, "pointerdown", "touch");
@@ -572,7 +649,6 @@ const testCases = {
 		hallButton.focus();
 		hallButton.click();
 		assertEqual([shownNow(), drawnNode.querySelector("chart-bucket > i").dataset.series === yardColour, document.activeElement === hallButton], [["7", "4", 1, "false true"], true, true], "one is hidden, and the scale fits the other");
-		assertEqual(textsOf(drawnNode, "bars-table tbody tr:first-child td"), ["70", "3", "73"], "the table keeps all");
 		pressKey(drawnNode.querySelector("chart-plot"), "End");
 		assertEqual(textsOf(drawnNode, "chart-head > b"), ["4"], "the sum of the shown at one moment");
 		pressKey(drawnNode.querySelector("chart-plot"), "Escape");

@@ -6,5 +6,5 @@ Audience: developers who build an application with MLT, or MLT itself.
 
 - A clock that shows the time now. The kind of value `elapsed` counts from a moment or to one, and shows no clock.
 - A picture for a kind of field, given with `addFieldKinds`.
-- For the data of [charts.md](charts.md): switches between the ways to look, limit lines, events and the time before.
+- For the data of [charts.md](charts.md): forms added by an application, limit lines, events and the time before.
 

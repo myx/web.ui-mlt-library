@@ -317,9 +317,9 @@ export const BLOCK_KINDS = {
 	line: timeLineNodes,
 
 	/** With `sources` the figures of `chartNodes`. With `items` one measure over several names, from zero up. The value stands beside each bar, so the chart is its own table. */
-	chart(blockData) {
+	chart(blockData, blockPath, blockTools) {
 		if (blockData.sources) {
-			return chartNodes(blockData);
+			return chartNodes(blockData, blockPath, blockTools);
 		}
 		const greatestValue = Math.max(...blockData.items.map((barData) => barData.value));
 		return el("table", null, el("tbody", null, ...blockData.items.map((barData) => el("tr", null,

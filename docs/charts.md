@@ -54,8 +54,27 @@ blockNode({
 
 - Two sources or more have a legend, with the total of each. Over time a measure that does not always add up has its latest figure there.
 - **A source keeps its colour.** It gets its colour when a chart of the page first names it, and keeps it when the ranking changes and in every other chart. Where two sources of one colour meet in one chart, the later one in the ranking takes a free colour there.
-- The same figures stand in a table, folded under "As a table". A chart of lying bars that shows each of its figures has none, as it is a table itself.
+- The same figures stand in a table, which is one of the ways to look.
 - Data that does not fit shows its error in the place of the chart, and the blocks around it stay.
+
+## Choose a way to look
+
+A row of buttons above the chart has the ways that fit its data. `drawAs` and `isPartOfWhole` say how it begins.
+
+| Way | Offered where |
+|---|---|
+| Bars | Everywhere, but for a ratio over time |
+| Columns | By category, where the service sent `drawAs: "columns"` |
+| Areas | Over time, for a measure that is added over the sources, with no figure below zero |
+| Lines | Over time |
+| Pie | Where a pie can be made, and it has more than one part to show |
+| Table | Everywhere, but for lying bars that are not stacked, as these say all their figures |
+| Share | A switch of its own beside the ways: each bucket is filled. For several sources that are added, with no figure below zero. A pie and a table have none |
+
+- The table has every source and the whole time, whatever is hidden or chosen.
+- What a person hid and the stretch of time stay when the way changes.
+- A chart whose block has an `id` stands as the person left it when it is drawn anew with newer figures. This holds until the page is loaded again. What does not fit the new figures is left out.
+- To keep the way for longer, give `chartCommand` among the tools of `blockNode`. The chart raises it with `{ chart, drawAs, isPartOfWhole }`, where `chart` is the path of the block, and follows the same from outside. `drawAs` is then `table` too.
 
 ## Point at a moment
 

@@ -454,6 +454,41 @@
 		margin-block-end: .4em;
 	}
 
+	chart-body {
+		display: block;
+	}
+
+	/* the ways to look at a chart, with its share at the far end */
+	chart-ways {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .2em .4em;
+		margin-block: .2em .6em;
+		font-size: .85em;
+	}
+
+	chart-ways > button {
+		padding: .2em .5em;
+	}
+
+	chart-ways > button[hidden] {
+		display: none;
+	}
+
+	chart-ways > [aria-pressed=true] {
+		box-shadow: inset 0 -2px var(--ui-accent, currentColor);
+	}
+
+	chart-ways > [data-way=share] {
+		margin-inline-start: auto;
+	}
+
+	@media (pointer: coarse) {
+		chart-ways > button {
+			padding-block: .7em;
+		}
+	}
+
 	/* the way back to the whole time stands before what is shown */
 	chart-top {
 		display: flex;

@@ -41,6 +41,13 @@
 	.show-alone::after { content: "Nur"; }
 	.show-alone.all::after { content: "Alle"; }
 	.whole-time::after { content: "Ganze Zeit"; }
+	[data-way=bars]::after { content: "Balken"; }
+	[data-way=columns]::after { content: "Säulen"; }
+	[data-way=areas]::after { content: "Flächen"; }
+	[data-way=lines]::after { content: "Linien"; }
+	[data-way=pie]::after { content: "Kreis"; }
+	[data-way=table]::after { content: "Tabelle"; }
+	[data-way=share]::after { content: "Anteil"; }
 	summary.as-table::before { content: "Als Tabelle"; }
 	button.button-reset::after { content: "Auf Standard zurücksetzen"; }
 	span.secret-there::before { content: "Gesetzt"; }

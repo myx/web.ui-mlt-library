@@ -41,6 +41,13 @@
 	.show-alone::after { content: "Только"; }
 	.show-alone.all::after { content: "Все"; }
 	.whole-time::after { content: "Всё время"; }
+	[data-way=bars]::after { content: "Полосы"; }
+	[data-way=columns]::after { content: "Столбцы"; }
+	[data-way=areas]::after { content: "Области"; }
+	[data-way=lines]::after { content: "Линии"; }
+	[data-way=pie]::after { content: "Круг"; }
+	[data-way=table]::after { content: "Таблица"; }
+	[data-way=share]::after { content: "Доля"; }
 	summary.as-table::before { content: "В виде таблицы"; }
 	button.button-reset::after { content: "Вернуть по умолчанию"; }
 	span.secret-there::before { content: "Задано"; }

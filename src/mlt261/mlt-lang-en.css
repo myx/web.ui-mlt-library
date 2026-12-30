@@ -41,6 +41,13 @@
 	.show-alone::after { content: "Only"; }
 	.show-alone.all::after { content: "All"; }
 	.whole-time::after { content: "Whole time"; }
+	[data-way=bars]::after { content: "Bars"; }
+	[data-way=columns]::after { content: "Columns"; }
+	[data-way=areas]::after { content: "Areas"; }
+	[data-way=lines]::after { content: "Lines"; }
+	[data-way=pie]::after { content: "Pie"; }
+	[data-way=table]::after { content: "Table"; }
+	[data-way=share]::after { content: "Share"; }
 	summary.as-table::before { content: "As a table"; }
 	button.button-reset::after { content: "Back to default"; }
 	span.secret-there::before { content: "Set"; }
