@@ -315,6 +315,7 @@
 	:is([data-i="close"], [data-icon="close"])::before { mask-image: url(i/close.svg); }
 	:is([data-i="connect"], [data-icon="connect"])::before { mask-image: url(i/connect.svg); }
 	:is([data-i="copy"], [data-icon="copy"])::before { mask-image: url(i/copy.svg); }
+	:is([data-i="edit"], [data-icon="edit"])::before { mask-image: url(i/edit.svg); }
 	:is([data-i="info"], [data-icon="info"])::before { mask-image: url(i/info.svg); }
 	:is([data-i="install"], [data-icon="install"])::before { mask-image: url(i/install.svg); }
 	:is([data-i="key"], [data-icon="key"])::before { mask-image: url(i/key.svg); }

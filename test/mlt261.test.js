@@ -1059,6 +1059,19 @@ const testCases = {
 		}
 	},
 
+	async "a button that changes a thing has the picture of a pencil, and every picture that is named has its file"() {
+		const layoutLink = await addLayout();
+		try {
+			assertEqual(getComputedStyle(testStage.appendChild(el("button", { "data-i": "edit" })), "::before").maskImage.match(/[^/]+\.svg/)?.[0], "edit.svg", "the pencil");
+			const pictureNames = [...new Set((await (await fetch("../src/mlt261/mlt.css")).text()).match(/i\/[\w-]+\.svg/g))];
+			const fileAnswers = await Promise.all(pictureNames.map(async (pictureName) => [pictureName, (await fetch(`../src/mlt261/${pictureName}`)).ok]));
+			assertEqual(fileAnswers.length > 40, true, "the names that are looked at");
+			assertEqual(fileAnswers.filter(([pictureName, isThere]) => !isThere).join(), "", "names with no file");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	"one set of buttons: the name alone gives the icon, wherever the button stands"() {
 		assertEqual(buttonNode("cancel", "close").outerHTML, '<button type="button" class="button-cancel" data-i="close" mlt-click="close"></button>', "a button");
 		assertEqual(buttonNode("ok", "take", { argument: "h/1", look: "main", isPressed: true }).outerHTML, '<button type="button" class="button-ok main" data-i="check" data-arg="h/1" mlt-click="take" aria-pressed="true"></button>', "with all it can have");
