@@ -57,6 +57,7 @@ blockNode({
 - Up to four lines have their names at their ends.
 - Over time the sources of lines and bars stand by their latest figure, as the lines end. Any other form has the greatest first.
 - **A source keeps its colour.** It gets its colour when a chart of the page first names it, and keeps it when the ranking changes and in every other chart. Where two sources of one colour meet in one chart, the later one in the ranking takes a free colour there.
+- **`palette` is for sources that have an order of their own**, such as ages or steps of importance. `scale` is one colour from least to most. `split` goes from blue over a grey middle to red, such as from "much colder" to "much warmer". Red reads as bad, so the good end comes first where one end is good. The sources then stand as they were sent. None is ranked, folded or left out, and the colour follows the place. There are seven at most.
 - The same figures stand in a table, which is one of the ways to look.
 - For a person who hears the page, a chart has a sentence that nobody sees: the greatest source, the highest bucket and the lowest, each with its figure. It follows what is hidden and chosen. Lying bars have none, as they are a table.
 - A ratio has the latest of `overallValues` on top, as long as no source is hidden.

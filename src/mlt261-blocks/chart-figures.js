@@ -6,6 +6,9 @@ export const addFigures = (figureList) => figureList.reduce((figureSum, oneFigur
 /** A source below one part in so many of the greatest one, or of the whole, cannot be seen. */
 const SMALLEST_PART = 25;
 
+/** So many steps of one palette can be told apart. */
+export const MOST_STEPS = 7;
+
 /** The first rows by rank, or as given with no `rankOf`. All others, and `leftOutRow` of the service, become one rest at the end. With `pinnedIds` those rows are named first, and the small ones never. */
 function foldRows(givenRows, leftOutRow, rowLimit, rankOf, isAdded, totalOf, { pinnedIds, isAgainstWhole } = {}) {
 	// a source with nothing to show takes no name from another. For a measure that is never added, 0 is something, such as no errors
@@ -30,7 +33,7 @@ function foldRows(givenRows, leftOutRow, rowLimit, rankOf, isAdded, totalOf, { p
 }
 
 /** The rows of a chart by source and by bucket. `null` is not known. Data that does not fit is an error. */
-export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentList, categories: categoryList, categoryOrder = "asGiven", sources: sourceList, leftOut: { sources: leftOutSources, categories: leftOutCategories } = {}, overallValues, maxNamed: rowLimit = 9, pinnedSources: pinnedList = [], smallAgainst = "greatest", rankBy: rankName }) {
+export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentList, categories: categoryList, categoryOrder = "asGiven", sources: sourceList, leftOut: { sources: leftOutSources, categories: leftOutCategories } = {}, overallValues, maxNamed: rowLimit = 9, pinnedSources: pinnedList = [], smallAgainst = "greatest", rankBy: rankName, palette: paletteName }) {
 	const isTrend = momentList !== undefined, isAdded = addsWhen !== "never", isAddedAcross = addsWhen === "always" || (isAdded && !isTrend);
 	if (isTrend === (categoryList !== undefined)) {
 		throw new TypeError("A chart has moments or categories, and never both");
@@ -43,6 +46,12 @@ export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentLis
 	}
 	if (!["asGiven", "greatestFirst"].includes(categoryOrder)) {
 		throw new TypeError(`The categoryOrder is asGiven or greatestFirst, not ${categoryOrder}`);
+	}
+	if (![undefined, "scale", "split"].includes(paletteName)) {
+		throw new TypeError(`The palette of a chart is scale or split, not ${paletteName}`);
+	}
+	if (paletteName && sourceList.length > MOST_STEPS) {
+		throw new RangeError(`A palette ${paletteName} has ${MOST_STEPS} steps at most, not ${sourceList.length}`);
 	}
 	if (leftOutCategories && (isTrend || (isAdded && leftOutCategories.values.length !== sourceList.length))) {
 		throw new RangeError("leftOut.categories is for a chart of categories, with one value for each source");
@@ -69,8 +78,9 @@ export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentLis
 	const sourceRows = foldRows(
 		sourceList.map(({ id: sourceId, name: sourceName, state: sourceState }, sourceIndex) => ({ rowId: sourceId, shownName: sourceName, sourceState, figures: foldedFigures(sourceIndex) })),
 		leftOutSources && { count: leftOutSources.count, figures: isAdded || leftOutSources.values ? foldedFigures(sourceList.length) : bucketRows.map(() => null) },
-		rowLimit,
-		({ figures, rowTotal }) => isTrend && (rankName === "latest" || !isAddedAcross) ? figures.at(-1) : rowTotal ?? (!isAdded && figures.length === 1 ? figures[0] : null),
+		// steps have an order of their own, so none is ranked, folded or left out
+		paletteName ? Infinity : rowLimit,
+		!paletteName && (({ figures, rowTotal }) => isTrend && (rankName === "latest" || !isAddedAcross) ? figures.at(-1) : rowTotal ?? (!isAdded && figures.length === 1 ? figures[0] : null)),
 		isAdded, ({ figures }) => totalOf(figures), { pinnedIds: new Set(pinnedList), isAgainstWhole: smallAgainst === "whole" }
 	);
 	return { chartType: isTrend ? "trend" : "distribution", sourceRows, bucketRows, grandTotal: totalOf(bucketRows.map(({ rowTotal }) => rowTotal)) };

@@ -290,6 +290,17 @@ const testCases = {
 		assertEqual(coloursOf({ ash: 9, birch: 5 }), { ash: "1", birch: "2" }, "and a source that had to give way has its own again elsewhere");
 	},
 
+	"a palette for a scale or for two directions keeps the order as given, and the colour follows the place"() {
+		const orderedSources = (sourceCount) => Array.from({ length: sourceCount }, (emptySlot, sourceIndex) => ({ id: `step${sourceIndex}`, name: `Step ${sourceIndex}`, values: [sourceIndex === 1 ? 0 : sourceIndex + 1] }));
+		const partsOf = (chartData) => [...drawChart({ ...AMOUNT, ...manyDays(1), ...chartData }).querySelectorAll("chart-legend li")].filter((itemNode) => itemNode.querySelector("i[data-series]")).map((itemNode) => `${itemNode.querySelector(".show-part > span").textContent.trim()} ${itemNode.querySelector("i").dataset.series}`);
+		assertEqual(partsOf({ palette: "scale", sources: orderedSources(3) }), ["Step 0 scale-1", "Step 1 scale-4", "Step 2 scale-7"], "an order from least to most, and an empty step stays");
+		assertEqual(partsOf({ palette: "split", sources: orderedSources(4) }).map((partText) => partText.slice(7)), ["split-1", "split-3", "split-5", "split-7"], "an even number has no middle");
+		assertEqual(partsOf({ palette: "split", sources: orderedSources(7) }).map((partText) => partText.slice(-1)), ["1", "2", "3", "4", "5", "6", "7"], "seven steps");
+		assertEqual(partsOf({ palette: "scale", sources: orderedSources(2), leftOut: { sources: { count: 3, values: [4] } } }).map((partText) => partText.split(" ").at(-1)), ["scale-1", "scale-7", "other"], "the rest is no step");
+		assertEqual(textsOf(drawChart({ ...AMOUNT, ...manyDays(1), palette: "scale", sources: orderedSources(8) }), "[role=alert]"), ["A palette scale has 7 steps at most, not 8"], "no more than can be told apart");
+		assertEqual(textsOf(drawChart({ ...AMOUNT, ...manyDays(1), palette: "rainbow", sources: orderedSources(2) }), "[role=alert]"), ["The palette of a chart is scale or split, not rainbow"], "a name nobody knows");
+	},
+
 	"a chart names nine sources at most, as there are nine colours"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...THREE_HOURS, maxNamed: 20, sources: manySources(30) });
 		assertEqual([...drawnNode.querySelectorAll("chart-legend li i")].map(({ dataset }) => dataset.series), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "other"], "the colours");

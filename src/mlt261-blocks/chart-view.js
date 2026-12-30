@@ -4,7 +4,7 @@ import { clearNode } from "../mlt261/clear.js";
 import { copyNode } from "../mlt261/copy.js";
 import { el, raiseState, replaceChildren } from "../mlt261/markup.js";
 import { DAY_SHAPE, momentDate, pageLanguage, valueNode } from "../mlt261/values.js";
-import { addFigures, chartFigures } from "./chart-figures.js";
+import { addFigures, chartFigures, MOST_STEPS } from "./chart-figures.js";
 import { CHART_FORMS, roundPlace } from "./chart-forms.js";
 
 /** So many colours stand apart. A source past them joins the rest. */
@@ -100,8 +100,13 @@ function spanText(startDates, isDateOnly, stretchLength) {
 	}).formatRange(startDates[0], isWholeDays ? new Date(lastEnd - 1) : lastEnd);
 }
 
-/** The colour of each row, `other` for the rest. Those with a colour of their own go first, and the others take what is free. */
-function rowColours(sourceRows) {
+/** The colour of each row, `other` for the rest. With a palette it follows the place. Else those with a colour of their own go first, and the others take what is free. */
+function rowColours(sourceRows, paletteName) {
+	if (paletteName) {
+		// the ends are always taken, and an even number of steps leaves out the middle
+		const lastStep = Math.max(1, sourceRows.filter(({ isRest }) => !isRest).length - 1);
+		return sourceRows.map(({ isRest }, rowIndex) => isRest ? "other" : `${paletteName}-${1 + Math.round(rowIndex * (MOST_STEPS - 1) / lastStep)}`);
+	}
 	const freeColours = new Set(Array.from({ length: MOST_COLOURS }, (emptySlot, colourIndex) => String(colourIndex + 1)));
 	const keptColours = sourceRows.map(({ isRest, rowId }) => isRest ? "other" : freeColours.delete(COLOUR_BY_SOURCE.get(rowId)) ? COLOUR_BY_SOURCE.get(rowId) : null);
 	return keptColours.map((keptColour, rowIndex) => {
@@ -155,7 +160,7 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 	const addedForm = fittingForms.find((formId) => formId === drawAs), shownForm = isPieAsked || (addedForms.includes(drawAs) && !addedForm) ? usualForm : drawAs;
 	const formName = isPie ? "pie" : addedForm ? addedForm : !isTrend ? shownForm === "columns" && (isAdded || sourceRows.length === 1) ? "standing" : "lying" : !isAdded ? "lines" : shownForm === "bars" || (shownForm === "areas" && hasNegative) ? hasBars ? "standing" : hasNegative ? "lines" : "areas" : shownForm;
 	// the legend of lines and bars over time stands as they end
-	isTrend && (formName === "lines" || formName === "standing") && sourceRows.sort((oneRow, otherRow) => {
+	isTrend && !blockData.palette && (formName === "lines" || formName === "standing") && sourceRows.sort((oneRow, otherRow) => {
 		const [oneFigure, otherFigure] = [oneRow, otherRow].map(({ isRest, figures }) => isRest ? -Infinity : figures.at(-1) ?? -Number.MAX_VALUE);
 		return oneFigure === otherFigure ? 0 : otherFigure > oneFigure ? 1 : -1;
 	});
@@ -209,7 +214,7 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 	}
 	const scaleField = isPart ? { kind: "percent" } : measureField, leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0, isMoney = scaleField.kind === "money" && scaleField.currency;
 	const stepNode = (scaleFigure) => isMoney || scaleField.kind === "number" ? el("span", null, scaleFigure.toLocaleString(pageLanguage(), { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2, ...isMoney && { style: "currency", currency: isMoney } })) : el("span", null, isPart ? valueNode(scaleFigure, scaleField) : figureNode(scaleFigure, { ...measureField, unit: undefined }));
-	const seriesKeys = rowColours(sourceRows), isByCategory = isPie && pieBy === "category", partRows = isByCategory ? bucketRows : sourceRows, partKeys = isByCategory ? rowColours(bucketRows) : seriesKeys;
+	const seriesKeys = rowColours(sourceRows, blockData.palette), isByCategory = isPie && pieBy === "category", partRows = isByCategory ? bucketRows : sourceRows, partKeys = isByCategory ? rowColours(bucketRows) : seriesKeys;
 	const hiddenIds = isByCategory ? chartChoice.hiddenCategories : chartChoice.hiddenSources, hiddenKeys = new Set(partKeys.filter((partKey, partIndex) => hiddenIds.has(partRows[partIndex].rowId))), canStretch = isTrend && !isPie;
 	const shownLimits = isPie || isLying || isPart ? [] : limitLines, placedEvents = canStretch ? eventPlaces(eventList, startDates, isDateOnly, stretchLength) : [];
 	const hasBefore = beforeRows && canStretch && !isPart;

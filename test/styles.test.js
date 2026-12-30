@@ -60,6 +60,26 @@ const luminanceOf = (hexColour) => (hexColour.length < 7 ? [...hexColour.slice(1
 	.map((hexPair) => parseInt(hexPair, 16) / 255).map((lightPart) => lightPart <= .04045 ? lightPart / 12.92 : ((lightPart + .055) / 1.055) ** 2.4)
 	.reduce((lightSum, lightPart, partIndex) => lightSum + lightPart * [.2126, .7152, .0722][partIndex], 0);
 
+const mixRows = (rowList, colourVector) => rowList.map((rowNumbers) => rowNumbers.reduce((rowSum, rowNumber, placeIndex) => rowSum + rowNumber * colourVector[placeIndex], 0));
+
+/** The least distance in OKLab, and what an eye makes of linear red, green and blue: all colours, protanopia, deuteranopia (Machado, Oliveira, Fernandes). */
+const EYE_KINDS = [
+	["every eye", 15, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]],
+	["protanopia", 8, [[.152286, 1.052583, -.204868], [.114503, .786281, .099216], [-.003882, -.048116, 1.051998]]],
+	["deuteranopia", 8, [[.367322, .860646, -.227968], [.280085, .672501, .047413], [-.01182, .04294, .968881]]]
+];
+
+/** A colour as an eye of that kind sees it, in OKLab. */
+const seenColour = (shownColour, eyeRows) => mixRows([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]],
+	mixRows([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]],
+		mixRows(eyeRows, colourParts(shownColour).map((colourPart) => colourPart / 255).map((lightPart) => lightPart <= .04045 ? lightPart / 12.92 : ((lightPart + .055) / 1.055) ** 2.4)).map((lightPart) => Math.min(1, Math.max(0, lightPart)))).map(Math.cbrt));
+
+/** The neighbours that an eye of that kind cannot tell apart, by their keys. */
+function alikePairs(markNodes, eyeRows, leastDistance) {
+	const seenColours = markNodes.map((markNode) => seenColour(getComputedStyle(markNode).backgroundColor, eyeRows));
+	return seenColours.slice(1).flatMap((laterColour, markIndex) => 100 * Math.hypot(...laterColour.map((labPart, partIndex) => labPart - seenColours[markIndex][partIndex])) < leastDistance ? [`${markNodes[markIndex].dataset.series} and ${markNodes[markIndex + 1].dataset.series}`] : []);
+}
+
 const readSheet = async (styleName) => new CSSStyleSheet().replace(await fetchText(`${libraryPath}/mlt-style-${styleName}.css`));
 
 /** Draws `stageMarkup` in every style and scheme with the layout and the words, and gives each to `checkLook`. */
@@ -365,22 +385,24 @@ const testCases = {
 	},
 
 	async "in every style nine sources and the rest are told apart from their neighbours, with colour blindness too"() {
-		const mixRows = (rowList, colourVector) => rowList.map((rowNumbers) => rowNumbers.reduce((rowSum, rowNumber, placeIndex) => rowSum + rowNumber * colourVector[placeIndex], 0));
-		// the least distance in OKLab, and what an eye makes of linear red, green and blue: all colours, protanopia, deuteranopia (Machado, Oliveira, Fernandes)
-		const eyeKinds = [
-			["every eye", 15, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]],
-			["protanopia", 8, [[.152286, 1.052583, -.204868], [.114503, .786281, .099216], [-.003882, -.048116, 1.051998]]],
-			["deuteranopia", 8, [[.367322, .860646, -.227968], [.280085, .672501, .047413], [-.01182, .04294, .968881]]]
-		];
 		await eachLook([1, 2, 3, 4, 5, 6, 7, 8, 9, "other"].map((seriesKey) => `<i data-series="${seriesKey}"></i>`).join(""), (lookStage, styleName, lookName) => {
 			const markNodes = [...lookStage.children], markColours = markNodes.map((markNode) => getComputedStyle(markNode).backgroundColor);
 			assertEqual(markNodes.filter((markNode, markIndex) => markColours[markIndex] === getComputedStyle(lookStage).color).map((markNode) => markNode.dataset.series), [], `${lookName}, without a colour`);
-			const linearColours = markColours.map((markColour) => colourParts(markColour).map((colourPart) => colourPart / 255).map((lightPart) => lightPart <= .04045 ? lightPart / 12.92 : ((lightPart + .055) / 1.055) ** 2.4));
-			assertEqual(eyeKinds.flatMap(([eyeName, leastDistance, eyeRows]) => {
-				const seenColours = linearColours.map((linearColour) => mixRows([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]],
-					mixRows([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]], mixRows(eyeRows, linearColour).map((lightPart) => Math.min(1, Math.max(0, lightPart)))).map(Math.cbrt)));
-				return seenColours.slice(1).flatMap((seenColour, markIndex) => 100 * Math.hypot(...seenColour.map((labPart, partIndex) => labPart - seenColours[markIndex][partIndex])) < leastDistance ? [`${markNodes[markIndex].dataset.series} and ${markNodes[markIndex + 1].dataset.series}, ${eyeName}`] : []);
-			}), [], `${lookName}, too much alike`);
+			assertEqual(EYE_KINDS.flatMap(([eyeName, leastDistance, eyeRows]) => alikePairs(markNodes, eyeRows, leastDistance).map((pairText) => `${pairText}, ${eyeName}`)), [], `${lookName}, too much alike`);
+		});
+	},
+
+	async "in every style the steps of a scale grow away from the ground, and two directions part from a grey middle"() {
+		const stepsOf = (paletteName) => [1, 2, 3, 4, 5, 6, 7].map((stepNumber) => `<i data-series="${paletteName}-${stepNumber}"></i>`).join("");
+		await eachLook(`<p style="background: var(--ui-back)">${stepsOf("scale")}</p><p>${stepsOf("split")}</p>`, (lookStage, styleName, lookName) => {
+			const [scaleNodes, splitNodes] = [...lookStage.children].map((stepsNode) => [...stepsNode.children]), colourOf = (markNode) => getComputedStyle(markNode).backgroundColor, lightOf = (markNode) => seenColour(colourOf(markNode), EYE_KINDS[0][2])[0];
+			const groundLight = lightOf(lookStage.firstElementChild), groundDistances = scaleNodes.map((scaleNode) => Math.abs(lightOf(scaleNode) - groundLight));
+			assertEqual(groundDistances.slice(1).filter((groundDistance, stepIndex) => groundDistance - groundDistances[stepIndex] < .06), [], `${lookName}, steps of a scale too close`);
+			const [stepLuminance, groundLuminance] = [scaleNodes[0], lookStage.firstElementChild].map((shownNode) => luminanceOf(`#${colourParts(colourOf(shownNode)).map((colourPart) => Math.round(colourPart).toString(16).padStart(2, "0")).join("")}`));
+			assertEqual((Math.max(stepLuminance, groundLuminance) + .05) / (Math.min(stepLuminance, groundLuminance) + .05) >= 2, true, `${lookName}, the first step is seen`);
+			// with an even number the third and the fifth stand side by side
+			assertEqual(EYE_KINDS.flatMap(([eyeName, , eyeRows]) => [splitNodes, [splitNodes[2], splitNodes[4]]].flatMap((neighbourNodes) => alikePairs(neighbourNodes, eyeRows, 8)).map((pairText) => `${pairText}, ${eyeName}`)), [], `${lookName}, two directions too much alike`);
+			assertEqual(Math.hypot(...seenColour(colourOf(splitNodes[3]), EYE_KINDS[0][2]).slice(1)) < .02, true, `${lookName}, the middle is grey`);
 		});
 	},
 
