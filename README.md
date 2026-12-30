@@ -99,7 +99,7 @@ One folder is one version, and its name is the version. A published version is n
 | A person, a product, a contact | The block `card`, `record` |
 | Problems | `problemNode`, the block `message` |
 | Help and manuals | `markdown` with contents and a find, `TreeList`, `FindBox` |
-| Settings | `Form`, the blocks `record` and `settings`, the field `secret` |
+| Settings | `Form`, the blocks `record` and `settings`, the kind of value `secret` |
 
 ## Documents
 
