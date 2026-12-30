@@ -229,14 +229,14 @@ A page may ask for Trusted Types in its security policy: `require-trusted-types-
 
 The layer `mlt.motion` holds all of it, and a style tunes it in a later layer. All of it is off where the system asks for less motion, and while the page is out of sight: a browser holds motions still there, and what leaves would stay. Nothing waits for a motion, and a press during one counts at once.
 
-| What | How it moves |
-|---|---|
-| A screen | The new one fades in over the old one, which stays until then |
-| A box and its dimmed layer | The box grows and shrinks, and the layer fades |
-| The menu pane | Slides in and out, and the cover of the page behind it fades. Its sections, entries and cards unfold |
-| A button, an entry, a tile | Lifts a hair under the pointer, and gives under the press |
-| The chosen tile | Stays lifted. In a narrow place with the pane open the other tiles are dimmed, with less motion too |
-| A row of `syncList` | Comes, goes, and lights up once when it changed |
+| What | How it moves | Time in `mlt.css` |
+|---|---|---|
+| A screen | The new one fades in over the old one, which stays until then | 155 ms |
+| A box and its dimmed layer | The box grows and shrinks, and the layer fades | 155 ms in, 175 ms out |
+| The menu pane | Slides in and out, and the cover of the page behind it fades. Its sections, entries and cards unfold | 165 ms in, 225 ms out. What unfolds takes 155 ms |
+| A button, an entry, a tile | Lifts a hair under the pointer, and gives under the press | 140 ms |
+| The chosen tile | Stays lifted. In a narrow place with the pane open the other tiles are dimmed, with less motion too | 220 ms |
+| A row of `syncList` | Comes, goes, and lights up once when it changed | 155 ms, and 700 ms for the light |
 
 - The classes are `ui-appear` and `ui-disappear` for a screen and a box, and `ui-row-in`, `ui-row-out` and `ui-row-light` for a row. Each is taken off when its motion is over.
 - A list that is drawn for the first time does not move, and neither do more than 20 rows at once.

@@ -4,5 +4,6 @@ What stands on this page is not there yet. It says what is to come, so that an a
 
 Audience: developers who build an application with MLT, or MLT itself.
 
-Nothing is planned now.
+- A clock that shows the time now. The kind of value `elapsed` counts from a moment or to one, and shows no clock.
+- A picture for a kind of field, given with `addFieldKinds`.
 
