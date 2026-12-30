@@ -112,7 +112,7 @@ One command runs every test page in the WebKit of macOS, and exits non-zero on a
 python3 test/run-tests.py
 ```
 
-It also takes the pages to run, such as `forms.html`. `bash test/saturate-style.test.sh` tests the program that makes a paler style.
+It also takes the pages to run, such as `forms.html`. With none it checks `src/mlt261/library-files.txt` too, the list of every published file with its hash. `python3 build-library-files.py` writes that list, after any change in `src`. `bash test/saturate-style.test.sh` tests the program that makes a paler style.
 
 For a look in any browser, serve the pages:
 
