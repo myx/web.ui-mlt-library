@@ -50,6 +50,8 @@ export class Plane {
 	#noteNode;
 	#noteTimer = 0;
 	#shadeNode = null;
+	/** Whether the pane lay over the page when it was looked at last. */
+	#wasOver = false;
 	#paneOpener = null;
 	// the kept screens, in the order they were opened
 	#windowScreens = new Set();
@@ -96,8 +98,8 @@ export class Plane {
 				this.context.tabIndex = -1;
 				this.#shadeNode = rootElement.appendChild(el("pane-shade"));
 				this.#shadeNode.mltClick = () => this.closeContext();
-				// a window that turns puts the pane beside the page, or over it
-				const sizeObserver = new ResizeObserver(() => this.checkContext());
+				// a window that turns puts the pane beside the page, and never lets one that stood there fall over it
+				const sizeObserver = new ResizeObserver(() => this.isContextOver && !this.#wasOver ? this.closeContext() : this.checkContext());
 				sizeObserver.observe(rootElement);
 				this.signal.addEventListener("abort", () => sizeObserver.disconnect());
 			}
@@ -315,7 +317,8 @@ export class Plane {
 	checkContext() {
 		this.contextClass("-lt-element-focused", this.focusedElement);
 		if (this.#shadeNode) {
-			const isPageHeld = this.isContextOver || Boolean(this.view && (this.view.isModal || this.view.isBlocker));
+			this.#wasOver = this.isContextOver;
+			const isPageHeld = this.#wasOver || Boolean(this.view && (this.view.isModal || this.view.isBlocker));
 			for (const pageScreen of this.element.querySelectorAll(":scope > screen")) {
 				pageScreen.inert = isPageHeld;
 			}

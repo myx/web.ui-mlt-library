@@ -7,14 +7,14 @@ import { valueNode } from "./values.js";
 export class SectionList {
 	#listNode;
 	#closedIds;
-	#buildRow;
+	#rowCalls;
 	#sectionById = new Map();
 
-	/** `closedIds` is the Set of the closed sections, which the application keeps. `build(item)` gives the element of a row. */
-	constructor(listNode, { closedIds = new Set(), build: buildRow }) {
+	/** `closedIds` is the Set of the closed sections, which the application keeps. `build(item)` gives the element of a row, and `update(rowNode, item)` changes one in place, as in `syncList`. */
+	constructor(listNode, { closedIds = new Set(), ...rowCalls }) {
 		this.#listNode = listNode;
 		this.#closedIds = closedIds;
-		this.#buildRow = buildRow;
+		this.#rowCalls = rowCalls;
 	}
 
 	/** Shows these sections, each `{ id, name, count, progress, items }`. */
@@ -41,6 +41,6 @@ export class SectionList {
 	/** The rows of a closed section wait until it opens, so a long list costs what is seen of it. */
 	#drawRows(sectionNode, sectionId) {
 		const sectionData = this.#sectionById.get(sectionId);
-		sectionNode.open && sectionData && syncList(sectionNode.lastElementChild, sectionData.items, { build: this.#buildRow });
+		sectionNode.open && sectionData && syncList(sectionNode.lastElementChild, sectionData.items, this.#rowCalls);
 	}
 }

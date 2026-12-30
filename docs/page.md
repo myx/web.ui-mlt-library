@@ -228,7 +228,7 @@ The option `contextOver` of `Plane` says where the pane stands:
 | `contextOver` | The pane |
 |---|---|
 | Not given | Stands beside the page while it is open, and the page gives it room |
-| `"narrow"` | Lies over the page in a plane narrower than 800 px. In a wider one it always stands beside the page |
+| `"narrow"` | Lies over the page in a plane narrower than 800 px. In a wider one it always stands beside the page. One that stood there does not fall over the page when the plane gets narrow: it closes, and one that a person opened over the page stays |
 | `"always"` | Lies over the page at any width |
 
 A pane that lies over the page:
@@ -242,5 +242,5 @@ Count `isContextOver` as one step in the `readDepth` of `BackSteps`, so the Back
 
 ## Room on the screen
 
-- `--lt-pane-start: 1` stands the menu pane at the start of the line, the left in a left-to-right page. It is `0` by default, the end of the line.
+- The side of the menu pane is one value, so a person may choose it: `document.documentElement.style.setProperty("--lt-pane-start", "1")`. `--lt-pane-start: 1` stands the menu pane at the start of the line, the left in a left-to-right page. It is `0` by default, the end of the line.
 - With `viewport-fit=cover` a page reaches behind the notch of a phone. The head and the body of a screen, and the pane, keep their content clear of it. A `screen-body` with a `padding-inline` of its own adds `--lt-room-start` and `--lt-room-end` to it.

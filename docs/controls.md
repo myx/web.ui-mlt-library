@@ -12,6 +12,8 @@ Buttons and menus are in [commands.md](commands.md), fields in [fields.md](field
 | `linkNode`, `copyNode` | An address, and a text to copy |
 | `syncList` | A list that follows its data |
 | `TreeList` | Things inside one another |
+| `StageBoard` | Cards that move from stage to stage |
+| `ItemCalendar` | Things at a time, by day, by week or as a list |
 | `FindBox` | A search in several kinds of things |
 | `TalkView` | A conversation |
 | `OutputView` | The lines a task writes |
@@ -22,6 +24,7 @@ Buttons and menus are in [commands.md](commands.md), fields in [fields.md](field
 
 `itemNode({ icon, name, lines, state, count, progress, command, argument, group, isPressed })` draws an item. With a `command` it is a button of a list, `button.tile`. Without one it is a `pane-block`, to be read at the head of a menu or in a box. What stands inside is the same in both, so a thing looks the same wherever it is met.
 
+- `picture` is the address of a picture of the thing itself, such as a person's. It stands round in the place of `icon`. Where it does not come, the picture of `icon` stands there, so give both.
 - `name` and each of `lines` is a text, an element or a list of these. An empty line is left out. A line `{ icon, text }` has a small picture before it.
 - The library has the pictures `person`, `group` and `account`. A person, a group and an account are items as any other: in a list with a `command`, at the head of a menu or in a card without one.
 - Its layout comes with `mlt.css`, and that of `index-list`, the list of tiles, too.
@@ -84,7 +87,7 @@ sectionList.show([
 ]);
 ```
 
-- A section has an `id`, a `name`, its `items`, and may have a `count` and a `progress`. `build(item)` gives the element of a row, as in `syncList`.
+- A section has an `id`, a `name`, its `items`, and may have a `count` and a `progress`. `build(item)` gives the element of a row and `update(rowNode, item)`, where it is given, changes one in place, as in `syncList`. A focus in a row stays with that row either way.
 - `closedIds` is the Set of the closed sections. The list changes it as the person folds, and the application keeps it.
 - The rows of a closed section are drawn when it opens.
 - A section that comes anew stays open or closed as the person left it.
@@ -274,6 +277,34 @@ lampBoard.show([{ id: "a", stage: "new", name: "Hall lamp", lines: ["Ada, until 
 - A card whose move is not answered takes no other one. `show()` leaves it where it goes.
 - `menuNode(card)` gives a card its own menu.
 - On a narrow plane one column is shown, and the names of all with their counts choose it. A card can be dragged onto a name.
+
+## A calendar
+
+```js
+const runCalendar = new ItemCalendar(document.querySelector("screen-body"), {
+	label: "Routines", zone: "Europe/Riga",
+	readEntries: ({ from, until }) => service.ask("runs", { from, until })
+});
+runCalendar.open();
+```
+
+`ItemCalendar` shows things at a time: as a day, a week or a plain list. `readEntries` gives a promise of these entries:
+
+```js
+{ id: "n4", kind: "night", moment: "2026-05-04T02:00:00+03:00", until: "2026-05-04T03:30:00+03:00", name: "Nightly copy", state: "failed", command: "open", argument: "n4" }
+```
+
+- An entry is `{ id, kind, moment, until }` with the fields of [an item](#an-item). `moment` and `until` take each form that `momentNode` takes. `until` may be left out.
+- `readEntries({ from, until })` is asked for a span when that span is opened, and never for more. Both are texts in UTC. An answer to a span that was left meanwhile is dropped. Where the call fails, its message stands there with a button to try again.
+- `refresh()` asks for the shown span again, as when the service says that something changed. What is shown stays until the answer, and an open fold and the focus stay as well.
+- `open({ view, day })` shows another view, `day`, `week` or `list`, and the span that holds the day, a text such as `2026-05-04`. A week begins on Monday.
+- **Entries of one `kind` and `state` in one hour are one row with their count**, which opens. So one that failed never hides among those that did not. An entry with no `kind` stands alone.
+- A line marks now. A past entry has a whole line at its side, one that runs a double line, and one to come a broken line. The list says it in a word too, and a screen reader hears that word in every view.
+- With less than 600 px of room the list is the only view. The view that was chosen comes back with the room.
+- All times are those of `zone`, by default the zone of the browser. Its name stands above only where the two differ. A day on which the clock changes has its true length.
+- The Tab key stops once in the entries. The up and down arrows go by time, and the left and right ones to the nearest entry of another day.
+- `menuNode(entry)` gives an entry its own menu.
+- An entry that began before the span and still goes on stands at the start of the span.
 
 ## Steps
 

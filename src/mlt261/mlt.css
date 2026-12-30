@@ -601,7 +601,7 @@
 		opacity: .6;
 	}
 
-	index-list > :is(find-fault, .find-none) {
+	:is(index-list, calendar-fault) > :is(find-fault, .find-none) {
 		grid-column: 1 / -1;
 	}
 
@@ -807,6 +807,194 @@
 	}
 
 	/* A planning board: columns side by side, which scroll in their own place where they are too many */
+	/* a calendar: a table of hours and days, or a list by day */
+	item-calendar, calendar-day, calendar-entries, calendar-entry, calendar-fault {
+		display: block;
+	}
+
+	calendar-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--lt-gap);
+		padding-block-end: var(--lt-gap);
+	}
+
+	calendar-bar button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-block-size: max(2.2em, var(--lt-clickable-sz));
+		min-inline-size: max(2.2em, var(--lt-clickable-sz));
+		padding-inline: .6em;
+		border: 1px solid;
+		border-radius: var(--lt-radius);
+		cursor: pointer;
+	}
+
+	/* the arrows say it, and a screen reader hears the word */
+	calendar-bar > button[data-i]::after {
+		font-size: 0;
+	}
+
+	calendar-title {
+		flex: 1 1 8em;
+		font-weight: 600;
+	}
+
+	calendar-views {
+		display: flex;
+	}
+
+	calendar-views[hidden] {
+		display: none;
+	}
+
+	calendar-views > [aria-pressed="true"] {
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: .3em;
+	}
+
+	calendar-sheet {
+		display: block;
+		overflow-x: auto;
+	}
+
+	calendar-sheet > table {
+		inline-size: 100%;
+		table-layout: fixed;
+		border-collapse: collapse;
+	}
+
+	calendar-sheet tr > :first-child {
+		inline-size: 5em;
+		font-size: .85em;
+		white-space: nowrap;
+	}
+
+	calendar-sheet :is(th, td) {
+		padding: .15em;
+		border-block-end: 1px solid var(--ui-line, currentColor);
+		vertical-align: top;
+		text-align: start;
+		font-weight: 400;
+	}
+
+	calendar-sheet th > button {
+		inline-size: 100%;
+		min-block-size: max(2em, var(--lt-clickable-sz));
+		cursor: pointer;
+	}
+
+	calendar-sheet [aria-current="date"] > :is(button, h3) {
+		font-weight: 700;
+		text-decoration: underline;
+		text-underline-offset: .3em;
+	}
+
+	calendar-sheet td[data-day] {
+		position: relative;
+		block-size: 1.6em;
+	}
+
+	calendar-sheet [data-when] {
+		margin-block-end: .15em;
+		border-inline-start: 3px solid;
+	}
+
+	calendar-sheet [data-when="now"] {
+		border-inline-start-style: double;
+		border-inline-start-width: 6px;
+	}
+
+	calendar-sheet [data-when="to-come"] {
+		border-inline-start-style: dashed;
+	}
+
+	calendar-entry {
+		display: flex;
+		align-items: center;
+	}
+
+	calendar-entry > :is(.tile, pane-block) {
+		flex: 1 1 0;
+		min-inline-size: 0;
+	}
+
+	calendar-sheet summary {
+		display: flex;
+		align-items: center;
+		gap: .4em;
+		min-block-size: max(1.6em, var(--lt-clickable-sz));
+		padding-inline: .3em;
+		cursor: pointer;
+	}
+
+	calendar-sheet summary > b {
+		flex: 1 1 0;
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* a column of a week is small, so an entry there has its name, its state and its time alone */
+	calendar-sheet td :is(.tile, pane-block) {
+		grid-template-columns: minmax(0, 1fr);
+		min-block-size: max(1.6em, var(--lt-clickable-sz));
+		padding: .1em .3em;
+		column-gap: .3em;
+	}
+
+	calendar-sheet td :is(.tile, pane-block)::before, calendar-sheet td .tile::after {
+		display: none;
+	}
+
+	calendar-sheet td :is(.tile, pane-block) > :is(b, span, i) {
+		grid-area: auto / 1;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	calendar-sheet td :is(.tile, pane-block) > i {
+		justify-self: start;
+	}
+
+	calendar-sheet summary > span {
+		font-size: .85em;
+	}
+
+	/* the row names the hour, and a screen reader hears it with the fold */
+	calendar-sheet td summary > span, calendar-sheet td entry-when {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	entry-when {
+		margin-inline-end: .5em;
+	}
+
+	calendar-day > h3 {
+		margin-block: var(--lt-gap) calc(var(--lt-gap) / 2);
+		font-size: 1em;
+	}
+
+	now-line {
+		display: block;
+		block-size: 0;
+		border-block-start: 2px solid var(--ui-accent, currentColor);
+		pointer-events: none;
+	}
+
+	td > now-line {
+		position: absolute;
+		inset-inline: 0;
+	}
+
 	stage-board, stage-column, stage-card {
 		display: block;
 		min-inline-size: 0;
@@ -1409,6 +1597,20 @@
 		grid-row: 1 / 4;
 		inline-size: 1.8em;
 		block-size: 1.8em;
+	}
+
+	:is(.tile, pane-block):has(> img)::before {
+		display: none;
+	}
+
+	:is(.tile, pane-block) > img {
+		grid-column: 1;
+		grid-row: 1 / 4;
+		align-self: center;
+		inline-size: 1.8em;
+		block-size: 1.8em;
+		object-fit: cover;
+		border-radius: 50%;
 	}
 
 	.tile::after {

@@ -7,7 +7,7 @@ import { el, setText } from "./markup.js";
 import { syncList } from "./sync-list.js";
 
 /** The service is asked with so many letters, and once the typing has rested so long, in milliseconds. */
-const ASKED_LENGTH = 3, TYPING_REST = 350;
+export const ASKED_LENGTH = 3, TYPING_REST = 350;
 
 /** A row is made anew at each search, so it is told by what it shows. */
 const rowStamp = (rowData) => JSON.stringify(rowData, (partName, partValue) => partValue instanceof Element ? partValue.outerHTML : partValue);

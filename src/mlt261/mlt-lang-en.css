@@ -88,6 +88,18 @@
 	:is(button.button-open-tab, a.button-open-tab, .menu-open-tab)::after { content: "Open in a new tab"; }
 	:is(button.button-open-address, .menu-open-address)::after { content: "Address"; }
 
+	/* a calendar */
+	button.button-calendar-back::after { content: "Before"; }
+	button.button-calendar-today::after { content: "Today"; }
+	button.button-calendar-on::after { content: "After"; }
+	calendar-views > .view-day::after { content: "Day"; }
+	calendar-views > .view-week::after { content: "Week"; }
+	calendar-views > .view-list::after { content: "List"; }
+	[data-when="past"] entry-when::before { content: "Past"; }
+	[data-when="now"] entry-when::before { content: "Now"; }
+	[data-when="to-come"] entry-when::before { content: "To come"; }
+	calendar-zone:not(:empty)::before { content: "Time in "; }
+
 	/* modal chrome */
 	modal-head.modal-alert::before { content: "Notice"; }
 	modal-head.modal-confirm::before { content: "Please confirm"; }

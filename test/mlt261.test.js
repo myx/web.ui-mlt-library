@@ -478,6 +478,18 @@ const testCases = {
 		}
 	},
 
+	async "an item shows a picture by its address, and the one of its kind where that does not come"() {
+		const layoutLink = await addLayout();
+		try {
+			const [goodNode, goneNode] = ["../src/mlt261/i/key.svg", "../src/mlt261/i/not-there.svg"].map((pictureAddress) => testStage.appendChild(itemNode({ icon: "person", picture: pictureAddress, name: "Ada", command: "pick" })));
+			assertEqual([goodNode.querySelector("img").alt, getComputedStyle(goodNode, "::before").display].join(), ",none", "in place of the picture of the kind, and silent for a screen reader");
+			await new Promise((pictureLost) => goneNode.querySelector("img").addEventListener("error", pictureLost));
+			assertEqual([getComputedStyle(goneNode, "::before").display !== "none", goodNode.querySelector("img") !== null, itemNode({ name: "Bob", picture: "javascript:1" }).querySelector("img")?.getAttribute("src") ?? null].join(), "true,true,", "the picture of the kind is back");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	"an element of the application, made as docs/elements.md says, draws by the controls and speaks on the bus"() {
 		const testPlane = createPlane(), heardCommands = [];
 		customElements.define("lamp-block", class extends HTMLElement {

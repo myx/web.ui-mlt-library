@@ -275,6 +275,18 @@ const testCases = {
 		}
 	},
 
+	async "every language says each word that English says"() {
+		for (const sheetStem of ["mlt261/mlt-lang", "mlt261-forms/mlt-forms-lang"]) {
+			const readWords = async (languageName) => [...(await new CSSStyleSheet().replace(await fetchText(`../src/${sheetStem}-${languageName}.css`))).cssRules].flatMap((layerRule) => [...layerRule.cssRules ?? []]).map((wordRule) => [wordRule.selectorText, wordRule.style.content]);
+			const englishWords = await readWords("en");
+			for (const languageName of ["ru", "de", "it"]) {
+				const ownWords = await readWords(languageName);
+				assertEqual(ownWords.map(([wordSelector]) => wordSelector), englishWords.map(([wordSelector]) => wordSelector), `${sheetStem} ${languageName}, the same places`);
+				assertEqual(ownWords.filter(([, ownWord], wordIndex) => ownWord === englishWords[wordIndex][1]).length < 12, true, `${sheetStem} ${languageName}, its own words`);
+			}
+		}
+	},
+
 	async "a style moves only where motion is wanted"() {
 		for (const [styleName] of styleRows) {
 			assertEqual([...restlessRules((await readSheet(styleName)).cssRules)], [], `${styleName}, moves without asking`);
@@ -331,6 +343,47 @@ const testCases = {
 		} finally {
 			document.adoptedStyleSheets = [];
 			blockNode.remove();
+		}
+	},
+
+	async "in every style the button beside a text to copy is a small square, and an entry in a table of hours has one column"() {
+		const blockNode = document.getElementById("testStage").appendChild(document.createElement("div"));
+		blockNode.innerHTML = "<value-copy><span>text</span><button class='command button-copy' data-i='copy'></button></value-copy><calendar-sheet><table><tbody><tr><td data-day='2026-05-04'><calendar-entry><button class='tile'><b>name</b><span>02:00</span><i class='state' data-state='failed'></i></button></calendar-entry></td></tr></tbody></table></calendar-sheet>";
+		const failedStyles = [], layoutSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261/mlt.css"));
+		try {
+			for (const [styleName] of styleRows) {
+				document.adoptedStyleSheets = [layoutSheet, await readSheet(styleName)];
+				const { width: buttonWidth, height: buttonHeight } = blockNode.querySelector("button").getBoundingClientRect(), partBoxes = [...blockNode.querySelector(".tile").children].map((partNode) => partNode.getBoundingClientRect());
+				Math.abs(buttonWidth - buttonHeight) < 1 || failedStyles.push(`${styleName}: a button of ${buttonWidth} by ${buttonHeight}`);
+				partBoxes[1].top > partBoxes[0].top + partBoxes[0].height / 2 && partBoxes[2].top > partBoxes[1].top + partBoxes[1].height / 2 || failedStyles.push(`${styleName}: parts side by side`);
+			}
+			assertEqual(failedStyles.join(), "", "failed");
+		} finally {
+			document.adoptedStyleSheets = [];
+			blockNode.remove();
+		}
+	},
+
+	async "in every style and scheme the head of a menu covers what scrolls under it"() {
+		const paneNode = document.getElementById("testStage").appendChild(document.createElement("context-screen")), rootStyle = document.documentElement.style, openHeads = [];
+		paneNode.innerHTML = "<menu-section data-menu='lamp'><menu-head></menu-head></menu-section><menu-section data-menu='top'><menu-head></menu-head></menu-section>";
+		try {
+			for (const [styleName] of styleRows) {
+				document.adoptedStyleSheets = [await readSheet(styleName)];
+				for (const schemeName of ["light", "dark"]) {
+					rootStyle.colorScheme = schemeName;
+					for (const headNode of paneNode.querySelectorAll("menu-head")) {
+						const { backgroundColor: headGround } = getComputedStyle(headNode);
+						// a colour with an alpha is written as rgba() or with a slash
+						/rgba|\/|transparent/.test(headGround) && openHeads.push(`${styleName} ${schemeName} ${headNode.parentNode.dataset.menu} ${headGround}`);
+					}
+				}
+			}
+			assertEqual(openHeads.join(), "", "heads that show what is under them");
+		} finally {
+			document.adoptedStyleSheets = [];
+			rootStyle.colorScheme = "";
+			paneNode.remove();
 		}
 	},
 

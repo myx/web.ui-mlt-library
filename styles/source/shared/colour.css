@@ -29,7 +29,8 @@
 	net-line { color: var(--ui-ask); background-color: var(--ui-ask-back); }
 	drop-panel { color: var(--ui-ink); background-color: var(--ui-back); border-color: var(--ui-line); }
 	context-screen { color: var(--ui-pane-ink); background-color: var(--ui-pane); }
-	menu-head { background-color: rgb(0 0 0 / .28); }
+	/* it sticks over the entries, so its ground lets nothing through */
+	menu-head { background-color: color-mix(in srgb, #000 28%, var(--ui-pane)); }
 	pane-block, .card, .tile, modal-screen { color: var(--ui-ink); background-color: var(--ui-raised); }
 	/* the kinds of a box stand whatever the brand is, as the states do */
 	modal-screen[data-kind] { --ui-head-ink: #fff; } modal-screen[data-kind=info] { color: light-dark(#024, #cfe2ff); background-color: light-dark(#e3efff, #17263f); --ui-head: #1d4e9e; }

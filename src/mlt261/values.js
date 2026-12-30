@@ -8,7 +8,7 @@ const STAMP_PATTERN = /(\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z| ?[
 // the addresses a picture is loaded from: an SVG in a `data:` address is none of them
 const IMAGE_SHAPE = /^(?:https:\/\/|blob:|data:image\/(?!svg)[a-z0-9.+-]+[;,])/i;
 
-const pageLanguage = () => document.documentElement.lang || undefined;
+export const pageLanguage = () => document.documentElement.lang || undefined;
 const unitText = (unitName, unitCount) => unitCount.toLocaleString(pageLanguage(), { style: "unit", unit: unitName, unitDisplay: "short", maximumFractionDigits: 1 });
 
 /** The short name of a unit in the language of the page. */

@@ -32,7 +32,8 @@
 	net-line { color: var(--ui-ask); background-color: var(--ui-ask-back); }
 	drop-panel { color: var(--ui-ink); background-color: var(--ui-back); border-color: var(--ui-line); }
 	context-screen { color: var(--ui-pane-ink); background-color: var(--ui-pane); }
-	menu-head { background-color: rgb(0 0 0 / .28); }
+	/* it sticks over the entries, so its ground lets nothing through */
+	menu-head { background-color: color-mix(in srgb, #000 28%, var(--ui-pane)); }
 	pane-block, .card, .tile, modal-screen { color: var(--ui-ink); background-color: var(--ui-raised); }
 	/* the kinds of a box stand whatever the brand is, as the states do */
 	modal-screen[data-kind] { --ui-head-ink: #fff; } modal-screen[data-kind=info] { color: light-dark(#024, #cfe2ff); background-color: light-dark(#e3efff, #17263f); --ui-head: #1d4e9e; }
@@ -100,7 +101,7 @@
 	screen.offline { --ui-back: #777; --ui-ink: #fff; } screen.connecting { --ui-back: light-dark(#d9d9ff, #14142c); --ui-ink: light-dark(#007, #ccf); } screen.unknown { --ui-back: light-dark(#fdd, #2c1d1d); --ui-ink: light-dark(#755, #ebb); }
 	screen.obsolete { --ui-back: light-dark(#ffe, #2a2413); --ui-ink: light-dark(#950, #fc6); } screen.error { --ui-back: #b22; --ui-ink: #ffb; --ui-head: #fa0; --ui-head-ink: #500; } screen.javascript { --ui-back: light-dark(#fee, #2c1414); --ui-ink: light-dark(#900, #faa); }
 
-	menu-section > menu-head { color: #111; background-color: var(--menu-tone, #0bc); border-color: #fff; } menu-section[data-menu=top] > menu-head { color: inherit; background-color: transparent; }
+	menu-section > menu-head { color: #111; background-color: var(--menu-tone, #0bc); border-color: #fff; } menu-section[data-menu=top] > menu-head { color: inherit; background-color: var(--ui-pane); }
 	.command, menu-block button, :is(view-commands, form-commands) > button, .tile, modal-screen[data-tone], pane-block[data-i] { --ui-tint-text: light-dark(var(--tint-ink, #005), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #e5e5e5), color-mix(in srgb, var(--tint, #e5e5e5) 18%, #1c1f29)); }
 	:is(.command, menu-block button), :is(view-commands, form-commands) > button:where([data-i]:not(.main, .danger)), .tile, modal-screen[data-tone], pane-block[data-i] { color: var(--ui-tint-text); background-color: var(--ui-tint-fill); }
 	:is(.command, menu-block button).danger { color: var(--ui-bad); background-color: var(--ui-bad-back); }
@@ -145,8 +146,8 @@
 	view-frame { border-color: var(--ui-head); }
 	modal-plane, pane-shade { background-color: rgb(64 64 64 / .45); }
 	modal-screen:not([data-kind], [data-tone]) { background-color: light-dark(#ececec, #20242e); --ui-head: var(--ui-front, light-dark(#ccc, #3a3d4d)); --ui-head-ink: var(--ui-front-ink, light-dark(#333, #f1f2f7)); }
-	plane[data-context-over=always] > context-screen { color: var(--ui-ink); background-color: light-dark(#ececec, #20242e); }
-	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen { color: var(--ui-ink); background-color: light-dark(#ececec, #20242e); } }
+	plane[data-context-over=always] > context-screen { --ui-pane: light-dark(#ececec, #20242e); color: var(--ui-ink); }
+	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen { --ui-pane: light-dark(#ececec, #20242e); color: var(--ui-ink); } }
 
 	/* a command with no tone of its application has the one of what it does */
 	:is(.command, menu-block button, view-commands > button):is([data-i=add], [data-icon=add], [data-i=retry], [data-icon=retry], .main) { --ui-tint-text: light-dark(var(--tint-ink, #050), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #efe), color-mix(in srgb, var(--tint, #efe) 18%, #1c1f29)); }
@@ -174,7 +175,8 @@
 		--look-chosen: inset 0 0 .6em .1em #7ff, 0 0 0 .12em var(--ui-title), 0 0 .6em .5em #7ff;
 	}
 	:is(button, a, input, select, textarea, summary):focus-visible { outline: .15em solid var(--ui-title); outline-offset: .1em; box-shadow: 0 0 .5em .45em #7ff; }
-	body, context-screen { background-image: repeating-linear-gradient(45deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
+	/* counted from the corner above, so the stripes of a head that sticks there go on in the pane */
+	body, context-screen, menu-section[data-menu=top] > menu-head { background-image: repeating-linear-gradient(225deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
 	:is(screen.session, screen.task) > screen-head { background-image: repeating-linear-gradient(-45deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
 
 	screen-head, modal-head { box-shadow: .1em .3em .75em rgb(0 0 0 / .5); }
@@ -207,8 +209,9 @@
 	modal-head { border-start-start-radius: .4rem; border-start-end-radius: .4rem; }
 
 	/* a pane over the page has a light edge, round corners on the side of the page and a shadow on it, and no stripes */
+	plane[data-context-over=always] > context-screen menu-head { background-image: none; }
 	plane[data-context-over=always] > context-screen { background-image: none; border-start-start-radius: .4rem; border-end-start-radius: .4rem; box-shadow: inset .02rem .04rem .01rem .04rem #fff, 0 .5rem .25rem .25rem rgb(0 0 0 / .25); }
-	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen { background-image: none; border-start-start-radius: .4rem; border-end-start-radius: .4rem; box-shadow: inset .02rem .04rem .01rem .04rem #fff, 0 .5rem .25rem .25rem rgb(0 0 0 / .25); } }
+	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen menu-head { background-image: none; } plane[data-context-over=narrow] > context-screen { background-image: none; border-start-start-radius: .4rem; border-end-start-radius: .4rem; box-shadow: inset .02rem .04rem .01rem .04rem #fff, 0 .5rem .25rem .25rem rgb(0 0 0 / .25); } }
 
 	view-frame { border-style: solid; border-width: .35em; border-radius: .4rem; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); }
 	/* a provider of a sign-in cannot be used until its script is there */
@@ -234,7 +237,7 @@
 	screen-head, modal-head { z-index: 3; }
 	index-menu { padding: .7em; }
 	modal-body { padding: .5rem; }
-	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { gap: .3em; padding: .2em .6em .2em .4em; line-height: 1.5; }
+	:is(.command:not(:where(value-copy > *)), menu-block button), :is(view-commands, form-commands) > :is(button, a) { gap: .3em; padding: .2em .6em .2em .4em; line-height: 1.5; }
 	/* a state is told in large letters under a large picture */
 	screen-body > view-image[data-i] { inline-size: min(10.6em, 75%); margin-block-end: 1em; } screen-body > view-image[data-i] ~ view-text { font-size: 1.4em; line-height: 1.3; }
 	modal-body > view-image[data-i] { inline-size: min(8.8em, 60%); } modal-body > view-text { font-size: 1.2em; line-height: 1.3; }

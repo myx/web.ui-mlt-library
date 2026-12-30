@@ -81,6 +81,7 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `options` | Of `choice`, `several` and `icon`: texts, or records with `id` and `name`, see the next table |
 | `shows` | Of `choice`, `record`, `person` and `team`: `menu`, `tabs`, `radio` or `search`. With none it is `search` where there are more than 20 options, else `radio` where an option has a `hint` or `fields` and there are at most seven options, else `menu`. Of `several`: `search`, which it also is with none and more than 20 options, see "Options found by typing" |
 | `columns` | Of `choice` and `several`: the options are the rows of a table, see "Options in a table". `shows` then holds nothing, and no number of options makes it a search |
+| `isRemote` | Of `choice`, `several`, `record`, `person` and `team`: the options are found at the service, see "Options found at the service" |
 | `collection` | Of `record`. Of `person` and `team` it is `people` and `groups` where the field names none |
 | `fields` | Of `rows`: the fields of one row. Of `group`: its fields |
 | `block`, `address` | Of `block`: what to show, or in its place what is read later, see "A block among the fields" |
@@ -132,6 +133,28 @@ While the list is closed, Down and Up open it, and Enter and Escape do what they
 The page's own stylesheet of the language gives the words of `list-option.option-none > option-name` and of `search-none`.
 
 `foldText(plainText)` gives a text as this search compares it, with case and accents left out, for a search of the page’s own.
+
+## Options found at the service
+
+For one or several of many people, teams or projects, too many to bring with the form:
+
+```js
+new Form({ id: "task", fields: [
+	{ name: "lead", kind: "person", label: "Lead", isRemote: true, value: "ada", options: [{ id: "ada", name: "Ada Hall" }] },
+	{ name: "teams", kind: "several", label: "Teams", isRemote: true, collection: "groups" }
+] }, {
+	send,
+	find: ({ collection }, findText) => transport.ask("find", { collection, text: findText }).then(({ arguments: found }) => found)
+});
+```
+
+- `find(fieldData, findText)` gives a promise of the options, or of `{ rows, hasMore }`. The service decides what fits, and all it gives is shown in its order.
+- It is asked from three letters on, once the typing rests. An answer to words that have changed since, or to a field that was left, is dropped.
+- `options` names what is chosen already, so the person reads a name. A chosen `id` with no name among them is shown as the `id`, and is kept.
+- The value of `several` is in the order the options were taken.
+- A failure stands under the input by its message, with a button that asks again.
+- An option found here brings no `fields` of its own.
+- The words are those of `search-none` with the classes `few`, `busy` and `more`.
 
 ## Options in a table
 

@@ -144,6 +144,25 @@ const testCases = {
 		assertEqual([...listNode.children].filter((sectionNode) => !sectionNode.inert).length, 1, "a section that is gone goes");
 	},
 
+	"a focused row of a section keeps the focus through a change of its data, of its section and of the rows before it"() {
+		const listNode = testStage.appendChild(el("section-list")), sectionList = new mlt.SectionList(listNode, { build: (rowData) => mlt.itemNode({ name: rowData.name, command: "pick", argument: rowData.id }) });
+		const showRows = (rowList, countText) => sectionList.show([{ id: "now", name: "Now", count: countText, items: rowList }]), focusedArgument = () => document.activeElement.dataset.arg;
+		showRows([{ id: "a", name: "Hall" }, { id: "b", name: "Yard" }]);
+		listNode.querySelector("[data-arg=b]").focus();
+		showRows([{ id: "a", name: "Hall" }, { id: "b", name: "Yard, lit" }], "2");
+		assertEqual(focusedArgument(), "b", "changed, and its section got a count");
+		showRows([{ id: "new", name: "Attic" }, { id: "a", name: "Hall" }, { id: "b", name: "Yard, dark" }], "3");
+		assertEqual(focusedArgument(), "b", "a row came before it");
+	},
+
+	"a section changes a row in place where it is told how"() {
+		const listNode = testStage.appendChild(el("section-list")), sectionList = new mlt.SectionList(listNode, { build: (rowData) => el("p", null, rowData.name), update: (rowNode, rowData) => { rowNode.textContent = rowData.name; } });
+		sectionList.show([{ id: "now", name: "Now", items: [{ id: "a", name: "Hall" }] }]);
+		const rowNode = listNode.querySelector("p");
+		sectionList.show([{ id: "now", name: "Now", items: [{ id: "a", name: "Hall, lit" }] }]);
+		assertEqual([listNode.querySelector("p") === rowNode, rowNode.textContent], [true, "Hall, lit"], "the same element");
+	},
+
 	"each way of a sign-in says by itself whether it can be pressed"() {
 		const listNode = testStage.appendChild(el("view-commands"));
 		mlt.showWays(listNode, [{ id: "key", name: "Key of this browser", icon: "key" }, { id: "lamp", name: "Lamp house", state: "waiting" }, { id: "gate", name: "Gate", state: "unready" }, { id: "hall", name: "Hall", state: "refused", reason: "Not known there" }], { command: "sign-in" });

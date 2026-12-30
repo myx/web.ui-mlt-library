@@ -18,7 +18,7 @@ export class FieldGroup {
 
 	#fieldEntries = new Map();
 
-	/** `formTools` holds `controls`, `records` and `blocks` of the form. `startValues` go before the defaults of the fields. */
+	/** `formTools` holds `controls`, `records`, `find` and `blocks` of the form. `startValues` go before the defaults of the fields. */
 	constructor(fieldList, formTools, startValues = {}) {
 		const takenFields = [...fieldList];
 		for (const [fieldIndex, fieldData] of takenFields.entries()) {

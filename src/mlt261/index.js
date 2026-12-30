@@ -44,6 +44,7 @@ export { OutputView } from "./output.js";
 export { FindBox } from "./find.js";
 export { RecordTable } from "./record-table.js";
 export { StageBoard } from "./stage-board.js";
+export { ItemCalendar } from "./item-calendar.js";
 export { valueNode, linkNode, momentDate, momentNode, textNodes, optionId, optionName } from "./values.js";
 
 export const VERSION = "mlt261";

@@ -76,8 +76,15 @@ const testCases = {
 		testPlane.openContext();
 		assertEqual([testPlane.isContextOver, screenNode.inert], [false, false], "wide and opened");
 		planeNode.style.inlineSize = "360px";
-		return waitUntil(() => screenNode.inert, "the page is held").then(() => {
-			assertEqual([testPlane.isContextOver, paddingNow(), paneWidth() > 150 && paneWidth() <= 288, nodeAt(planeNode, .1)], [true, 0, true, "pane-shade"], "narrow");
+		// what stood beside the page was opened by nobody to lie over it
+		return waitUntil(() => !testPlane.context.classList.contains("-lt-open"), "it does not fall over the page").then(() => {
+			assertEqual([testPlane.isContextOver, screenNode.inert, paddingNow(), nodeAt(planeNode, .1)], [false, false, 0, "screen"], "narrow, and the page is free");
+			testPlane.openContext();
+			assertEqual([testPlane.isContextOver, screenNode.inert, paddingNow(), paneWidth() > 150 && paneWidth() <= 288, nodeAt(planeNode, .1)], [true, true, 0, true, "pane-shade"], "opened there");
+			planeNode.style.inlineSize = "340px";
+			return new Promise((sizeTold) => setTimeout(sizeTold, 100));
+		}).then(() => {
+			assertEqual(testPlane.isContextOver, true, "a little narrower it stays open");
 			planeNode.style.inlineSize = "1000px";
 			return waitUntil(() => !screenNode.inert, "the page is free");
 		});

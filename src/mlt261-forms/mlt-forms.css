@@ -271,6 +271,13 @@
 		padding-block: calc(var(--lt-gap) / 2);
 	}
 
+	search-none.fault {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--lt-gap);
+	}
+
 	/* options in a table: a long one scrolls in its own place, under a head that stays */
 	:is(form-options, form-choice)[data-shows="table"] {
 		display: block;

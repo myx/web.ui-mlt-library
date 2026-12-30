@@ -1,7 +1,7 @@
 // A plane that lives, for a person who looks at motion: its pane lies over the page or stands beside it, and its boxes open and close.
 // The address takes `style=<name>`, `scheme=<light or dark>`, and `moving` for motion also where the system asks for less.
 
-import { MenuStack, Plane, ScreenFullView, ScreenModal, TemplateSet, buttonNode, clearNode, el, itemNode, syncList } from "../../src/mlt261/index.js";
+import { ItemCalendar, MenuStack, Plane, ScreenFullView, ScreenModal, TemplateSet, buttonNode, clearNode, el, itemNode, syncList } from "../../src/mlt261/index.js";
 import { basicDialogs } from "../../src/mlt261-forms/index.js";
 
 const askedLook = new URLSearchParams(location.search);
@@ -39,15 +39,25 @@ const drawLamps = (findText) => syncList(lampScreen.screen.querySelector("index-
 drawLamps("");
 
 const livePlane = new Plane(document.querySelector("plane"), { templates: planeTemplates, contextTemplate: "context-pane", contextOver: "narrow" });
-livePlane.addDialogs(basicDialogs());
+const lampOwners = ["Ada Hall", "Adam Yard", "Bob Stone", "Carla Stone"].map((ownerName) => ({ id: ownerName, name: ownerName, hint: "Garden" }));
+livePlane.addDialogs(basicDialogs({ find: (fieldData, findText) => new Promise((foundOwners) => setTimeout(() => foundOwners({ rows: lampOwners.filter(({ name: ownerName }) => ownerName.toLowerCase().includes(findText.toLowerCase())), hasMore: findText.length < 4 }), 600)) }));
 livePlane.enter(lampScreen);
+// each night a copy, each half hour of today a sync, and one that failed
+new ItemCalendar(lampScreen.screen.querySelector("screen-body"), { label: "Routines", zone: "Asia/Tokyo", readEntries: async ({ from: spanStart, until: spanEnd }) => {
+	const startSecond = Date.parse(spanStart) / 1000, dayCount = Math.round((Date.parse(spanEnd) / 1000 - startSecond) / 86400), nowSecond = Date.now() / 1000;
+	return [
+		...Array.from({ length: dayCount }, (emptySlot, dayIndex) => ({ id: `night-${dayIndex}`, kind: "night", moment: startSecond + dayIndex * 86400 + 7200, until: startSecond + dayIndex * 86400 + 12600, name: "Nightly copy", icon: "copy", command: "box" })),
+		...Array.from({ length: 48 }, (emptySlot, slotIndex) => ({ id: `sync-${slotIndex}`, kind: "sync", moment: startSecond + (Math.floor((nowSecond - startSecond) / 86400) * 48 + slotIndex) * 1800, name: "Sync", icon: "retry", command: "box" })),
+		{ id: "bad", kind: "sync", moment: nowSecond - 3000, name: "Sync by hand", icon: "warn", state: "failed", command: "box" }
+	];
+} }).open();
 livePlane.contextBody.replaceChildren();
 new MenuStack(livePlane.contextBody).show(() => [{ id: "lamp", label: "Hall", icon: "info", blocks: [[{ id: "add", icon: "add", label: "Add" }, { id: "retry", icon: "retry", label: "Restart" }], [{ id: "copy", icon: "copy", label: "Copy" }], [{ isHeading: true, icon: "account", label: "Light" }, { id: "bright", label: "Bright light", isChosen: true }, { id: "soft", label: "Soft light", isChosen: false }], [{ id: "remove", icon: "remove", label: "Remove", isDanger: true, isAsking: true }]] }]);
 livePlane.onCommand(({ detail: { command: commandName, data: commandData } }) => {
 	if (commandName === "find") {
 		drawLamps(commandData.text);
 	} else if (commandName === "form") {
-		livePlane.openDialog("ask-value", { title: "A new lamp", fields: [{ name: "name", kind: "text", label: "Name", hasGo: true }, { name: "room", kind: "choice", shows: "search", label: "Room", options: ["Hall", "Kitchen", "Yard"] }], values: { room: "Hall" } });
+		livePlane.openDialog("ask-value", { title: "A new lamp", fields: [{ name: "name", kind: "text", label: "Name", hasGo: true }, { name: "room", kind: "choice", shows: "search", label: "Room", options: ["Hall", "Kitchen", "Yard"] }, { name: "owner", kind: "person", isRemote: true, label: "Owner" }], values: { room: "Hall" } });
 	} else if (commandName === "menu") {
 		livePlane.openContext();
 	} else if (commandName === "box") {

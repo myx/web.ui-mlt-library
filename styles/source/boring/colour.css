@@ -3,5 +3,5 @@
 	:root { --ui-head: light-dark(#eee, #262626); --ui-head-ink: light-dark(#222, #eee); --ui-pane: light-dark(#f3f3f3, #1c1c1c); --ui-pane-ink: light-dark(#222, #eee); --ui-title: light-dark(#055a70, #7fd4e8); --ui-main: #055a70; --ui-command: light-dark(#e4e4e4, #333); --ui-pick: light-dark(#d6eff5, #15424e); }
 	screen:is(.connecting, .offline, .error, .unknown, .obsolete, .javascript, .account, .session, .task) { --ui-head: inherit; --ui-head-ink: inherit; }
 	screen-head, modal-head, context-screen, menu-head, index-header, modal-screen { border-color: var(--ui-line); }
-	menu-head { background-color: transparent; } index-header { color: var(--ui-ink); background-color: var(--ui-sunken); }
+	menu-head { background-color: var(--ui-pane); } index-header { color: var(--ui-ink); background-color: var(--ui-sunken); }
 }

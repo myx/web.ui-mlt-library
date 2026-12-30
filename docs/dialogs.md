@@ -9,7 +9,7 @@ Audience: developers who build an application with MLT.
 A dialog is a box known by its ID. `plane.openDialog(id, data)` opens it, and gives a promise.
 
 ```js
-plane.addDialogs(basicDialogs({ controls, records }));
+plane.addDialogs(basicDialogs({ controls, records, find }));
 const answer = await plane.openDialog("confirm", { kind: "danger", text: "Stop the lamp?", commands: ["stop"], send: () => service.ask("stop") });
 ```
 

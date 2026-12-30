@@ -42,7 +42,7 @@ import { StyleChannel, languages } from "./mlt261/index.js";
 const lookChannel = new StyleChannel({ id: "look", names: ["baseline", "simple", "soft"], fallback: "baseline", href: (lookName) => `mlt261-styles/mlt-style-${lookName}.css` });
 await lookChannel.apply("soft");
 
-const languageChannel = languages({ base: "mlt261/", names: ["en"] });
+const languageChannel = languages({ base: "mlt261/", names: ["en", "ru", "de", "it"] });
 await languageChannel.applyPreferred();
 ```
 
@@ -50,6 +50,8 @@ await languageChannel.applyPreferred();
 - `names`, `current` and `define(name)` say and extend what there is. `{ name: "handheld", use: "simple" }` is another name for a style.
 - An unknown name gives the `fallback`. With none, it is an error.
 - `looks({ id, base, names, fallback })` is the same for files named `mlt-look-<name>.css`, and `languages({ id, base, names, fallback })` for `mlt-lang-<name>.css`. `applyPreferred()` takes the first language of the person that is there, and writes it as the `lang` of the page.
+
+The words of the library are there in English, Russian, German and Italian: `mlt-lang-<name>.css`, and `mlt-forms-lang-<name>.css` for the forms. A language of your own is a copy of the English sheet with other words.
 
 **A language is a stylesheet.** The words of the interface stand in `content` of `::after` or `::before`, in the layer `mlt.lang`, by the class of a button, a field, a dialog or a state. A text of a service is never there. `mlt-lang-en.css` and `mlt-forms-lang-en.css` have every word of the library: a language of your own has the same classes.
 

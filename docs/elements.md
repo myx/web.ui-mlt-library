@@ -59,4 +59,4 @@ plane.onCommand(({ detail: { command, target, data } }) => { … });
 - `target` is the element that raised it, and `null` where there is none.
 - A handler that calls `preventDefault()` refuses. `plane.command` and `dispatchEvent` then give `false` to the one who raised it.
 - **A command with a text goes into the field that has its name.** `find` with `{ text: "hall" }` writes the word into the field with `mlt-input="find"`, and the field raises the command, so it is heard once. Where the word stands there already, the command passes as it is.
-- A message of a service is data. Let it raise only the commands that you list, and never one that changes something.
+- A message of a service is data. Let it raise only the commands that you list, and never one that changes something. `ServiceViews` of MPA does this by its list `commands`.

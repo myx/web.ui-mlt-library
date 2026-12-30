@@ -7,7 +7,8 @@
 		--look-chosen: inset 0 0 .6em .1em #7ff, 0 0 0 .12em var(--ui-title), 0 0 .6em .5em #7ff;
 	}
 	:is(button, a, input, select, textarea, summary):focus-visible { outline: .15em solid var(--ui-title); outline-offset: .1em; box-shadow: 0 0 .5em .45em #7ff; }
-	body, context-screen { background-image: repeating-linear-gradient(45deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
+	/* counted from the corner above, so the stripes of a head that sticks there go on in the pane */
+	body, context-screen, menu-section[data-menu=top] > menu-head { background-image: repeating-linear-gradient(225deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
 	:is(screen.session, screen.task) > screen-head { background-image: repeating-linear-gradient(-45deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
 
 	screen-head, modal-head { box-shadow: .1em .3em .75em rgb(0 0 0 / .5); }
@@ -40,8 +41,9 @@
 	modal-head { border-start-start-radius: .4rem; border-start-end-radius: .4rem; }
 
 	/* a pane over the page has a light edge, round corners on the side of the page and a shadow on it, and no stripes */
+	plane[data-context-over=always] > context-screen menu-head { background-image: none; }
 	plane[data-context-over=always] > context-screen { background-image: none; border-start-start-radius: .4rem; border-end-start-radius: .4rem; box-shadow: inset .02rem .04rem .01rem .04rem #fff, 0 .5rem .25rem .25rem rgb(0 0 0 / .25); }
-	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen { background-image: none; border-start-start-radius: .4rem; border-end-start-radius: .4rem; box-shadow: inset .02rem .04rem .01rem .04rem #fff, 0 .5rem .25rem .25rem rgb(0 0 0 / .25); } }
+	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen menu-head { background-image: none; } plane[data-context-over=narrow] > context-screen { background-image: none; border-start-start-radius: .4rem; border-end-start-radius: .4rem; box-shadow: inset .02rem .04rem .01rem .04rem #fff, 0 .5rem .25rem .25rem rgb(0 0 0 / .25); } }
 
 	view-frame { border-style: solid; border-width: .35em; border-radius: .4rem; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); }
 	/* a provider of a sign-in cannot be used until its script is there */

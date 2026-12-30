@@ -3,8 +3,8 @@
 	view-frame { border-color: var(--ui-head); }
 	modal-plane, pane-shade { background-color: rgb(64 64 64 / .45); }
 	modal-screen:not([data-kind], [data-tone]) { background-color: light-dark(#ececec, #20242e); --ui-head: var(--ui-front, light-dark(#ccc, #3a3d4d)); --ui-head-ink: var(--ui-front-ink, light-dark(#333, #f1f2f7)); }
-	plane[data-context-over=always] > context-screen { color: var(--ui-ink); background-color: light-dark(#ececec, #20242e); }
-	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen { color: var(--ui-ink); background-color: light-dark(#ececec, #20242e); } }
+	plane[data-context-over=always] > context-screen { --ui-pane: light-dark(#ececec, #20242e); color: var(--ui-ink); }
+	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen { --ui-pane: light-dark(#ececec, #20242e); color: var(--ui-ink); } }
 
 	/* a command with no tone of its application has the one of what it does */
 	:is(.command, menu-block button, view-commands > button):is([data-i=add], [data-icon=add], [data-i=retry], [data-icon=retry], .main) { --ui-tint-text: light-dark(var(--tint-ink, #050), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #efe), color-mix(in srgb, var(--tint, #efe) 18%, #1c1f29)); }

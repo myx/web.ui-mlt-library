@@ -24,7 +24,8 @@ function holdFocus(listNode) {
 	const rowKey = drawnRows.get(rowNode)?.rowKey;
 	const nodeIndex = [rowNode, ...rowNode.querySelectorAll("*")].indexOf(focusedNode);
 	return () => {
-		if (document.activeElement === focusedNode) {
+		// a list inside a row has given its own focus back already
+		if (document.activeElement !== listNode && listNode.contains(document.activeElement)) {
 			return;
 		}
 		let returnNode = focusedNode;
