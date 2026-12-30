@@ -22,7 +22,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 | Call | Gives |
 |---|---|
 | `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id` |
-| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources` changes in place, and any other content is built again |
+| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources` and `gauges` change in place, and any other content is built again |
 | `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
 | `BLOCK_KINDS` | The function of each kind, by its name |
 | `addChartForms({ <id>: { draw, isTrend, isStacked, fits } })` | Nothing. A chart can be drawn so, see [charts.md](charts.md) |
@@ -56,6 +56,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `calendar` | `label`, `zone`, `view`, `day`, and `entries`, or `address` with `values` | Things at a time, such as schedules and routines, see below |
 | `steps` | `items` of `name`, `state`, `hint`, `moment`, `reason`, `parts` | Steps in their order, as `stepNode` draws them, see "Steps" in [controls.md](controls.md). `state` is `done`, `now`, `failed` or `skipped`, and any other is still to do |
 | `figures` | `items` of `name`, `value`, `note`, `state` | Single numbers, large |
+| `gauges` | `items` of `name`, `value`, `limit`, `warnFrom`, `badFrom`, and `drawAs`, `measure` | Values of now against their limits, as arcs or bars, see [gauges.md](gauges.md) |
 | `chart` | `sources`, `measure`, and `moments` or `categories` | Figures of several sources over time or by category, see [charts.md](charts.md) |
 | `chart` | `items` of `name`, `value`, `label` | One bar a name, from zero up, with its value beside it. It takes no value below zero |
 

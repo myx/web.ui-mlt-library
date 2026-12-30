@@ -405,6 +405,51 @@ const testCases = {
 		assertEqual(drawBlock({ kind: "record", fields: fieldList, values: { lamp: "Hall" } }).querySelector("dd").innerHTML, "Hall", "no address");
 	},
 
+	"a gauge says its value, its limit and its share, and how near it is"() {
+		const drawnNode = drawBlock({ kind: "gauges", measure: { kind: "bytes" }, items: [
+			{ id: "root", name: "Root", value: 412e9, limit: 460e9, warnFrom: 368e9, badFrom: 437e9 }, { id: "data", name: "Data", value: 100e9, limit: 400e9, warnFrom: 320e9, badFrom: 380e9 },
+			{ id: "load", name: "Load", value: 14, limit: 8, limitName: "8 processors", measure: { kind: "number" }, warnFrom: 8, badFrom: 16 }, { id: "free", name: "Battery", value: 9, limit: 100, badEnd: "low", warnFrom: 30, badFrom: 10, measure: { kind: "percent" } },
+			{ id: "queue", name: "Queue", value: 3, limit: 12, measure: { kind: "number", unit: "tasks" } }] });
+		const meterNodes = [...drawnNode.querySelectorAll("gauge-scale")];
+		assertEqual(drawnNode.querySelector("gauge-list").className, "bars", "several are bars");
+		assertEqual(textsOf(drawnNode, "gauge-value"), ["412 GB460 GB", "100 GB400 GB", "148 processors", "9%", "312 tasks"], "the values with their limits");
+		assertEqual(textsOf(drawnNode, "gauge-share"), ["90%", "25%", "175%", "25%"], "the shares, and none twice");
+		assertEqual([...drawnNode.querySelectorAll("gauge-item")].map((gaugeItem) => gaugeItem.querySelector(".gauge-level")?.dataset.state ?? null), ["check-warning", "check-well", "check-warning", "check-failed", null], "the levels");
+		assertEqual(meterNodes.map((meterNode) => meterNode.querySelector(".gauge-fill").style.inlineSize), ["89.5652%", "25%", "100%", "9%", "25%"], "the fill");
+		assertEqual(meterNodes.map((meterNode) => meterNode.querySelectorAll(".gauge-mark").length), [2, 2, 0, 2, 0], "a mark at the limit or past it has no place");
+		assertEqual(textsOf(drawnNode, ".gauge-from"), ["8", "16"], "and is said in words");
+		assertEqual(meterNodes.slice(0, 3).map((meterNode) => [meterNode.getAttribute("role"), meterNode.getAttribute("aria-label"), meterNode.getAttribute("aria-valuenow"), meterNode.getAttribute("aria-valuemax"), meterNode.getAttribute("aria-valuetext")]),
+			[["meter", "Root", "412000000000", "460000000000", "412 GB / 460 GB, 90%"], ["meter", "Data", "100000000000", "400000000000", "100 GB / 400 GB, 25%"], ["meter", "Load", "8", "8", "14 / 8 processors, 175%"]], "for a screen reader");
+		assertEqual(getComputedStyle(drawnNode.querySelector(".gauge-level.low"), "::after").content, "\"Too low\"", "which end is said");
+	},
+
+	"a gauge that is not known, old or failed does not look like zero"() {
+		const drawnNode = drawBlock({ kind: "gauges", measure: { kind: "number" }, items: [{ id: "none", name: "None", value: null, limit: 8, warnFrom: 6 }, { id: "old", name: "Old", value: 4, limit: 8, warnFrom: 6, isOld: true, countedAt: "2026-05-04T10:00:00Z" }, { id: "fault", name: "Fault", value: null, problem: "No answer" }, { id: "zero", name: "Zero", value: 0, limit: 8 }] });
+		const gaugeItems = [...drawnNode.querySelectorAll("gauge-item")];
+		assertEqual(gaugeItems.map((gaugeItem) => gaugeItem.className), ["not-known", "old", "not-known", ""], "each has its look");
+		assertEqual(textsOf(drawnNode, "gauge-value").map((valueText) => valueText.slice(0, 1)), ["–", "4", "–", "0"], "and its text");
+		assertEqual(gaugeItems.map((gaugeItem) => [...gaugeItem.querySelectorAll(".gauge-level")].map(({ dataset, classList }) => `${dataset.state} ${classList.contains("not-read")}`).join()), ["check-unknown false", "check-well false", "check-failed true", ""], "what is said");
+		assertEqual([gaugeItems[1].querySelectorAll(".gauge-counted time").length, gaugeItems[2].querySelector(".gauge-problem").textContent], [1, "No answer"], "when it was counted, and what went wrong");
+		assertEqual(gaugeItems.map((gaugeItem) => gaugeItem.querySelector("gauge-scale").hasAttribute("aria-valuenow")), [false, true, false, true], "no figure is told that nobody knows");
+	},
+
+	"a gauge with no limit says that it is a figure, and the others stay"() {
+		const drawnNode = drawBlock({ kind: "gauges", items: [{ id: "one", name: "Users", value: 5 }, { id: "zero", name: "Zero", value: 5, limit: 0 }, { id: "two", name: "Runs", value: 5, limit: 10 }] });
+		assertEqual([textsOf(drawnNode, "[role=alert]").map((alertText) => /^The gauge (Users|Zero) has no limit.*figure/.test(alertText)), drawnNode.querySelectorAll("gauge-scale").length], [[true, true], 1], "in its place");
+	},
+
+	async "one gauge is an arc, and new figures move it in place"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js"), blockData = { kind: "gauges", title: "Memory", items: [{ id: "memory", name: "Memory", value: 2, limit: 8, warnFrom: 6, badFrom: 7, menu: [{ name: "Open", command: "x" }] }] };
+		const drawnNode = drawBlock(blockData), fillNode = drawnNode.querySelector(".gauge-fill"), menuButton = drawnNode.querySelector("gauge-item button");
+		assertEqual([drawnNode.querySelector("gauge-list").className, fillNode.localName, fillNode.style.strokeDasharray, drawnNode.querySelectorAll("svg .gauge-mark").length], ["arcs", "path", "25, 100", 2], "an arc");
+		menuButton?.focus();
+		updateBlock(drawnNode, { ...blockData, items: [{ ...blockData.items[0], value: 7.5 }] }, "0", testTools);
+		assertEqual([drawnNode.querySelector(".gauge-fill") === fillNode, fillNode.style.strokeDasharray, textsOf(drawnNode, "gauge-share"), drawnNode.querySelector(".gauge-level").dataset.state], [true, "93.75, 100", ["94%"], "check-failed"], "the same arc moved");
+		assertEqual([Boolean(menuButton), document.activeElement === menuButton], [true, true], "and the focus stays");
+		updateBlock(drawnNode, { ...blockData, drawAs: "bars" }, "0", testTools);
+		assertEqual([drawnNode.querySelector("gauge-list").className, drawnNode.querySelectorAll("gauge-item").length], ["bars", 1], "another form is drawn anew");
+	},
+
 	"figures show the value, its name, its note and its state"() {
 		const drawnNode = drawBlock({ kind: "figures", items: [{ name: "Running", value: 1234, state: "running" }, { name: "Failed", value: 0, note: "since noon" }] });
 		assertEqual(textsOf(drawnNode, "dt"), ["Running", "Failed"], "names");

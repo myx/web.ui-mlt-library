@@ -14,6 +14,7 @@ import { linkNode, valueNode } from "../mlt261/values.js";
 import { chartNodes } from "./chart-view.js";
 import { compareNodes } from "./compare.js";
 import { dayBarsNodes } from "./day-bars.js";
+import { gaugesNode } from "./gauges.js";
 import { markdownNodes } from "./markdown.js";
 import { timeLineNodes } from "./time-line.js";
 
@@ -275,6 +276,8 @@ export const BLOCK_KINDS = {
 	figures: (blockData) => el("dl", null, ...blockData.items.map((figureData) => el("div", { "data-state": figureData.state },
 		el("dt", null, figureData.name), el("dd", null, valueNode(figureData.value, figureData)), figureData.note && el("dd", { class: "note" }, figureData.note)))),
 
+	gauges: (blockData, blockPath, blockTools) => gaugesNode(blockData, (gaugeData, gaugeIndex) => itemsNode(gaugeData.menu, `${blockPath}/${gaugeIndex}`, blockTools)),
+
 	/** One thing or person whole: the box of an item as its head, what can be done, the facts of a `record`, and `pages` behind tabs. The head raises no command, whatever an answer says. */
 	card: (blockData, blockPath, blockTools) => [
 		itemNode({ ...blockData.item, command: null }),
@@ -352,9 +355,8 @@ export function blockNode(blockData, blockPath, blockTools) {
 
 /** Draws a block that stands with newer data. A chart under the same title changes in its place, and any other content is built again. */
 export function updateBlock(drawnBlock, blockData, blockPath, blockTools) {
-	const chartNode = drawnBlock.querySelector(":scope > chart-body");
-	if (chartNode && blockData.kind === "chart" && blockData.sources && (drawnBlock.querySelector(":scope > h2")?.textContent ?? "") === (blockData.title ?? "")) {
-		chartNode.mltUpdate(blockData);
+	const movedNode = [...drawnBlock.children].find(({ localName }) => localName === (blockData.kind === "gauges" ? "gauge-list" : "chart-body"));
+	if (movedNode && (blockData.kind === "gauges" || (blockData.kind === "chart" && blockData.sources)) && (drawnBlock.querySelector(":scope > h2")?.textContent ?? "") === (blockData.title ?? "") && movedNode.mltUpdate(blockData) !== false) {
 		return;
 	}
 	const nextBlock = blockNode(blockData, blockPath, blockTools);

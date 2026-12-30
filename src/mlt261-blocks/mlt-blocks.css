@@ -1203,6 +1203,144 @@
 		font-size: .85em;
 	}
 
+	/* values of now against their limits */
+	gauge-list {
+		display: grid;
+		gap: var(--lt-gap);
+	}
+
+	gauge-list.bars {
+		row-gap: 1em;
+	}
+
+	gauge-list.arcs {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 13em));
+	}
+
+	gauge-item {
+		display: block;
+		min-inline-size: 0;
+	}
+
+	gauge-scale {
+		position: relative;
+		display: block;
+	}
+
+	.bars gauge-scale {
+		block-size: .7em;
+		border-radius: .35em;
+		overflow: hidden;
+	}
+
+	.bars gauge-scale > i {
+		position: absolute;
+		inset-block: 0;
+	}
+
+	.bars .gauge-fill {
+		inset-inline-start: 0;
+	}
+
+	.bars .gauge-mark {
+		box-sizing: content-box;
+		inline-size: 2px;
+		border-style: solid;
+		border-width: 0 1px;
+	}
+
+	gauge-scale > svg {
+		display: block;
+		inline-size: 100%;
+		fill: none;
+		stroke-width: 9;
+	}
+
+	gauge-scale .gauge-mark {
+		stroke-width: 1.5;
+	}
+
+	/* not known is no empty scale, and an old value is no fresh one */
+	.not-known .gauge-track {
+		stroke-dasharray: 2 4;
+	}
+
+	.bars > .not-known > gauge-scale {
+		background-image: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 6px);
+	}
+
+	.old > gauge-scale .gauge-fill {
+		opacity: .45;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.gauge-fill {
+			transition: inline-size .3s ease-out, stroke-dasharray .3s ease-out;
+		}
+	}
+
+	gauge-text {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 .8em;
+		align-items: baseline;
+	}
+
+	.bars gauge-text {
+		margin-block-end: .3em;
+	}
+
+	/* the text stands above its bar, and is read before the scale all the same */
+	.bars > gauge-item {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.bars gauge-text {
+		order: -1;
+	}
+
+	.bars gauge-name {
+		flex: 1 1 8em;
+		overflow-wrap: anywhere;
+	}
+
+	.gauge-limit {
+		margin-inline-start: .3em;
+	}
+
+	gauge-value, gauge-share {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.gauge-from, .gauge-problem, .gauge-counted {
+		flex-basis: 100%;
+		font-size: .85em;
+	}
+
+	.arcs gauge-text {
+		flex-direction: column;
+		gap: .1em;
+		align-items: center;
+		text-align: center;
+	}
+
+	.arcs gauge-name {
+		order: -1;
+	}
+
+	/* the value stands in the opening of the arc */
+	.arcs gauge-value {
+		display: contents;
+	}
+
+	.arcs gauge-value > b {
+		margin-block-start: -1.9em;
+		order: -2;
+		font-size: 1.5em;
+		line-height: 1.2;
+	}
+
 	/* a table fills the line, and a wider one scrolls in its own place */
 	block-table {
 		display: block;

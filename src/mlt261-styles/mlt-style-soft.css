@@ -52,6 +52,10 @@
 	:is(find-fault, record-fault) { color: var(--ui-bad); } record-rows tr[aria-current] { background-color: var(--ui-ask-back); } :is(record-rows tr, item-row).picked, picked-bar { background-color: color-mix(in srgb, var(--ui-pick) 25%, transparent); }
 	talk-message { color: var(--ui-ink); background-color: light-dark(var(--ui-sunken), var(--ui-command)); } talk-message.own { background-color: var(--ui-pick); }
 	talk-line textarea { color: var(--ui-ink); background-color: var(--ui-back); border-color: var(--ui-line); } talk-view > [role=alert] { color: var(--ui-bad); }
+	gauge-scale { color: light-dark(#257de0, #338ced); } [data-state=check-well] > gauge-scale { color: var(--ui-ok); } [data-state=check-warning] > gauge-scale { color: light-dark(#c98600, #e8b13a); } [data-state=check-failed] > gauge-scale { color: var(--ui-bad); }
+	.bars gauge-scale { background-color: color-mix(in srgb, var(--ui-ink) 16%, transparent); } .bars .gauge-fill { background-color: currentColor; } .bars .gauge-mark { background-color: var(--ui-ink); border-color: var(--ui-back); }
+	.gauge-track { stroke: color-mix(in srgb, var(--ui-ink) 16%, transparent); } path.gauge-fill { stroke: currentColor; } path.gauge-mark { stroke: var(--ui-ink); }
+	.bars > .not-known > gauge-scale { color: color-mix(in srgb, var(--ui-ink) 35%, transparent); background-color: transparent; }
 	progress-bar { background-color: color-mix(in srgb, currentColor 20%, transparent); } progress-bar > i { background-color: var(--ui-ok); } section-list > details > summary { color: var(--ui-ink); background-color: var(--ui-sunken); }
 	week-bar { background-color: color-mix(in srgb, currentColor 15%, transparent); } week-bar > i { background-color: var(--ui-accent, var(--ui-calm)); } week-bar > .drawn { background-color: var(--ui-title); }
 	/* the order keeps neighbours apart for every eye, so it is not to be changed */

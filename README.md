@@ -98,6 +98,7 @@ One folder is one version, and its name is the version. A published version is n
 | [docs/dialogs.md](docs/dialogs.md) | The dialogs, by their IDs |
 | [docs/blocks.md](docs/blocks.md), [docs/values.md](docs/values.md) | The blocks of an answer, and how a value is written |
 | [docs/charts.md](docs/charts.md) | The data of a chart, and what may be added |
+| [docs/gauges.md](docs/gauges.md) | Values of now against their limits |
 | [docs/elements.md](docs/elements.md) | An element of your own, its name, and the bus between the parts |
 | [docs/styles.md](docs/styles.md) | Styles, languages, brand, and a style of your own |
 | [docs/override.md](docs/override.md) | How an application replaces any of these by its ID |

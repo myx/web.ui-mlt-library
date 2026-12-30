@@ -86,6 +86,16 @@
 	.state[data-state="check-warning"]::after { content: "Предупреждение"; }
 	.state[data-state="check-failed"]::after { content: "Сбой"; }
 	.state[data-state="check-unknown"]::after { content: "Неизвестно"; }
+	.gauge-limit::before { content: "из "; }
+	.gauge-limit.named::before { content: "Предел: "; }
+	.gauge-from[data-state="check-warning"]::before { content: "Много от "; }
+	.gauge-from[data-state="check-failed"]::before { content: "Слишком много от "; }
+	.gauge-level[data-state="check-warning"]::after { content: "Много"; }
+	.gauge-level[data-state="check-failed"]::after { content: "Слишком много"; }
+	.gauge-level.low[data-state="check-warning"]::after { content: "Мало"; }
+	.gauge-level.low[data-state="check-failed"]::after { content: "Слишком мало"; }
+	.gauge-level.not-read[data-state="check-failed"]::after { content: "Не прочитано"; }
+	.gauge-counted::before { content: "Подсчитано "; }
 	check-age::before { content: "Проверено "; }
 	check-age::after { content: " назад"; }
 	:is(.tile, pane-block) > b:empty::after { content: "Без имени"; }

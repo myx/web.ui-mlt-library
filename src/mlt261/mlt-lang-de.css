@@ -86,6 +86,16 @@
 	.state[data-state="check-warning"]::after { content: "Warnung"; }
 	.state[data-state="check-failed"]::after { content: "Fehlgeschlagen"; }
 	.state[data-state="check-unknown"]::after { content: "Unbekannt"; }
+	.gauge-limit::before { content: "von "; }
+	.gauge-limit.named::before { content: "Grenze: "; }
+	.gauge-from[data-state="check-warning"]::before { content: "Hoch ab "; }
+	.gauge-from[data-state="check-failed"]::before { content: "Zu hoch ab "; }
+	.gauge-level[data-state="check-warning"]::after { content: "Hoch"; }
+	.gauge-level[data-state="check-failed"]::after { content: "Zu hoch"; }
+	.gauge-level.low[data-state="check-warning"]::after { content: "Niedrig"; }
+	.gauge-level.low[data-state="check-failed"]::after { content: "Zu niedrig"; }
+	.gauge-level.not-read[data-state="check-failed"]::after { content: "Nicht gelesen"; }
+	.gauge-counted::before { content: "Gezählt "; }
 	check-age::before { content: "Vor "; }
 	check-age::after { content: " geprüft"; }
 	:is(.tile, pane-block) > b:empty::after { content: "Ohne Namen"; }
