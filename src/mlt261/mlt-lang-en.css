@@ -36,6 +36,7 @@
 	:is(bars-none, line-none)::before { content: "Nothing yet"; }
 	span.series-other::before { content: "Other"; }
 	span.chart-rest::before { content: "The Rest"; }
+	span.chart-rest.all::before { content: "All"; }
 	span.series-none::before { content: "None"; }
 	span.series-sum::before { content: "Total"; }
 	span.series-together::before { content: "All together"; }
@@ -43,8 +44,17 @@
 	.highest-bucket::before { content: "Highest: "; }
 	.lowest-bucket::before { content: "Lowest: "; }
 	chart-sentence > span::after { content: ". "; }
+	.part-fact.total::before { content: "Total"; }
+	.part-fact.latest::before { content: "Latest"; }
+	.part-fact.least::before { content: "Least"; }
+	.part-fact.average::before { content: "Average"; }
+	.part-fact.greatest::before { content: "Greatest"; }
+	.part-fact.share::before { content: "Share"; }
 	.show-alone::after { content: "Only"; }
 	.show-alone.all::after { content: "All"; }
+	.pin-source::after { content: "Pin"; }
+	.pin-source[aria-pressed=true]::after { content: "Unpin"; }
+	.find-member::before { content: "Find"; }
 	.whole-time::after { content: "Whole time"; }
 	[data-way=bars]::after { content: "Bars"; }
 	[data-way=columns]::after { content: "Columns"; }

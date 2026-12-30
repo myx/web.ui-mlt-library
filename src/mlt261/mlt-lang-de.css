@@ -36,6 +36,7 @@
 	:is(bars-none, line-none)::before { content: "Noch nichts"; }
 	span.series-other::before { content: "Andere"; }
 	span.chart-rest::before { content: "Übrige"; }
+	span.chart-rest.all::before { content: "Alle"; }
 	span.series-none::before { content: "Keine"; }
 	span.series-sum::before { content: "Gesamt"; }
 	span.series-together::before { content: "Alle zusammen"; }
@@ -43,8 +44,17 @@
 	.highest-bucket::before { content: "Höchster Wert: "; }
 	.lowest-bucket::before { content: "Niedrigster Wert: "; }
 	chart-sentence > span::after { content: ". "; }
+	.part-fact.total::before { content: "Summe"; }
+	.part-fact.latest::before { content: "Zuletzt"; }
+	.part-fact.least::before { content: "Minimum"; }
+	.part-fact.average::before { content: "Mittel"; }
+	.part-fact.greatest::before { content: "Maximum"; }
+	.part-fact.share::before { content: "Anteil"; }
 	.show-alone::after { content: "Nur"; }
 	.show-alone.all::after { content: "Alle"; }
+	.pin-source::after { content: "Anheften"; }
+	.pin-source[aria-pressed=true]::after { content: "Lösen"; }
+	.find-member::before { content: "Suchen"; }
 	.whole-time::after { content: "Ganze Zeit"; }
 	[data-way=bars]::after { content: "Balken"; }
 	[data-way=columns]::after { content: "Säulen"; }

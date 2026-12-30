@@ -155,7 +155,7 @@ const testCases = {
 		assertEqual(textsOf(drawnNode, "chart-scale > *"), ["6", "4", "2", "0"], "the scale");
 		assertEqual(stylesOf(drawnNode, "chart-bucket > i", "inset-block-end", "block-size"), ["0% 50%", "50% 16.6667%", "0% 100%"], "the parts of the bars");
 		assertEqual([...drawnNode.querySelectorAll("chart-bucket")].map((bucketNode) => [bucketNode.className, [...bucketNode.children].map(({ dataset }) => dataset.series).join()]), [["", "1,2"], ["unknown", ""], ["", "1"]], "a day nobody knows is marked, and a zero has no bar");
-		assertEqual(textsOf(drawnNode, "chart-legend li"), ["Hall9", "Yard1"], "the legend");
+		assertEqual(textsOf(drawnNode, "chart-legend .show-part"), ["Hall9", "Yard1"], "the legend");
 		assertEqual(textsOf(drawnNode, "chart-head > *"), ["May 1 – 3, 2026", "10"], "the span of time and the sum stand on top");
 	},
 
@@ -238,12 +238,12 @@ const testCases = {
 	},
 
 	"a legend stands in rows from the edge, for a chart and for the bars by day"() {
-		testStage.style.width = "640px";
+		testStage.style.width = "480px";
 		try {
 			for (const legendNode of [
 				drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [1, 2] }, { id: "yard", values: [1, 2] }] }).querySelector("chart-legend"),
 				testStage.appendChild(blockNode({ kind: "day-bars", label: "Visits", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", room: "hall", value: 3 }, { day: "2026-05-04", room: "yard", value: 2 }] }, "0", {})).querySelector("bars-legend")]) {
-				const [oneBox, otherBox] = [...legendNode.querySelectorAll("li")].map((itemNode) => itemNode.getBoundingClientRect());
+				const [oneBox, otherBox] = [...legendNode.querySelectorAll("li:not(.legend-heads)")].map((itemNode) => itemNode.getBoundingClientRect());
 				assertEqual([oneBox.left - legendNode.closest("view-block").getBoundingClientRect().left, oneBox.top === otherBox.top], [0, true], legendNode.localName);
 			}
 		} finally {
@@ -384,9 +384,9 @@ const testCases = {
 		assertEqual(["lines", "columns"].map((drawAs, askIndex) => /drawAs/.test(textsOf(drawChart({ ...AMOUNT, ...askIndex === 0 ? WEEK_DAYS : manyDays(7), drawAs, sources: [{ id: "one", values: [1, 2, 3, 4, 5, 6, 7] }] }), "[role=alert]")[0])), [true, true], "lines are for time, columns for categories");
 	},
 
-	"with more than nine sources of a ratio every bar still has its own figure"() {
+	"with more than six sources of a ratio every bar still has its own figure"() {
 		const drawnNode = drawChart({ ...RATIO, categories: [{ id: "north" }], sources: manySources(12).map(({ id }, sourceIndex) => ({ id, values: [sourceIndex + 1] })) });
-		assertEqual([textsOf(drawnNode, "chart-rows td:last-child > span"), stylesOf(drawnNode, "chart-track > i", "inline-size").map((barSize) => Math.round(parseFloat(barSize) * .12))], [["12", "11", "10", "9", "8", "7", "6", "5", "4", "–"], [12, 11, 10, 9, 8, 7, 6, 5, 4]], "nine and the rest");
+		assertEqual([textsOf(drawnNode, "chart-rows td:last-child > span"), stylesOf(drawnNode, "chart-track > i", "inline-size").map((barSize) => Math.round(parseFloat(barSize) * .12))], [["12", "11", "10", "9", "8", "7", "–"], [12, 11, 10, 9, 8, 7]], "six and the rest");
 	},
 
 	"the moment that is pointed at has its figures on top and in the legend"() {
@@ -641,6 +641,7 @@ const testCases = {
 		try {
 			for (const chartData of [
 				{ ...AMOUNT, ...THREE_HOURS, sources: [{ id: "one", name: 'Hall, "big"', values: [1200.5, null, 0] }, { id: "two", name: "=1+1", values: [1, 2, 3] }], leftOut: { sources: { count: 4, values: [null, 1, null] } } },
+				{ ...AMOUNT, ...manyDays(1), sources: Array.from({ length: 11 }, (emptySlot, sourceIndex) => ({ id: `t${sourceIndex}`, values: [sourceIndex < 9 ? 90 : 1] })), leftOut: { sources: { count: 2, values: [5] } } },
 				{ ...LEVEL, categories: [{ id: "a", name: "-5" }, { id: "b" }], sources: [{ id: "one", values: [-1, 2] }, { id: "two", values: [3, 4] }] }]) {
 				const drawnNode = drawChart(chartData);
 				showWay(drawnNode, "table");
@@ -653,6 +654,7 @@ const testCases = {
 		}
 		assertEqual(writtenTexts.map((writtenText) => writtenText.split("\r\n")), [
 			[',"Hall, ""big""",\'=1+1,The Rest 4,Total', "2026-05-04T10:00:00Z,1200.5,1,,1201.5", "2026-05-04T11:00:00Z,,2,1,3", "2026-05-04T12:00:00Z,0,3,,3", "Total,1200.5,6,1,1207.5"],
+			[",t0,t1,t2,t3,t4,t5,t6,t7,t8,t9,t10,The Rest 2,Total", "2026-05-01,90,90,90,90,90,90,90,90,90,1,1,5,817"],
 			[",two,one,Total", "'-5,3,-1,2", "b,4,2,6", "Total,7,1,8"]
 		], "quoted where needed, no text is a formula, and a gap is empty");
 	},
@@ -809,6 +811,91 @@ const testCases = {
 		assertEqual([drawnNode.dataset.kind, drawnNode.dataset.id, drawnNode.textContent], ["text", "note", "None today"], "another kind");
 		updateBlock(drawnNode, chartData(4, 5), "0", {});
 		assertEqual([drawnNode.dataset.kind, "id" in drawnNode.dataset, drawnNode.querySelectorAll("chart-bucket").length], ["chart", false, 2], "and a chart again");
+	},
+
+	"a source too small to be seen stands in the rest, and a pinned one never"() {
+		const rowsOf = (figureList, moreData) => chartFigures({ ...AMOUNT, ...manyDays(1), sources: figureList.map((oneFigure, sourceIndex) => ({ id: `s${sourceIndex}`, values: [oneFigure] })), ...moreData }).sourceRows.map(({ isRest, isAll, rowId, rowCount }) => isRest ? `${isAll ? "all" : "rest"} ${rowCount}` : rowId);
+		const againstWhole = { smallAgainst: "whole" };
+		assertEqual(rowsOf([60, 34, 3, 2, 1], againstWhole), ["s0", "s1", "rest 3"], "below a twenty-fifth of all");
+		assertEqual(rowsOf([60, 32, 4, 4], againstWhole), ["s0", "s1", "s2", "s3"], "a twenty-fifth is seen");
+		assertEqual([rowsOf([50, 34, 2, 1.5, 1]), rowsOf([50, 34, 2, 1.5])], [["s0", "s1", "s2", "rest 2"], ["s0", "s1", "s2", "s3"]], "below a twenty-fifth of the greatest, and one alone keeps its name");
+		assertEqual([rowsOf(Array.from({ length: 40 }, () => 5), againstWhole), rowsOf(Array.from({ length: 40 }, () => 5)).at(-1)], [["all 40"], "rest 31"], "with nobody left to name the grey one is all");
+		assertEqual(rowsOf([60, 34, 3, 2, 1], { ...againstWhole, pinnedSources: ["s4", "gone"] }), ["s0", "s1", "s4", "rest 2"], "a pinned one is named, in its rank");
+		assertEqual(rowsOf([50, 40, 30, 20], { maxNamed: 2, pinnedSources: ["s3"] }), ["s0", "s3", "rest 2"], "and takes the place of the least");
+		assertEqual(rowsOf([60, -34, 30, -1, 1], againstWhole), ["s0", "s2", "s1", "rest 2"], "below zero the size counts");
+		assertEqual(rowsOf([60, 34, 3, 2, 1], { maxNamed: Infinity }).length, 5, "with no limit all are named");
+	},
+
+	"who is small depends on the form"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: Array.from({ length: 30 }, (emptySlot, sourceIndex) => ({ id: `f${sourceIndex}`, values: [10, 10] })) }), legendCount = () => drawnNode.querySelectorAll("chart-legend .show-part").length;
+		assertEqual([legendCount(), drawnNode.querySelectorAll(".chart-rest.all").length], [10, 0], "bars name nine");
+		showWay(drawnNode, "areas");
+		assertEqual([legendCount(), drawnNode.querySelectorAll("chart-legend .chart-rest.all, summary .chart-rest.all").length], [0, 1], "in areas nobody is seen, and all stand as one with no legend");
+		assertEqual(drawChart({ ...RATIO, categories: [{ id: "a" }], sources: Array.from({ length: 9 }, (emptySlot, sourceIndex) => ({ id: `r${sourceIndex}`, values: [50] })) }).querySelectorAll("chart-legend .show-part").length, 7, "bars side by side name six");
+	},
+
+	"a person finds a source in the rest and pins it"() {
+		const chartData = { kind: "chart", id: "pin-case", ...AMOUNT, ...manyDays(2), sources: Array.from({ length: 24 }, (emptySlot, sourceIndex) => ({ id: `host-${sourceIndex}`, values: [100 - sourceIndex, 1] })) }, drawnNode = drawChart(chartData);
+		const restNode = () => drawnNode.querySelector(".rest-members"), memberNames = () => textsOf(restNode(), "li > span"), legendNames = () => textsOf(drawnNode, "chart-legend .show-part > span");
+		restNode().open = true;
+		restNode().dispatchEvent(new Event("toggle"));
+		const findNode = () => restNode().querySelector("input[type=search]"), findMember = (findText) => { findNode().value = findText; findNode().dispatchEvent(new Event("input", { bubbles: true })); };
+		assertEqual([memberNames().length, legendNames().length], [15, 10], "at rest");
+		findMember("HOST-2");
+		assertEqual(memberNames(), ["host-20", "host-21", "host-22", "host-23"], "found by a part of the name");
+		restNode().querySelectorAll(".pin-source")[1].click();
+		assertEqual([legendNames().slice(-3), memberNames(), restNode().open], [["host-7", "host-21", "15"], ["host-20", "host-22", "host-23"], true], "it is named now, and the list stands as it was");
+		const pinnedButton = () => drawnNode.querySelector("chart-legend .pin-source");
+		assertEqual([drawnNode.querySelectorAll("chart-legend .pin-source").length, pinnedButton().getAttribute("aria-pressed"), pinnedButton().closest("li").textContent.includes("host-21")], [1, "true", true], "its line lets it go");
+		assertEqual(textsOf(drawChart(chartData), "chart-legend .show-part > span").includes("host-21"), true, "drawn anew it stays");
+		findMember("nobody");
+		assertEqual([memberNames(), restNode().querySelectorAll(".find-none").length], [[], 1], "nothing found is said");
+		pinnedButton().focus();
+		pinnedButton().click();
+		assertEqual([legendNames().includes("host-21"), pinnedButton(), drawnNode.contains(document.activeElement)], [false, null, true], "let go, and the focus stays in the chart");
+		assertEqual(drawChart({ ...chartData, id: "pin-fixed", isFixed: true, pinnedSources: ["host-21"] }).querySelectorAll(".pin-source").length, 0, "a fixed chart has no such buttons");
+		assertEqual(drawChart({ ...AMOUNT, ...manyDays(1), maxNamed: 1, sources: [{ id: "a", values: [9] }, { id: "b", values: [8] }, { id: "c", values: [7] }] }).querySelectorAll(".rest-members input").length, 0, "a short list needs no search");
+	},
+
+	"the table names six sources and the rest"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: Array.from({ length: 9 }, (emptySlot, sourceIndex) => ({ id: `t${sourceIndex}`, values: [90 - sourceIndex, 10] })) });
+		showWay(drawnNode, "table");
+		assertEqual(textsOf(drawnNode, "thead th"), ["", "t0", "t1", "t2", "t3", "t4", "t5", "3", ""], "in columns");
+		assertEqual(textsOf(drawnNode, "tbody tr:first-child td"), ["90", "89", "88", "87", "86", "85", "249", "774"], "with their sum");
+	},
+
+	"the legend of a trend has the latest, the least, the average and the greatest"() {
+		const factsOf = (drawnNode) => [...drawnNode.querySelectorAll("chart-legend li:not(.legend-heads)")].map((lineNode) => [...lineNode.querySelectorAll(".part-fact")].map((factNode) => `${factNode.classList[1]} ${factNode.textContent}`).join(", "));
+		const twoSources = [{ id: "one", name: "One", values: [2, 3, 7] }, { id: "two", name: "Two", values: [4, null, 6] }], drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: twoSources });
+		assertEqual(factsOf(drawnNode), ["latest 7, least 2, average 4, greatest 7", "latest 6, least 4, average 5, greatest 6"], "of an amount, beside its sum");
+		pressKey(drawnNode.querySelector("chart-plot"), "Home");
+		pressKey(drawnNode.querySelector("chart-plot"), "ArrowRight", true);
+		pressKey(drawnNode.querySelector("chart-plot"), "Enter");
+		assertEqual(factsOf(drawnNode), ["latest 3, least 2, average 2.5, greatest 3", "latest –, least 4, average 4, greatest 4"], "of a chosen stretch");
+		assertEqual(factsOf(drawChart({ ...LEVEL, ...manyDays(3), sources: twoSources, isLastUnfinished: true }))[0], "least 2, average 2.5, greatest 7", "a level has its latest already, and a day that is not over is no least and in no average");
+		assertEqual(factsOf(drawChart({ ...RATIO, ...manyDays(3), sources: twoSources }))[0], "least 2, greatest 7", "nobody can average a ratio");
+		assertEqual(factsOf(drawChart({ ...AMOUNT, categories: [{ id: "a" }], sources: [{ id: "one", values: [30] }, { id: "two", values: [10] }] })), ["share 75%", "share 25%"], "a distribution has the share");
+		const wideNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: twoSources }), isSeen = () => getComputedStyle(wideNode.querySelector(".part-fact")).display !== "none";
+		wideNode.style.inlineSize = "50em";
+		const wideSeen = isSeen();
+		wideNode.style.inlineSize = "20em";
+		assertEqual([wideSeen, isSeen()], [true, false], "where there is room");
+	},
+
+	"the sources of a trend stand by their latest figure, and lines have their names at their ends"() {
+		const chartData = { ...AMOUNT, ...manyDays(2), sources: [{ id: "falls", name: "Falls", values: [90, 10] }, { id: "grows", name: "Grows", values: [5, 40] }] }, drawnNode = drawChart(chartData), legendNames = () => textsOf(drawnNode, "chart-legend .show-part > span");
+		assertEqual([legendNames(), drawnNode.querySelectorAll("chart-ends").length], [["Grows", "Falls"], 0], "bars");
+		showWay(drawnNode, "areas");
+		assertEqual(legendNames(), ["Falls", "Grows"], "areas go by the whole");
+		const coloursNow = () => [...drawnNode.querySelectorAll("chart-legend .show-part")].map((partButton) => `${partButton.querySelector("span").textContent} ${partButton.querySelector("i").dataset.series}`).sort(), areaColours = coloursNow();
+		showWay(drawnNode, "lines");
+		assertEqual([legendNames(), textsOf(drawnNode, "chart-ends > *")], [["Grows", "Falls"], ["Grows", "Falls"]], "lines");
+		assertEqual(coloursNow(), areaColours, "and each keeps its colour");
+		const placesOf = (someNode) => stylesOf(someNode, "chart-ends > *", "inset-block-end").map(parseFloat);
+		assertEqual(placesOf(drawnNode), [40, 10], "each at its end");
+		const closePlaces = placesOf(drawChart({ ...chartData, drawAs: "lines", sources: [0, 1, 2].map((sourceIndex) => ({ id: `c${sourceIndex}`, values: [100, 50 + sourceIndex] })) }));
+		assertEqual(closePlaces.every((onePlace, placeIndex) => placeIndex === 0 || closePlaces[placeIndex - 1] - onePlace >= 9), true, "and none on another");
+		assertEqual(drawChart({ ...chartData, drawAs: "lines", sources: [0, 1, 2, 3, 4].map((sourceIndex) => ({ id: `m${sourceIndex}`, values: [100, 50 + sourceIndex] })) }).querySelectorAll("chart-ends").length, 0, "five have the legend alone");
 	},
 
 	"a chart with isFixed has no switches"() {

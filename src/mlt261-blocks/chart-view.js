@@ -1,5 +1,6 @@
 // A chart drawn from the one shape of data: its scale, its marks of time, its legend and its table around a form. See docs/charts.md.
 
+import { clearNode } from "../mlt261/clear.js";
 import { copyNode } from "../mlt261/copy.js";
 import { el, raiseState, replaceChildren } from "../mlt261/markup.js";
 import { DAY_SHAPE, momentDate, pageLanguage, valueNode } from "../mlt261/values.js";
@@ -20,8 +21,14 @@ const CLOCK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 72
 const MOST_MARKS = 5;
 /** So many buckets have room for a bar each. */
 const MOST_BARS = 400;
-/** So many members of a rest are listed. */
+/** So many members of a rest are listed, and with more than a few there is a search. */
 const MOST_MEMBERS = 100;
+const FEW_MEMBERS = 10;
+/** So many lines have their names at their ends, so far apart in percent of the plot that none lies on another. */
+const MOST_ENDS = 4;
+const END_DISTANCE = 10;
+/** So many sources have a column in the table, or bars side by side. */
+const MOST_COLUMNS = 6;
 /** Where a mark may stand, the closest first. */
 const MARK_RULES = [
 	() => true, ...[5, 10, 15, 30, 60].map((minuteStep) => ({ minuteCount }) => minuteCount % minuteStep === 0), ...[2, 3, 6, 12, 24].map((hourStep) => ({ minuteCount }) => minuteCount % (hourStep * 60) === 0),
@@ -111,7 +118,7 @@ function rowColours(sourceRows) {
 	});
 }
 
-const rowName = ({ isRest, shownName, rowId, rowCount }) => isRest ? el("span", { class: "chart-rest" }, el("small", null, valueNode(rowCount, { kind: "number" }))) : el("span", null, shownName ?? rowId);
+const rowName = ({ isRest, isAll, shownName, rowId, rowCount }) => isRest ? el("span", { class: isAll ? "chart-rest all" : "chart-rest" }, el("small", null, valueNode(rowCount, { kind: "number" }))) : el("span", null, shownName ?? rowId);
 
 /** A cell of CSV. A text that a spreadsheet would run as a formula begins with an apostrophe. */
 function csvCell(cellValue) {
@@ -119,8 +126,8 @@ function csvCell(cellValue) {
 	return /[",\r\n]/.test(cellText) ? `"${cellText.replaceAll('"', '""')}"` : cellText;
 }
 
-/** Draws the chart as the service and the person ask. Gives the ways that fit it, the one that is drawn, whether it has a share, and its nodes. */
-function drawnChoice(blockData, chartChoice) {
+/** Draws the chart as the service and the person ask. Gives the ways that fit it, the one that is drawn, whether it has a share, and its nodes. `drawAgain` draws all of it after a change of who is named. */
+function drawnChoice(blockData, chartChoice, drawAgain) {
 	const { measure: givenMeasure, label: chartLabel, moments: momentList, eachLasts: stretchLength, isLastUnfinished, pieBy = momentList ? "source" : "category", limitLines = [], events: eventList = [], compareWith } = blockData;
 	const isTrend = momentList !== undefined, usualForm = isTrend && givenMeasure.addsUp !== "always" ? "lines" : "bars", addedForms = Object.keys(CHART_FORMS).filter((formId) => CHART_FORMS[formId].isTrend === isTrend);
 	const knownForms = [...isTrend ? ["bars", "lines", "areas", "pie"] : ["bars", "columns", "pie"], ...addedForms], sentForm = blockData.drawAs ?? usualForm;
@@ -134,8 +141,9 @@ function drawnChoice(blockData, chartChoice) {
 	if (!limitLines.every(({ value: limitFigure }) => Number.isFinite(limitFigure))) {
 		throw new TypeError("The value of each of the limitLines is a number");
 	}
+	const mostNamed = Math.min(blockData.maxNamed ?? MOST_COLOURS, !isTrend && givenMeasure.addsUp === "never" ? MOST_COLUMNS : MOST_COLOURS), pinnedSources = chartChoice.pinnedSources ?? blockData.pinnedSources ?? [];
 	const { sourceRows, bucketRows, grandTotal } = chartFigures({
-		...blockData, maxNamed: Math.min(blockData.maxNamed ?? MOST_COLOURS, MOST_COLOURS),
+		...blockData, pinnedSources, maxNamed: mostNamed, smallAgainst: isPieAsked || drawAs === "areas" || (drawAs === "bars" && momentList?.length > MOST_BARS) ? "whole" : "greatest",
 		...isPieAsked && pieBy === "category" && blockData.categories?.length > MOST_COLOURS && { categoryOrder: "greatestFirst" }
 	});
 	const measureField = { kind: "number", ...givenMeasure }, isAdded = measureField.addsUp !== "never", isLatest = isTrend && measureField.addsUp !== "always", knownFigures = sourceRows.flatMap(({ figures }) => figures).filter((oneFigure) => oneFigure !== null);
@@ -146,6 +154,11 @@ function drawnChoice(blockData, chartChoice) {
 	const fittingForms = addedForms.filter((formId) => CHART_FORMS[formId].fits?.({ isAdded, hasNegative, sourceCount: sourceRows.length, bucketCount: bucketRows.length }) ?? true);
 	const addedForm = fittingForms.find((formId) => formId === drawAs), shownForm = isPieAsked || (addedForms.includes(drawAs) && !addedForm) ? usualForm : drawAs;
 	const formName = isPie ? "pie" : addedForm ? addedForm : !isTrend ? shownForm === "columns" && (isAdded || sourceRows.length === 1) ? "standing" : "lying" : !isAdded ? "lines" : shownForm === "bars" || (shownForm === "areas" && hasNegative) ? hasBars ? "standing" : hasNegative ? "lines" : "areas" : shownForm;
+	// the legend of lines and bars over time stands as they end
+	isTrend && (formName === "lines" || formName === "standing") && sourceRows.sort((oneRow, otherRow) => {
+		const [oneFigure, otherFigure] = [oneRow, otherRow].map(({ isRest, figures }) => isRest ? -Infinity : figures.at(-1) ?? -Number.MAX_VALUE);
+		return oneFigure === otherFigure ? 0 : otherFigure > oneFigure ? 1 : -1;
+	});
 	const isLying = formName === "lying", isStacked = formName !== "lines" && (!addedForm || CHART_FORMS[addedForm].isStacked === true) && (isAdded || sourceRows.length === 1), canShare = isAdded && !hasNegative && hasSeveral, isPart = isAdded && !hasNegative && (chartChoice.isPartOfWhole ?? blockData.isPartOfWhole) === true;
 	const hasColumns = blockData.drawAs === "columns" && (isAdded || !hasSeveral);
 	const offeredWays = [
@@ -169,23 +182,30 @@ function drawnChoice(blockData, chartChoice) {
 	let [firstShown, lastShown] = keptEnds && !keptEnds.includes(undefined) ? keptEnds : [0, wholeEnd];
 	if (chartChoice.drawAs === "table" && offeredWays.includes("table")) {
 		const allFigures = bucketRows.map(({ rowTotal }) => rowTotal), hasFoot = isAdded && !isLatest && bucketRows.length > 1;
-		const columnList = [...sourceRows.map((sourceRow) => ({ headNode: rowName(sourceRow), figures: sourceRow.figures })), ...hasSeveral && allFigures.some((oneFigure) => oneFigure !== null) ? [{ headNode: el("span", { class: isAdded ? "series-sum" : "series-together" }), figures: allFigures }] : [], ...beforeRows ? [{ headNode: el("span", null, compareWith.name), figures: beforeFigures({ figures: beforeRows.bucketRows.map(wholeFigure) }) }] : []];
+		const columnsOf = (columnLimit) => [...chartFigures({ ...blockData, pinnedSources, maxNamed: columnLimit }).sourceRows.map((sourceRow) => ({ headNode: rowName(sourceRow), figures: sourceRow.figures })), ...hasSeveral && allFigures.some((oneFigure) => oneFigure !== null) ? [{ headNode: el("span", { class: isAdded ? "series-sum" : "series-together" }), figures: allFigures }] : [], ...beforeRows ? [{ headNode: el("span", null, compareWith.name), figures: beforeFigures({ figures: beforeRows.bucketRows.map(wholeFigure) }) }] : []];
+		const columnList = columnsOf(Math.min(blockData.maxNamed ?? MOST_COLUMNS, MOST_COLUMNS));
 		const tableRows = bucketRows.map((bucketRow, bucketIndex) => ({ headNode: bucketName(bucketRow), figures: columnList.map(({ figures }) => figures[bucketIndex]), isAside: bucketIndex < firstShown || bucketIndex > lastShown }));
-		const footRow = { headNode: el("span", { class: "series-sum" }), figures: columnList.map(({ figures }) => addFigures(figures.slice(firstShown, lastShown + 1))) };
+		const footFigures = (someColumns) => someColumns.map(({ figures }) => addFigures(figures.slice(firstShown, lastShown + 1))), footRow = { headNode: el("span", { class: "series-sum" }), figures: footFigures(columnList) };
 		const rowNode = ({ headNode, figures, isAside }) => el("tr", { class: isAside && "aside" }, el("th", { scope: "row" }, headNode), ...figures.map((oneFigure) => el("td", null, oneFigure !== null && figureNode(oneFigure))));
 		/** The text of a head, with the word that the language of the page puts before it. */
 		const headText = ({ headNode }) => [getComputedStyle(headNode, "::before").content.match(/^"(.*)"$/u)?.[1], headNode.textContent].filter(Boolean).join(" ");
-		const csvText = () => [
-			["", ...columnList.map(headText)],
-			// a moment keeps its zone, so it is the same everywhere
-			...tableRows.map((tableRow, bucketIndex) => [!isTrend ? headText(tableRow) : typeof momentList[bucketIndex] === "string" ? momentList[bucketIndex] : startDates[bucketIndex].toISOString(), ...tableRow.figures]),
-			...hasFoot ? [[headText(footRow), ...footRow.figures]] : []
-		].map((csvRow) => csvRow.map(csvCell).join(",")).join("\r\n");
-		return {
-			offeredWays, shownWay: "table", shownNodes: [copyNode(csvText, el("bars-table", null, el("table", { "aria-label": chartLabel },
-				el("thead", null, el("tr", null, el("th"), ...columnList.map(({ headNode }) => el("th", { scope: "col" }, headNode)))),
-				el("tbody", null, ...tableRows.map(rowNode)), hasFoot && el("tfoot", null, rowNode(footRow)))), "copy-table")]
+		/** Every source has a column in the copy. Its heads stand in the table while they are read, as only there they have their words. */
+		const csvText = () => {
+			const everyColumn = columnsOf(Infinity), cornerNode = tableNode.querySelector("th");
+			cornerNode.append(...everyColumn.map(({ headNode }) => headNode));
+			const headTexts = everyColumn.map(headText);
+			cornerNode.replaceChildren();
+			return [
+				["", ...headTexts],
+				// a moment keeps its zone, so it is the same everywhere
+				...tableRows.map((tableRow, bucketIndex) => [!isTrend ? headText(tableRow) : typeof momentList[bucketIndex] === "string" ? momentList[bucketIndex] : startDates[bucketIndex].toISOString(), ...everyColumn.map(({ figures }) => figures[bucketIndex])]),
+				...hasFoot ? [[headText(footRow), ...footFigures(everyColumn)]] : []
+			].map((csvRow) => csvRow.map(csvCell).join(",")).join("\r\n");
 		};
+		const tableNode = el("table", { "aria-label": chartLabel },
+			el("thead", null, el("tr", null, el("th"), ...columnList.map(({ headNode }) => el("th", { scope: "col" }, headNode)))),
+			el("tbody", null, ...tableRows.map(rowNode)), hasFoot && el("tfoot", null, rowNode(footRow)));
+		return { offeredWays, shownWay: "table", shownNodes: [copyNode(csvText, el("bars-table", null, tableNode), "copy-table")] };
 	}
 	const scaleField = isPart ? { kind: "percent" } : measureField, leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0, isMoney = scaleField.kind === "money" && scaleField.currency;
 	const stepNode = (scaleFigure) => isMoney || scaleField.kind === "number" ? el("span", null, scaleFigure.toLocaleString(pageLanguage(), { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2, ...isMoney && { style: "currency", currency: isMoney } })) : el("span", null, isPart ? valueNode(scaleFigure, scaleField) : figureNode(scaleFigure, { ...measureField, unit: undefined }));
@@ -198,6 +218,17 @@ function drawnChoice(blockData, chartChoice) {
 	const stretchFigure = ({ figures }, firstIndex, lastIndex) => isLatest ? figures[lastIndex] : addFigures(figures.slice(firstIndex, lastIndex + 1));
 	/** The figure of all rows together over some buckets. That of a ratio comes from the service, for moments alone. */
 	const stretchTotal = (someBuckets) => !isAdded && !isTrend ? null : isLatest ? someBuckets.at(-1).rowTotal : addFigures(someBuckets.map(({ rowTotal }) => rowTotal));
+
+	const factNames = isPie || sourceRows.length < 2 ? [] : !isTrend ? isAdded && !hasNegative && grandTotal > 0 ? ["share"] : [] : bucketRows.length < 2 ? [] : [...isLatest ? [] : ["latest"], "least", ...isAdded ? ["average"] : [], "greatest"];
+	/** What the legend says of one row beside its figure. A bucket that is not over is no least and in no average, and only the service could average a ratio. */
+	const factsOf = ({ figures, rowTotal }, partKey) => {
+		if (!isTrend) {
+			return { share: hiddenKeys.has(partKey) || !(drawnChart.shownTotal > 0) ? null : Math.round((rowTotal ?? 0) / drawnChart.shownTotal * 1000) / 10 };
+		}
+		const stretchFigures = figures.slice(firstShown, lastShown + 1), overFigures = (isLastUnfinished && lastShown === wholeEnd ? stretchFigures.slice(0, -1) : stretchFigures).filter((oneFigure) => oneFigure !== null);
+		const averageFigure = overFigures.length === 0 ? null : addFigures(overFigures) / overFigures.length, endOf = (figureList, chooseEnd) => figureList.reduce((bestSoFar, oneFigure) => oneFigure === null ? bestSoFar : bestSoFar === null ? oneFigure : chooseEnd(bestSoFar, oneFigure), null);
+		return { latest: stretchFigures.at(-1), least: endOf(overFigures, Math.min), average: averageFigure === null ? null : Math.abs(averageFigure) >= 100 ? Math.round(averageFigure) : Number(averageFigure.toPrecision(3)), greatest: endOf(stretchFigures, Math.max) };
+	};
 
 	/** Puts all but one part aside, or none with null. */
 	const showPart = (partKey) => {
@@ -228,6 +259,7 @@ function drawnChoice(blockData, chartChoice) {
 			shownBucket && bucketNodes[bucketIndex]?.classList.add("pointed");
 		}
 		pointedIndex = bucketIndex;
+		headsNode && headsNode.firstElementChild.classList.toggle("aside", !isAll);
 		const pointedEvents = shownBucket ? placedEvents.filter(({ bucketIndex: eventBucket }) => eventBucket === firstFigure) : [];
 		for (const eventNode of placeNode.querySelectorAll("chart-event")) {
 			eventNode.classList.toggle("pointed", Boolean(shownBucket) && Number(eventNode.dataset.bucket) === firstFigure);
@@ -287,6 +319,24 @@ function drawnChoice(blockData, chartChoice) {
 		replaceChildren(linesNode, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } })));
 		replaceChildren(marksNode, ...isTrend ? timeMarks(startDates.slice(firstShown, lastShown + 1), isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, rowName(bucketRow))] : []));
 		replaceChildren(placeNode, CHART_FORMS[formName].draw({ ...drawnChart, chartLabel, formName, isLastUnfinished: isLastUnfinished && lastShown === wholeEnd, isStacked, rowName, figureNode, partRows: partRows.filter(isShown).map((partRow) => isTrend ? { ...partRow, rowTotal: stretchFigure(partRow, firstShown, lastShown) } : partRow), partKeys: partKeys.filter((partKey) => !hiddenKeys.has(partKey)) }));
+		factNames.length > 0 && legendButtons.forEach((partButton, partIndex) => {
+			const partFacts = factsOf(partRows[partIndex], partKeys[partIndex]);
+			for (const factName of factNames) {
+				const factFigure = partFacts[factName] ?? null;
+				replaceChildren(partButton.parentNode.querySelector(`.part-fact.${factName}`), factFigure === null ? "–" : factName === "share" ? valueNode(factFigure, { kind: "percent" }) : figureNode(factFigure));
+			}
+		});
+		if (endsNode) {
+			const endRows = shownSources.map((sourceRow, sourceIndex) => ({ sourceRow, seriesKey: drawnChart.seriesKeys[sourceIndex], endExtent: extentRows[sourceIndex].findLast(Boolean) })).filter(({ endExtent }) => endExtent)
+				.map((endRow) => ({ ...endRow, endPlace: scalePlace(endRow.endExtent[1]) })).sort((oneEnd, otherEnd) => otherEnd.endPlace - oneEnd.endPlace);
+			endRows.forEach((endRow, endIndex) => { endRow.endPlace = Math.min(endRow.endPlace, endIndex === 0 ? 100 : endRows[endIndex - 1].endPlace - END_DISTANCE); });
+			// what was moved below the plot comes back up, and moves the ones above it
+			endRows.reduceRight((leastPlace, endRow) => {
+				endRow.endPlace = Math.max(endRow.endPlace, leastPlace);
+				return endRow.endPlace + END_DISTANCE;
+			}, 0);
+			replaceChildren(endsNode, ...endRows.map(({ sourceRow, seriesKey, endPlace }) => el("span", { style: { "inset-block-end": `${roundPlace(endPlace)}%` } }, el("i", { "data-series": seriesKey }), rowName(sourceRow))));
+		}
 		if (hasBefore) {
 			const beforeKeys = formName === "lines" ? drawnChart.seriesKeys : ["before"], pathsNode = CHART_FORMS.lines.draw({ extentRows: beforeExtents, seriesKeys: beforeKeys, scalePlace, formName: "lines" });
 			pathsNode.classList.add("time-before");
@@ -449,7 +499,7 @@ function drawnChoice(blockData, chartChoice) {
 			const isHidden = hiddenKeys.has(partKeys[partIndex]);
 			hiddenIds[isHidden ? "add" : "delete"](partRows[partIndex].rowId);
 			partButton.setAttribute("aria-pressed", String(!isHidden));
-			partButton.nextElementSibling?.classList.toggle("all", !isHidden && hiddenKeys.size === partKeys.length - 1);
+			partButton.parentNode.querySelector(".show-alone")?.classList.toggle("all", !isHidden && hiddenKeys.size === partKeys.length - 1);
 		});
 		showParts();
 	};
@@ -482,25 +532,40 @@ function drawnChoice(blockData, chartChoice) {
 			}
 		}, el("i", { "data-series": partKey }), rowName(partRow), (isTrend || isAdded) && el("b"), isPie && el("small"));
 	}) : [];
+	const endsNode = formName === "lines" && sourceRows.length > 1 && sourceRows.length <= MOST_ENDS && el("chart-ends", { "aria-hidden": "true" });
+	const headsNode = factNames.length > 0 && el("li", { class: "legend-heads", "aria-hidden": "true" }, el("span", { class: `part-fact ${isLatest ? "latest" : "total"}` }), ...factNames.map((factName) => el("span", { class: `part-fact ${factName}` })));
 	const beforeNode = hasBefore && el("li", { class: "before-entry" });
-	const legendNode = (legendButtons.length > 0 || hasBefore) && el("chart-legend", null, el("ul", null, ...legendButtons.map((partButton, partIndex) => el("li", null, partButton, partKeys.length > 1 && el("button", { type: "button", class: "show-alone", onClick({ currentTarget: aloneButton }) {
+	/** Keeps a source among the named ones, or lets it go. Past the limit the one that was pinned first goes. */
+	const pinButton = (rowId, isPinned) => el("button", { type: "button", class: "pin-source", "aria-pressed": String(isPinned), onClick() {
+		chartChoice.pinnedSources = isPinned ? pinnedSources.filter((pinnedId) => pinnedId !== rowId) : [...pinnedSources, rowId].slice(-mostNamed);
+		drawAgain();
+	} });
+	const legendNode = (legendButtons.length > 0 || hasBefore) && el("chart-legend", { style: { "--lt-facts": factNames.length } }, el("ul", null, headsNode, ...legendButtons.map((partButton, partIndex) => el("li", null, partButton, ...factNames.map((factName) => el("span", { class: `part-fact ${factName}` })), partKeys.length > 1 && el("button", { type: "button", class: "show-alone", onClick({ currentTarget: aloneButton }) {
 		const wasAlone = aloneButton.matches(".all");
 		hiddenKeys.clear();
 		wasAlone || partKeys.forEach((partKey, keyIndex) => keyIndex === partIndex || hiddenKeys.add(partKey));
 		showHidden();
-	} }))), beforeNode));
+	} }), !blockData.isFixed && !isByCategory && pinnedSources.includes(partRows[partIndex].rowId) && pinButton(partRows[partIndex].rowId, true))), beforeNode));
 	const restFills = [];
 	/** What a rest is made of, built when a person opens it. */
-	const restNode = ({ isRest, memberRows, rowCount }) => {
+	const restNode = (restRow) => {
+		const { isRest, isAll, memberRows, rowCount } = restRow, canPin = !blockData.isFixed && restRow === sourceRows.at(-1);
 		if (!isRest || memberRows.length === 0) {
 			return null;
 		}
-		const listNode = el("ul"), fillList = () => replaceChildren(listNode, ...[...memberRows.slice(0, MOST_MEMBERS), ...rowCount > MOST_MEMBERS || rowCount > memberRows.length ? [{ isRest, rowCount: rowCount - Math.min(memberRows.length, MOST_MEMBERS) }] : []].map((memberRow) => {
-			const memberFigure = memberRow.isRest ? null : isTrend ? stretchFigure(memberRow, firstShown, lastShown) : memberRow.rowTotal;
-			return el("li", null, rowName(memberRow), memberFigure !== null && el("b", null, figureNode(memberFigure)));
-		}));
+		const listNode = el("ul"), noneNode = el("p", { class: "find-none", hidden: true }), findNode = memberRows.length > FEW_MEMBERS && el("input", { type: "search", onInput: () => fillList() });
+		const fillList = () => {
+			const findText = findNode ? findNode.value.trim().toLowerCase() : "", foundRows = findText ? memberRows.filter(({ shownName, rowId }) => String(shownName ?? rowId).toLowerCase().includes(findText)) : memberRows;
+			// what the service left out has no name to be found by
+			const uncounted = (findText ? foundRows.length : rowCount) - Math.min(foundRows.length, MOST_MEMBERS);
+			noneNode.hidden = foundRows.length > 0;
+			replaceChildren(listNode, ...[...foundRows.slice(0, MOST_MEMBERS), ...uncounted > 0 ? [{ isRest, rowCount: uncounted }] : []].map((memberRow) => {
+				const memberFigure = memberRow.isRest ? null : isTrend ? stretchFigure(memberRow, firstShown, lastShown) : memberRow.rowTotal;
+				return el("li", null, rowName(memberRow), memberFigure !== null && el("b", null, figureNode(memberFigure)), canPin && !memberRow.isRest && pinButton(memberRow.rowId, false));
+			}));
+		};
 		restFills.push(() => listNode.firstChild && fillList());
-		return el("details", { class: "rest-members", onToggle: () => listNode.firstChild || fillList() }, el("summary", null, rowName({ isRest, rowCount })), listNode);
+		return el("details", { class: "rest-members", onToggle: () => listNode.firstChild || fillList() }, el("summary", null, rowName({ isRest, isAll, rowCount })), findNode && el("label", { class: "find-member" }, el("search-field", { "data-i": "search" }, findNode, clearNode(findNode))), listNode, noneNode);
 	};
 	showHidden();
 	/** Points at the bucket of an ID here and in the other charts, with nothing read aloud. */
@@ -514,7 +579,7 @@ function drawnChoice(blockData, chartChoice) {
 		// lying bars say their figures as a table does
 		!isLying && sentenceNode,
 		...isPie ? [el("chart-pie", null, placeNode, legendNode), restNode(partRows.at(-1))] : [
-			isLying ? placeNode : el("chart-frame", null, scaleNode, linesNode, placeNode, marksNode),
+			isLying ? placeNode : el("chart-frame", null, scaleNode, linesNode, placeNode, endsNode, marksNode),
 			restNode(bucketRows.at(-1)), legendNode, restNode(sourceRows.at(-1))
 		]
 	] };
@@ -522,7 +587,7 @@ function drawnChoice(blockData, chartChoice) {
 
 /** The chart under the ways to look at it. What a service sent wrong stands in its place, and the blocks around it stay. */
 export function chartNodes(givenData, blockPath, blockTools) {
-	const chartChoice = CHOICE_BY_CHART.get(givenData.id) ?? { hiddenSources: new Set(), hiddenCategories: new Set(), stretchEnds: null }, bodyNode = el("chart-body");
+	const chartChoice = CHOICE_BY_CHART.get(givenData.id) ?? { hiddenSources: new Set(), hiddenCategories: new Set(), pinnedSources: null, stretchEnds: null }, bodyNode = el("chart-body");
 	if (givenData.id !== undefined && !CHOICE_BY_CHART.has(givenData.id)) {
 		CHOICE_BY_CHART.set(givenData.id, chartChoice);
 		CHOICE_BY_CHART.size > MOST_REMEMBERED && CHOICE_BY_CHART.delete(CHOICE_BY_CHART.keys().next().value);
@@ -535,7 +600,7 @@ export function chartNodes(givenData, blockPath, blockTools) {
 	} });
 	const showDrawn = () => {
 		try {
-			drawnNow = drawnChoice(blockData, chartChoice);
+			drawnNow = drawnChoice(blockData, chartChoice, () => bodyNode.mltUpdate(blockData));
 		} catch (chartError) {
 			drawnNow = { offeredWays: [], shownNodes: [el("p", { role: "alert" }, chartError.message)] };
 		}
@@ -563,7 +628,7 @@ export function chartNodes(givenData, blockPath, blockTools) {
 	waysNode.mltInput = ({ chart: askedPath, drawAs: askedWay = drawnNow.shownWay, isPartOfWhole: isShareAsked = askedShare() }) => askedPath === blockPath && drawnNow.offeredWays.includes(askedWay) ? chooseWay(askedWay, isShareAsked) : undefined;
 	/** Draws newer figures in the same place. What is pointed at, opened, scrolled or has the focus stays so. */
 	bodyNode.mltUpdate = (nextData) => {
-		const pointedRow = drawnNow.pointedRow?.(), openList = [...bodyNode.querySelectorAll("details")].map(({ open: isOpen }) => isOpen), { scrollTop: tableTop, scrollLeft: tableLeft } = bodyNode.querySelector("bars-table") ?? {};
+		const pointedRow = drawnNow.pointedRow?.(), openList = [...bodyNode.querySelectorAll("details")].map(({ open: isOpen }) => isOpen), { scrollTop: tableTop, scrollLeft: tableLeft } = bodyNode.querySelector("bars-table") ?? {}, findTexts = [...bodyNode.querySelectorAll("details input")].map(({ value: findText }) => findText);
 		const { activeElement: focusedNode } = bodyNode.getRootNode(), isInside = bodyNode.contains(focusedNode);
 		const seriesOf = (partNode) => partNode?.querySelector("[data-series]")?.dataset.series, focusedPart = isInside ? seriesOf(focusedNode.closest("li")) : undefined, focusedPath = isInside && [focusedNode.localName, ...focusedNode.classList[0] ? [CSS.escape(focusedNode.classList[0])] : []].join(".");
 		drawnNow.letGo?.();
@@ -572,8 +637,14 @@ export function chartNodes(givenData, blockPath, blockTools) {
 		showDrawn();
 		pointedRow === undefined || drawnNow.pointAgain?.(pointedRow);
 		bodyNode.querySelectorAll("details").forEach((detailNode, detailIndex) => { detailNode.open = openList[detailIndex] === true; });
+		bodyNode.querySelectorAll("details input").forEach((findNode, findIndex) => {
+			if (findTexts[findIndex]) {
+				findNode.value = findTexts[findIndex];
+				findNode.dispatchEvent(new Event("input", { bubbles: true }));
+			}
+		});
 		tableTop === undefined || bodyNode.querySelector("bars-table")?.scrollTo(tableLeft, tableTop);
-		isInside && [...bodyNode.querySelectorAll(focusedPath)].find((nextNode) => seriesOf(nextNode.closest("li")) === focusedPart)?.focus({ preventScroll: true });
+		isInside && ([...bodyNode.querySelectorAll(focusedPath)].find((nextNode) => seriesOf(nextNode.closest("li")) === focusedPart) ?? bodyNode.querySelector("summary, .show-part, [tabindex]"))?.focus({ preventScroll: true });
 	};
 	showDrawn();
 	return [!givenData.isFixed && waysNode, bodyNode];

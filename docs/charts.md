@@ -53,6 +53,9 @@ blockNode({
 ## What all of them share
 
 - Two sources or more have a legend, with the total of each. Over time a measure that does not always add up has its latest figure there.
+- Where a page has room, the legend is a small table. Over time it has the latest, the least, the average and the greatest figure of each source, and by category its share. They count the time that is shown. A last bucket that is not over is no least and in no average, and a ratio has no average, as nobody can compute it from the parts.
+- Up to four lines have their names at their ends.
+- Over time the sources of lines and bars stand by their latest figure, as the lines end. Any other form has the greatest first.
 - **A source keeps its colour.** It gets its colour when a chart of the page first names it, and keeps it when the ranking changes and in every other chart. Where two sources of one colour meet in one chart, the later one in the ranking takes a free colour there.
 - The same figures stand in a table, which is one of the ways to look.
 - For a person who hears the page, a chart has a sentence that nobody sees: the greatest source, the highest bucket and the lowest, each with its figure. It follows what is hidden and chosen. Lying bars have none, as they are a table.
@@ -112,12 +115,12 @@ A row of buttons above the chart has the ways that fit its data. `drawAs` and `i
 
 ## The table
 
-- It has a row for each bucket and a column for each source, whatever is hidden.
+- It has a row for each bucket, and a column for each of six sources and the rest, whatever is hidden.
 - The last column is all sources together: "Total" where they are added, and "All together" for the `overallValues` of a ratio.
 - The last row is the sum of each column, for an amount over time and for whatever is added over categories.
 - The heads and the sums stay in sight while the rows scroll.
 - With a stretch of time chosen, the sums count that stretch, and the other rows step back.
-- "Copy as CSV" copies the same rows with plain figures: a point before the decimals, no unit, and nothing where the figure is not known. A moment stands as the service sent it, with its time zone. A name that a spreadsheet would run as a formula gets an apostrophe before it.
+- "Copy as CSV" copies the same rows, with a column for every source that was sent, as plain figures: a point before the decimals, no unit, and nothing where the figure is not known. A moment stands as the service sent it, with its time zone. A name that a spreadsheet would run as a formula gets an apostrophe before it.
 
 ## The sizes
 
@@ -193,6 +196,8 @@ A chart over time draws a part of its time alone, when a person chooses it.
 - The rest opens below the legend into its members, each with its figure. The rest of the categories opens below the bars.
 - It lists the first hundred members that the service sent. A last line counts the others.
 - A rest of which no member was sent has nothing to open.
+- With more than ten members a search finds one by a part of its name.
+- "Pin" beside a source names it with the others, in the place of the least of them. "Unpin" in the legend lets it go. A service begins with `pinnedSources`, a list of IDs. With `isFixed` there are no such buttons.
 
 ## Two types
 
@@ -219,7 +224,10 @@ A bucket is one place on the axis, and the buckets decide the type. A chart has 
 
 ## Who is named
 
-- `maxNamed` sources are named, 9 where nothing is said. The block names 9 at most, as there are nine colours. All others stand as one rest, which is always the last row.
+- `maxNamed` sources are named, 9 where nothing is said. The block names 9 at most, as there are nine colours, and 6 where bars stand side by side. All others stand as one rest, which is always the last row.
+- A source too small to be seen joins the rest, though there is room: below a twenty-fifth of the greatest one, and of the whole in a pie or in areas. One small source alone keeps its name. `smallAgainst` is `greatest` or `whole`, for `chartFigures` alone.
+- Where nobody is left to name, the grey one is called "All".
+- The sources of `pinnedSources` are named first. With `maxNamed: Infinity` everyone is named, and nobody is too small.
 - `rankBy` is `sum` or `latest`, over the whole chart and never bucket by bucket. A measure that always adds up goes by its sum. Any other goes by its latest figure over time, and a source that has none stands after those that have one. `latest` needs moments, and `sum` needs a measure that is added over the buckets.
 - A measure that never adds up has nothing to rank by over several categories, so its sources stay in the order given.
 - `categoryOrder` is `asGiven`, or `greatestFirst`. Only with `greatestFirst` does `maxNamed` hold for categories too. A category with no figures keeps its place.
