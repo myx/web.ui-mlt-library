@@ -165,6 +165,26 @@ const testCases = {
 		}
 	},
 
+	async "a phone number takes the groups of its country while it is typed, and is sent without them"() {
+		const { fieldForm, inputNodes: [inputNode], readField } = drawField({ kind: "phone", isGrouped: true }, "+37255512345");
+		assertEqual([inputNode.value, readField(), inputNode.type], ["+372 5551 2345", "+37255512345", "tel"], "at the start");
+		for (const [typedText, shownNumber, sentNumber] of [["+1 (202) 555-01.23", "+1 202 555 0123", "+12025550123"], ["+79161234567", "+7 916 123 45 67", "+79161234567"], ["+33612345678", "+33 6 12 34 56 78", "+33612345678"], ["+3", "+3", "+3"], ["+37", "+37", "+37"], ["+372", "+372", "+372"], ["+3725", "+372 5", "+3725"], ["+999123456", "+999 123 456", "+999123456"], ["5551234", "555 123 4", "5551234"], ["12+34", "123 4", "1234"], ["", "", null]]) {
+			typeInto(inputNode, typedText);
+			assertEqual([inputNode.value, readField()], [shownNumber, sentNumber], `'${typedText}'`);
+		}
+		typeInto(inputNode, "+3725551234");
+		inputNode.value = "+372 95551 234";
+		inputNode.setSelectionRange(6, 6);
+		inputNode.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+		assertEqual([inputNode.value, inputNode.selectionStart], ["+372 9555 1234", 6], "the caret stays behind the digit just typed");
+		typeInto(inputNode, "+1");
+		assertEqual(await faultWord(fieldForm), "wrong", "too short");
+		const typedAsIs = drawField({ kind: "phone" }, "+372 (5) 12.34-56");
+		assertEqual([typedAsIs.inputNodes[0].value, typedAsIs.readField()], ["+372 (5) 12.34-56", "+372 (5) 12.34-56"], "without the word nothing is changed");
+		const shownLink = valueNode("+37255512345", { kind: "phone", isGrouped: true });
+		assertEqual([shownLink.textContent, shownLink.getAttribute("href"), valueNode("+37255512345", { kind: "phone" }).textContent], ["+372 5551 2345", "tel:+37255512345", "+37255512345"], "in a view");
+	},
+
 	async "a week has its hours day by day, typed as rows"() {
 		const { fieldForm, sentValues, readField } = drawField({ kind: "week" }, [{ day: 1, from: "08:00", to: "12:00" }, { day: 7, from: "22:00", to: "06:00" }]);
 		const dayNodes = [...fieldForm.node.querySelectorAll("form-week > week-day")];
@@ -228,6 +248,37 @@ const testCases = {
 		const readOnlyBar = drawField({ kind: "week", readOnly: true }, [{ day: 1, from: "08:00", to: "12:00" }]).fieldForm.node.querySelector("week-bar"), readOnlyPress = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 });
 		readOnlyBar.dispatchEvent(readOnlyPress);
 		assertEqual([readOnlyPress.defaultPrevented, readOnlyBar.children.length], [false, 1], "one that is only read");
+	},
+
+	"the hours of one day are taken for others, in place of theirs, and told once"() {
+		const { fieldForm, readField } = drawField({ kind: "week" }, [{ day: 1, from: "08:00", to: "12:00" }, { day: 1, from: "22:00", to: "06:00" }, { day: 2, from: "01:00", to: "02:00" }]);
+		const weekNode = fieldForm.node.querySelector("form-week"), dayNodes = [...weekNode.querySelectorAll("week-day")], copyButtons = dayNodes.map((dayNode) => dayNode.querySelector(".button-other-days"));
+		const openPanels = () => document.querySelectorAll("drop-panel:not([inert])"), hoursNow = () => readField().map(({ day: dayNumber, from: startClock, to: endClock }) => `${dayNumber} ${startClock}-${endClock}`).join();
+		assertEqual(copyButtons.map((copyButton) => copyButton.checkVisibility()), [true, true, false, false, false, false, false], "only a day with hours has the button");
+		let toldCount = 0;
+		weekNode.addEventListener("input", () => { toldCount += 1; });
+		copyButtons[0].click();
+		const [panelNode] = openPanels(), dayBoxes = [...panelNode.querySelectorAll("input[type=checkbox]")];
+		assertEqual([copyButtons[0].getAttribute("aria-expanded"), dayBoxes.map((dayBox) => dayBox.closest("label").textContent)], ["true", ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]], "the other days");
+		dayBoxes[0].click();
+		dayBoxes[3].click();
+		assertEqual([toldCount, hoursNow()], [0, "1 08:00-12:00,1 22:00-06:00,2 01:00-02:00"], "a choice alone changes nothing");
+		panelNode.querySelector("button").click();
+		assertEqual([hoursNow(), toldCount, openPanels().length], ["1 08:00-12:00,1 22:00-06:00,2 08:00-12:00,2 22:00-06:00,5 08:00-12:00,5 22:00-06:00", 1, 0], "taken");
+		assertEqual([copyButtons[4].checkVisibility(), dayNodes[4].querySelectorAll("week-bar > i").length, document.activeElement === copyButtons[0]], [true, 2, true], "the bar and the button of the day follow");
+		copyButtons[0].click();
+		openPanels()[0].querySelector("button").click();
+		assertEqual(toldCount, 1, "with no day chosen nothing is told");
+		dayNodes[1].querySelectorAll(".button-remove").forEach((removeButton) => removeButton.click());
+		assertEqual(copyButtons[1].checkVisibility(), false, "with its hours the button goes");
+		dayNodes[2].querySelector(".button-add").click();
+		typeInto(dayNodes[2].querySelector("input"), "07:00");
+		assertEqual(copyButtons[2].checkVisibility(), false, "half a span is no hours yet");
+		assertEqual(drawField({ kind: "week", readOnly: true }, [{ day: 1, from: "08:00", to: "12:00" }]).fieldForm.node.querySelector(".button-other-days").checkVisibility(), false, "one that is only read has none");
+		const { fieldForm: screenForm } = drawField({ kind: "week" }, [{ day: 1, from: "08:00", to: "12:00" }]), screenNode = testStage.appendChild(el("screen", null, screenForm.node));
+		screenNode.querySelector(".button-other-days").click();
+		const screenBox = screenNode.querySelector(":scope > drop-panel input");
+		assertEqual([getComputedStyle(screenBox).appearance, screenBox.offsetWidth > 8], ["auto", true], "on a screen the panel stands outside the form, and its boxes are drawn");
 	},
 
 	"a week is read as bars, and hours past midnight go on in the next day"() {

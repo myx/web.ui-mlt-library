@@ -398,7 +398,10 @@ A row is `{ id, cells, isMarked, command, argument }`. `id` is a text, and `cell
 | `menuNode(row)` | The menu of a row, or nothing |
 | `command` | Its name on the bus, for the order and the filters, see "The bus" in [elements.md](elements.md) |
 | `actNodes(rows)` | What can be done with the picked rows. With it each row has a box to pick it |
+| `hasNumbers` | Each row has the number of its place, which follows the order and the filters |
 
+- A column may have an `icon` beside its name. Columns side by side with the same `group` stand under one common head of that name.
+- A column with `kind: "command"` and `actNode(row)` holds one act of the row, such as a button. It answers nothing where the row has none. The button that opens a row stands in the first column with a value.
 - **With every row at hand the table orders and filters by itself.** Where the service said `hasMore`, it asks the service for each order, filter and next page. The rows stand until the answer, and only the newest answer counts. A text is asked for once the typing rests.
 - A row with no value in the ordered column stands last, in both directions.
 - `filters` has the ID of an option or the typed text, by the name of the column.

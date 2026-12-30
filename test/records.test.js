@@ -207,6 +207,43 @@ const testCases = {
 		assertEqual([hostNode.querySelectorAll("tbody > tr")[1] === secondRow, hostNode.querySelectorAll("tbody > tr")[0] === firstRow, shownWho(hostNode)[0]], [true, false, "Eve"], "after a change");
 	},
 
+	"a row has the number of its place, which follows the order and the filter"() {
+		const { hostNode, recordTable } = drawTable({ hasNumbers: true }), shownNumbers = () => [...hostNode.querySelectorAll("tbody > tr:not([inert])")].map((rowNode) => `${rowNode.querySelector(".row-number").textContent}${rowNode.dataset.row}`).join();
+		recordTable.show(LOG_ROWS);
+		assertEqual([shownNumbers(), hostNode.querySelectorAll("thead > tr > *").length], ["1a,2b,3c", LOG_COLUMNS.length + 1], "at first");
+		headButton(hostNode, "Who").click();
+		assertEqual([shownNumbers(), hostNode.querySelector("th[aria-sort]").textContent], ["1b,2c,3a", "Who"], "ordered");
+		typeInto(hostNode.querySelector("record-filter > select"), "on");
+		assertEqual(shownNumbers(), "1c,2a", "filtered");
+		hostNode.querySelector("tbody").prepend(el("tr", { inert: true }, el("td", { class: "row-number" })));
+		headButton(hostNode, "Who").click();
+		assertEqual(shownNumbers(), "1a,2c", "a row on its way out has no place");
+	},
+
+	"columns stand under a common head, a head has its picture, and the order still finds its own head"() {
+		const { hostNode, recordTable } = drawTable({ actNodes: () => [], menuNode: () => null, hasNumbers: true, columns: [LOG_COLUMNS[0], { ...LOG_COLUMNS[1], group: "Watch", icon: "person" }, { ...LOG_COLUMNS[2], group: "Watch" }, LOG_COLUMNS[3]] });
+		recordTable.show(LOG_ROWS);
+		const [groupLine, headLine] = hostNode.querySelectorAll("thead > tr"), groupNode = groupLine.querySelector("th"), boxOf = (partNode) => partNode.getBoundingClientRect();
+		assertEqual([groupLine.querySelectorAll("th").length, groupNode.textContent, groupNode.colSpan, groupNode.scope, [...groupLine.children].reduce((columnCount, cellNode) => columnCount + cellNode.colSpan, 0), headLine.children.length], [1, "Watch", 2, "colgroup", 7, 7], "the common head");
+		assertEqual([Math.abs(boxOf(groupNode).left - boxOf(headLine.children[3]).left) < 1, Math.abs(boxOf(groupNode).right - boxOf(headLine.children[4]).right) < 1], [true, true], "over its columns");
+		const iconNode = headLine.querySelector('[data-icon="person"]');
+		assertEqual([iconNode.textContent, parseFloat(getComputedStyle(iconNode, "::before").width) > 8], ["Who", true], "the picture");
+		headButton(hostNode, "Who").click();
+		assertEqual([shownWho(hostNode), hostNode.querySelector("th[aria-sort]").textContent], [["ada", "Bert", "Zoe"], "Who"], "the order");
+		assertEqual(drawTable().hostNode.querySelectorAll("thead > tr").length, 1, "with no common head there is one line");
+	},
+
+	"one act of a row stands in a column of its own, and never inside the button that opens the row"() {
+		const { hostNode, recordTable } = drawTable({ actNodes: () => [], columns: [{ name: "light", kind: "command", label: "Light", actNode: ({ id, cells }) => cells.state === "off" && mlt.buttonNode("run", "light-lamp", { argument: id }) }, ...LOG_COLUMNS] });
+		recordTable.show(LOG_ROWS.map((rowData) => ({ ...rowData, command: "open", argument: rowData.id })));
+		assertEqual([...hostNode.querySelectorAll('td[data-kind="command"]')].map((cellNode) => [...cellNode.querySelectorAll("button")].map((buttonNode) => `${buttonNode.getAttribute("mlt-click")}:${buttonNode.dataset.arg}`).join()), ["", "light-lamp:b", ""], "the acts");
+		assertEqual([hostNode.querySelectorAll("button button").length, [...hostNode.querySelectorAll('[mlt-click="open"]')].map((buttonNode) => buttonNode.textContent), hostNode.querySelector(".row-pick > input").getAttribute("aria-label")], [0, ["May 4, 2026", "May 5, 2026", "May 6, 2026"], "May 4, 2026"], "the first value opens the row");
+		const actButton = hostNode.querySelector('td[data-kind="command"] > button');
+		assertEqual([getComputedStyle(actButton).textDecorationLine, actButton.offsetHeight >= 24], ["none", true], "it looks like a button");
+		Object.assign(hostNode.style, { containerName: "plane", containerType: "inline-size", inlineSize: "320px" });
+		assertEqual([...hostNode.querySelectorAll('td[data-kind="command"]')].map((cellNode) => cellNode.checkVisibility()), [false, true, false], "on a phone a row with no act has no line for it");
+	},
+
 	"on a phone a row is a card with the name of each value, the order has its own choice, and nothing runs out sideways"() {
 		const { hostNode, recordTable } = drawTable({ order: { by: "at", isDown: false }, actNodes: () => [] }), orderBar = hostNode.querySelector("record-order");
 		recordTable.show(LOG_ROWS);

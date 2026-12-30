@@ -173,7 +173,7 @@ A screen with `isKept = true` is a window. It stays in the page, out of sight, w
 
 ### The connection
 
-`plane.showConnection(word)` puts the word on the plane as `data-net`. While it is `offline` or `connecting`, a line over the head says so, with a button that raises `retry`. The line stays away while the screen of that state is open.
+`plane.showConnection(word)` puts the word on the plane as `data-net`. While it is `offline` or `connecting`, a line at the foot of the screen says so, with a button that raises `retry`. The screen ends above the line, so nothing is covered, and the head keeps its place and its buttons. The line stays away while the screen of that state is open.
 
 ### A menu for a tester
 

@@ -26,13 +26,13 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `period` | With `isTyped`, seconds or `null`, typed in its `units`. Without it, see `link` |
 | `passcode` | A code for one use, as a text of figures, or `null` |
 | `network` | An address of the net with its mask, such as `192.0.2.0/24` or `2001:db8::/32`, or `null` |
-| `week` | A list of `{ day, from, to }`, the days from 1 for Monday, and `[]` where empty. Hours that end at or before their beginning go on in the next day, and `00:00` to `00:00` is a whole day. They are typed as rows, or drawn along the bar of a day by quarters of an hour. Drawn hours that meet others become one with them |
+| `week` | A list of `{ day, from, to }`, the days from 1 for Monday, and `[]` where empty. Hours that end at or before their beginning go on in the next day, and `00:00` to `00:00` is a whole day. They are typed as rows, or drawn along the bar of a day by quarters of an hour. Drawn hours that meet others become one with them. The button of a day that has hours takes them for other days, in place of theirs |
 | `month` | A month alone as `YYYY-MM`, or `null` |
 | `span` | `{ from, to }`, or `null` with neither. Both ends are values of the kind `of`, and the second is never before the first |
 | `day` | A date alone as `YYYY-MM-DD`, or `null`. No time zone shifts it |
 | `clock` | A time of day alone as `HH:MM`, or `null` |
 | `mail` | An address with one `@`, a text on both sides of it and no space, or `null` |
-| `phone` | Digits, spaces, `+`, `-`, `.`, `(`, `)`, with three digits at least, or `null` |
+| `phone` | Digits, spaces, `+`, `-`, `.`, `(`, `)`, with three digits at least, or `null`. With `isGrouped` the number stands in groups while it is typed, and is sent as its digits after a `+`. The groups are those of the mobile numbers of its country, known by the code after the `+`. A number with no `+` or of another code has groups of three |
 | `flag` | `true` or `false`. With `isOpen`, `true`, `false` or `null`, picked by radios with the classes `option-yes` and `option-no`. With `hasEnd` it may end by itself: then it is `{ until }`, a moment in UTC, in place of `true` |
 | `map` | A record of texts by name, `{}` where empty. It is typed as rows of a name and a value, whose labels have the classes `label-mapName` and `label-mapValue`. A row with neither is left out. The second of two equal names, and a value with no name, are wrong |
 | `choice`, `record` | The `id` as a text, or `null`. `radio`, `tabs` and `search` that are not `required` have a first option "None", the class `option-none` |

@@ -27,7 +27,7 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 | `text` with a `format` | A text | In its groups, see "A text in groups" in [fields.md](fields.md) |
 | `moment` | `{ time }` or a number, in seconds since 1970, or a text in UTC | Date and time where the person is |
 | `flag` | `true` or `false` | A box, checked or not, that cannot be changed. With `isOpen`, `null` is the words "Not answered" |
-| `mail`, `phone` | A text | A link that writes to it or calls it |
+| `mail`, `phone` | A text | A link that writes to it or calls it. A `phone` with `isGrouped` stands in the groups of its country |
 | `map` | A record of texts | The names with their values |
 | `choice`, `record` | The `id` of an option | Its name, or the `id` where no option has it |
 | `several`, `list` | A list | The names or values, with commas |

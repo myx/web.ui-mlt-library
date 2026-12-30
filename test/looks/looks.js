@@ -63,7 +63,7 @@ const SAMPLES = [
 	["A thin bar that scrolls", () => screenNode("", el("div", { class: "-ui-scrollable", style: { "block-size": "9rem" } }, Array.from({ length: 20 }, (emptySlot, lineIndex) => el("p", null, `Line ${lineIndex + 1}`))))],
 	["Fields that are typed in groups and in parts", () => {
 		const typedForm = new Form({ id: "typed", fields: [
-			{ name: "licence", kind: "text", label: "Licence", value: "AB12CD34", format: { groups: [4], separator: "-", isUpper: true } }, { name: "code", kind: "passcode", label: "Code" },
+			{ name: "licence", kind: "text", label: "Licence", value: "AB12CD34", format: { groups: [4], separator: "-", isUpper: true } }, { name: "code", kind: "passcode", label: "Code" }, { name: "call", kind: "phone", label: "Call", isGrouped: true, value: "+37255512345" },
 			{ name: "stay", kind: "span", label: "Stay", value: { from: "2026-05-04", to: "2026-05-02" } }, { name: "since", kind: "month", label: "Since", value: "2026-05" },
 			{ name: "wait", kind: "period", isTyped: true, label: "Wait", value: 5400 }, { name: "price", kind: "money", label: "Price", currencies: ["NZD", "EUR"], value: { amount: 12.5, currency: "EUR" } },
 			{ name: "part", kind: "percent", label: "Part", value: 12.5 }, { name: "network", kind: "network", label: "Network", value: "192.0.2.0/24" }] }, { send: async () => {} });
@@ -77,6 +77,9 @@ const SAMPLES = [
 	}],
 	["A small line over time in a panel", () => screenNode("", panelNode({ id: "light", title: "Hours of light", moment: new Date(Date.now() - 60000).toISOString() }, blockNode({ kind: "line", label: "Hours of light", measure: { kind: "number", unit: "h" },
 		points: Array.from({ length: 21 }, (emptySlot, dayIndex) => ({ moment: `2026-05-${String(dayIndex + 1).padStart(2, "0")}`, value: dayIndex === 8 || dayIndex === 10 ? null : 4 + dayIndex * 5 % 7 })) }, "line", {})))],
+	["Two texts compared", () => screenNode("", blockNode({ kind: "compare", title: "What the plan changes", beforeName: "Running now", afterName: "Planned", around: 2,
+		before: ["name: lamp-service", "place: hall", "ports:", "  - 443", "  - 80", "lamps: 4", "scenes:", "  evening: warm", "  morning: bright", "  night: off", "log: short", "retry: 3"].join("\n"),
+		after: ["name: lamp-service", "place: hall", "ports:", "  - 8443", "lamps: 4", "scenes:", "  evening: warm", "  morning: bright", "  night: off", "log: short", "retry: 5", "owner: the house of the northern garden"].join("\n") }, 0, {}))],
 	["Bars by day, stacked by a second choice", () => screenNode("", blockNode({ kind: "day-bars", label: "Hours of light", measure: { kind: "number", unit: "h" },
 		groupings: [{ name: "room", label: "By room" }, { name: "keeper", label: "By keeper" }],
 		rows: Array.from({ length: 84 }, (emptySlot, rowIndex) => ({ day: `2026-05-${String(1 + Math.floor(rowIndex / 4)).padStart(2, "0")}`, room: ["Hall", "Yard", "Roof", "Gate"][rowIndex % 4], keeper: ["Ada", "Bo", "Cy"][rowIndex % 3], value: rowIndex % 28 > 23 ? 0 : 1 + rowIndex * 7 % 5 })) }, "bars", {}))],
@@ -112,8 +115,8 @@ const SAMPLES = [
 	}],
 	["A table of records, with two picked and one marked", () => {
 		const hostNode = el("div", { style: { padding: "1em" } }), recordTable = new RecordTable(hostNode, {
-			label: "Lamp log", order: { by: "at", isDown: true }, readPage: () => new Promise(() => {}), menuNode: () => buttonNode("menu"), actNodes: () => [buttonNode("remove", "remove", { look: "command" })],
-			columns: [{ name: "at", kind: "day", label: "Day", canSort: true }, { name: "who", label: "Who", canSort: true, canFilter: true }, { name: "state", kind: "choice", label: "State", options: [{ id: "on", name: "Lit" }, { id: "off", name: "Dark" }], canFilter: true }, { name: "hours", kind: "number", label: "Hours", canSort: true }, { name: "week", kind: "line", label: "By day", measure: { kind: "number" }, canSort: true }]
+			label: "Lamp log", hasNumbers: true, order: { by: "at", isDown: true }, readPage: () => new Promise(() => {}), menuNode: () => buttonNode("menu"), actNodes: () => [buttonNode("remove", "remove", { look: "command" })],
+			columns: [{ name: "at", kind: "day", label: "Day", canSort: true }, { name: "who", label: "Who", icon: "person", canSort: true, canFilter: true }, { name: "state", kind: "choice", label: "State", options: [{ id: "on", name: "Lit" }, { id: "off", name: "Dark" }], canFilter: true }, { name: "hours", kind: "number", label: "Hours", group: "Light", canSort: true }, { name: "week", kind: "line", label: "By day", group: "Light", measure: { kind: "number" }, canSort: true }, { name: "light", kind: "command", label: "Light it", actNode: ({ cells }) => cells.state === "off" && el("button", { type: "button" }, "Light it") }]
 		});
 		recordTable.show([["a", "2026-05-06", "Bert", "on", 4, [1, 3, 2, 6, 5, 8, 4]], ["b", "2026-05-05", "Ada", "off", 12.5, [9, 7, null, null, 4, 10, 12.5]], ["c", "2026-05-04", "Zoe", "on", 9, [9]], ["d", "2026-05-03", "Eve", "off", 7, []]].map(([rowId, dayText, personName, stateId, hourCount, dayAmounts]) => ({ id: rowId, cells: { at: dayText, who: personName, state: stateId, hours: hourCount, week: dayAmounts.map((dayAmount, dayIndex) => ({ moment: `2026-05-0${dayIndex + 1}`, value: dayAmount })) }, isMarked: rowId === "c", command: "open" })), { hasMore: true, total: 340 });
 		[...hostNode.querySelectorAll(".row-pick > input")].slice(0, 2).forEach((pickBox) => { pickBox.checked = true; pickBox.dispatchEvent(new Event("change")); });

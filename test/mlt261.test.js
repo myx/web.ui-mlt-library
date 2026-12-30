@@ -229,6 +229,7 @@ const testCases = {
 		const headNode = el("header-side"), boxNode = el("view-commands"), menuNode = el("context-body");
 		testPlane.element.append(el("screen-head", null, headNode), boxNode, menuNode);
 		new MenuStack(menuNode).show(() => [{ id: "hall", hasNoHead: true, blocks: [commandEntries(hallSubject)] }]);
+		assertEqual([menuNode.querySelectorAll(".menu-break-lamp menu-asks").length, [...menuNode.querySelectorAll("menu-label")].filter((labelNode) => labelNode.textContent === "").length].join(), "1,0", "a label always has its text, and a word of the stylesheet is none");
 		for (const [placeName, placeNode] of [["a menu", menuNode], ["a box", boxNode], ["a head", headNode]]) {
 			placeNode === menuNode || placeNode.append(...commandButtons(hallSubject));
 			raisedCommands.length = 0;

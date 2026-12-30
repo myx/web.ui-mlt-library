@@ -36,7 +36,7 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `message` | `text`, `level`, `icon`, `reason`, `code`, `detail`, `isFolded` | The same, and it has the role `status`, so a screen reader says it by itself. `reason` is the short name of what happened, and `code` the one to look up. `detail` is a text or a block. It is folded with `isFolded`, and a long text by itself unless `isFolded` is `false` |
 | `markdown` | `text`, `hasContents`, `findLabel` | A formatted text, see below |
 | `record` | `fields`, `values` | Names and values side by side. A field is a pair of name and value, or a declaration, see below |
-| `table` | `rows`, `columns` | A column is a name or a declaration. A row is a list of values, or `{ cells, menu }`. `cells` is a list, or a record by the names of the columns |
+| `table` | `rows`, `columns`, `hasNumbers` | A column is a name or a declaration, which may have an `icon` and a `group`, the common head of columns side by side. A row is a list of values, or `{ cells, menu }`. `cells` is a list, or a record by the names of the columns. With the kind `command` a cell is an item as in a menu, or nothing. `hasNumbers` counts the rows |
 | `menu` | `items`, each with a `name`, and `isMore` | A row of buttons. Those with `isMore` stand under "More" |
 | `form` | `name`, `isFolded` and what the application reads | A form that folds. With no `name` it does not |
 | `select` | `options` of `name`, `block`, `isOpen` | Several offers, of which a person opens one. A browser older than 2024 may leave two open |
@@ -47,6 +47,7 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `list` | `items`, `isNumbered` | A list, plain or numbered. An item is a value or a block |
 | `card` | `item`, `menu`, `fields`, `values`, `pages` | One person or thing whole: a head, a row of buttons, facts and tabs, see below |
 | `day-bars` | `rows`, `groupings`, `measure`, `label` | Amounts by day as stacked bars, see below |
+| `compare` | `before`, `after`, `beforeName`, `afterName`, `around` | Two texts line beside line, see below |
 | `line` | `points`, `measure`, `of`, `label` | One measure over time as a small line, see below |
 | `settings` | `items` | Settings with their source and the way back, see below |
 | `calendar` | `label`, `zone`, `view`, `day`, and `entries`, or `address` with `values` | Things at a time, such as schedules and routines, see below |
@@ -173,6 +174,22 @@ blockNode({
 - The legend shows the sum of all days, and the numbers of one day while the pointer is on it or the arrow keys stand on it.
 - Eight things have a colour, by their place among the `options`. With more, the seven largest are shown, the rest stand together as "Other", and a colour may pass to another thing when the numbers change.
 - The same numbers stand below as a table, folded.
+
+## Two texts compared
+
+The kind `compare` shows what a change does to a text, such as a plan beside what runs now.
+
+```js
+{ kind: "compare", title: "What the plan changes", beforeName: "Running now", afterName: "Planned", before: runningText, after: plannedText }
+```
+
+- Lines that are the same stand side by side with their numbers. A line that is gone or new has an empty place on the other side.
+- In a line that changed a little the words that differ are marked. Where less than half of a line is the same, it counts as another line and has no marks.
+- `around` lines that are the same stand about each change, 3 where it is left out. The others fold under a button that says how many they are.
+- With no `before` every line is new, and with no `after` every line is gone. Two equal texts give one sentence that says so.
+- A carriage return is shown as `␍`, because a line that differs by it alone would look the same.
+- With more than 1000 changes between the first and the last one, all that lies between them counts as changed. So two texts with nothing in common do not hold up the page.
+- In a plane under 700 pixels wide the two stand one under the other, and a line that is the same stands there once.
 
 ## Markdown
 

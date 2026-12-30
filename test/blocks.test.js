@@ -45,7 +45,7 @@ const testCases = {
 	"data is never markup, in any kind"() {
 		const badText = "<img src=x onerror=alert(1)>";
 		for (const blockData of [
-			{ kind: "text", title: badText, text: badText }, { kind: "message", text: badText }, { kind: "record", fields: [[badText, badText]] },
+			{ kind: "text", title: badText, text: badText }, { kind: "message", text: badText }, { kind: "record", fields: [[badText, badText]] }, { kind: "compare", before: badText, after: `${badText} 2`, beforeName: badText, afterName: badText },
 			{ kind: "table", columns: [badText], rows: [[badText]] }, { kind: "figures", items: [{ name: badText, value: badText, note: badText }] },
 			{ kind: "chart", items: [{ name: badText, value: 1, label: badText }] }, { kind: "markdown", text: `${badText}\n\n# ${badText}\n\n- ${badText}\n\n> ${badText}\n\n\`\`\`\n${badText}\n\`\`\`` }]) {
 			const drawnNode = drawBlock(blockData);
@@ -101,6 +101,74 @@ const testCases = {
 		await imageNode.decode();
 		const cellNode = imageNode.closest("td"), cellBox = cellNode.getBoundingClientRect(), imageBox = imageNode.getBoundingClientRect();
 		assertEqual([getComputedStyle(cellNode).display, cellNode.scrollWidth <= cellNode.clientWidth, imageBox.width > 100, imageBox.left > cellBox.left + 50, imageBox.right <= cellBox.right + 1], ["flex", true, true, true, true], "the name before it, and nothing over the side");
+	},
+
+	"two texts compared stand line beside line, and a line without its like has an empty place"() {
+		const drawnNode = drawBlock({ kind: "compare", beforeName: "Running", afterName: "Planned", before: "a\nb\nc\nd", after: "a\nB\nc\nx\nd" });
+		assertEqual(textsOf(drawnNode, "th"), ["Running", "Planned"], "the names");
+		assertEqual([...drawnNode.querySelectorAll("tbody tr")].map((rowNode) => [rowNode.dataset.change ?? "", ...textsOf(rowNode, "td")].join("|")), ["|1|a|1|a", "changed|2|b|2|B", "|3|c|3|c", "new|||4|x", "|4|d|5|d"], "the rows");
+		assertEqual([textsOf(drawnNode, "del"), textsOf(drawnNode, "ins")], [["b"], ["B", "x"]], "what is gone and what is new is told to a screen reader");
+	},
+
+	"in a line that changed a little the words that differ are marked, and in one that is another none"() {
+		const drawnNode = drawBlock({ kind: "compare", before: "listen port 443 on the wide side\nalpha one", after: "listen port 8443 on the wide side\nsomething one else" });
+		assertEqual([textsOf(drawnNode, "del mark"), textsOf(drawnNode, "ins mark"), textsOf(drawnNode, "del")], [["443"], ["8443"], ["listen port 443 on the wide side", "alpha one"]], "the marks");
+	},
+
+	"lines that are the same fold, and a press shows them and folds them again"() {
+		const beforeLines = Array.from({ length: 20 }, (emptyLine, lineIndex) => `line ${lineIndex + 1}`), afterLines = beforeLines.with(9, "other");
+		const drawnNode = drawBlock({ kind: "compare", before: beforeLines.join("\n"), after: afterLines.join("\n"), around: 2 }), foldButtons = [...drawnNode.querySelectorAll("button.same-lines")];
+		const shownNumbers = () => [...drawnNode.querySelectorAll("tr td:nth-child(3)")].filter((cellNode) => cellNode.getClientRects().length > 0).map((cellNode) => cellNode.textContent).join();
+		assertEqual([foldButtons.map((buttonNode) => buttonNode.dataset.count), shownNumbers()], [["7", "8"], "8,9,10,11,12"], "folded");
+		foldButtons[0].focus();
+		foldButtons[0].click();
+		assertEqual([foldButtons[0].getAttribute("aria-expanded"), shownNumbers(), document.activeElement === foldButtons[0]], ["true", "1,2,3,4,5,6,7,8,9,10,11,12", true], "opened");
+		foldButtons[0].click();
+		assertEqual([foldButtons[0].getAttribute("aria-expanded"), shownNumbers()], ["false", "8,9,10,11,12"], "folded again");
+		assertEqual(drawBlock({ kind: "compare", before: "a\nb\nc", after: "a\nb\nX", around: 1 }).querySelectorAll("button.same-lines").length, 0, "one line alone is shown, for the button would take its room");
+	},
+
+	"equal texts say so, a new text is new from its first line, and an end of line that cannot be seen is shown"() {
+		const sameNode = drawBlock({ kind: "compare", before: "a\nb", after: "a\nb" });
+		assertEqual([sameNode.querySelectorAll("table").length, getComputedStyle(sameNode.querySelector("p.compare-same"), "::after").content.length > 8], [0, true], "the same");
+		assertEqual([{ before: "" }, { after: "" }, {}].map((givenTexts) => drawBlock({ kind: "compare", ...givenTexts }).querySelectorAll("p.compare-same").length), [1, 1, 1], "an empty text and none");
+		assertEqual([...drawBlock({ kind: "compare", after: "a\nb" }).querySelectorAll("tr")].map((rowNode) => [rowNode.dataset.change, ...textsOf(rowNode, "td")].join("|")), ["new|||1|a", "new|||2|b"], "new");
+		assertEqual([...drawBlock({ kind: "compare", before: "a" }).querySelectorAll("tr")].map((rowNode) => [rowNode.dataset.change, ...textsOf(rowNode, "td")].join("|")), ["gone|1|a||"], "gone");
+		assertEqual(textsOf(drawBlock({ kind: "compare", before: "a\r\nb", after: "a\nb" }), "del"), ["a\u240d"], "the end of a line");
+	},
+
+	"two large texts with nothing in common are compared too, and one change in a large one is found"() {
+		const manyLines = (lineWord) => Array.from({ length: 4000 }, (emptyLine, lineIndex) => `${lineWord} ${lineIndex}`);
+		assertEqual(drawBlock({ kind: "compare", before: manyLines("a").join("\n"), after: manyLines("b").join("\n") }).querySelectorAll('tr[data-change="changed"]').length, 4000, "nothing in common");
+		assertEqual(textsOf(drawBlock({ kind: "compare", before: manyLines("a").join("\n"), after: manyLines("a").with(2000, "other").join("\n") }), "ins"), ["other"], "one change");
+	},
+
+	"what is the same is found whole, against a plain count over many small texts"() {
+		let randomSeed = 7;
+		const nextNumber = (numberLimit) => { randomSeed = (randomSeed * 1103515245 + 12345) % 2147483648; return Math.floor(randomSeed / 65536) % numberLimit; };
+		for (let textNumber = 0; textNumber < 300; textNumber += 1) {
+			const [beforeLines, afterLines] = [0, 1].map(() => Array.from({ length: 1 + nextNumber(12) }, () => "abcd"[nextNumber(4)]));
+			const sameCounts = Array.from({ length: beforeLines.length + 1 }, () => new Array(afterLines.length + 1).fill(0));
+			beforeLines.forEach((beforeLine, beforeIndex) => afterLines.forEach((afterLine, afterIndex) => {
+				sameCounts[beforeIndex + 1][afterIndex + 1] = beforeLine === afterLine ? sameCounts[beforeIndex][afterIndex] + 1 : Math.max(sameCounts[beforeIndex][afterIndex + 1], sameCounts[beforeIndex + 1][afterIndex]);
+			}));
+			if (beforeLines.join() !== afterLines.join()) {
+				const drawnNode = blockNode({ kind: "compare", before: beforeLines.join("\n"), after: afterLines.join("\n") }, 0, testTools);
+				const sideText = (cellName) => textsOf(drawnNode, `td.${cellName}`).filter(Boolean).join();
+				assertEqual([sideText("line-before"), sideText("line-after"), drawnNode.querySelectorAll("tr:not([data-change]) > .line-after").length], [beforeLines.join(), afterLines.join(), sameCounts[beforeLines.length][afterLines.length]], `${beforeLines.join("")} against ${afterLines.join("")}`);
+			}
+		}
+	},
+
+	"two texts stand side by side where there is room, and one under the other on a phone"() {
+		const longLine = "a word ".repeat(40) + "x".repeat(200);
+		for (const [planeSize, isBeside] of [["1000px", true], ["340px", false]]) {
+			const planeNode = testStage.appendChild(el("plane", { style: { position: "relative", "inline-size": planeSize } }));
+			planeNode.append(drawBlock({ kind: "compare", beforeName: "Running", afterName: "Planned", before: `same\n${longLine}`, after: `same\n${longLine} more` }));
+			const [goneBox, newBox] = ["del", "ins"].map((nodeName) => planeNode.querySelector(nodeName).getBoundingClientRect()), planeBox = planeNode.getBoundingClientRect();
+			assertEqual([newBox.left > goneBox.right - 1, newBox.top >= goneBox.bottom - 1, goneBox.left >= planeBox.left, newBox.right <= planeBox.right + 1, planeNode.querySelector("ins").scrollWidth <= planeNode.querySelector("ins").clientWidth], [isBeside, !isBeside, true, true, true], planeSize);
+			assertEqual([...planeNode.querySelectorAll("tbody tr:first-child td")].filter((cellNode) => cellNode.textContent === "same" && cellNode.getClientRects().length > 0).length, isBeside ? 2 : 1, `${planeSize}: a line that is the same stands there once on a phone`);
+		}
 	},
 
 	async "an image is never wider than its place"() {
@@ -194,6 +262,13 @@ const testCases = {
 			assertEqual(textsOf(drawBlock({ kind: "table", rows: [[{ time: momentTime }]] }), "td"), [shownText], `the table in ${pageLanguage}`);
 		}
 		document.documentElement.lang = "en";
+	},
+
+	"a table has row numbers, a common head, a picture in a head, and an act of a row as a column"() {
+		const drawnNode = drawBlock({ kind: "table", hasNumbers: true, columns: [{ name: "lamp", label: "Lamp", icon: "info" }, { name: "secret", hidden: true, group: "Light" }, { name: "warm", label: "Warm", group: "Light" }, { name: "cold", label: "Cold", group: "Light" }, { name: "act", kind: "command", label: "Act" }],
+			rows: [{ cells: { lamp: "Hall", warm: "1", cold: "2", act: { name: "Light it" } } }, { cells: { lamp: "Gate", warm: "3", cold: "4" } }] });
+		assertEqual([...drawnNode.querySelectorAll("tr")].map((rowNode) => [...rowNode.children].map((cellNode) => `${cellNode.textContent}${cellNode.colSpan > 1 ? `*${cellNode.colSpan}` : ""}`).join("|")), ["*2|Light*2|", "|Lamp|Warm|Cold|Act", "1|Hall|1|2|Light it", "2|Gate|3|4|"], "the lines");
+		assertEqual([drawnNode.querySelector('th [data-icon="info"]').textContent, drawnNode.querySelector("td > button").dataset.path, drawnNode.querySelector("th[colspan]").scope], ["Lamp", "4/0/4", "colgroup"], "the picture, the path of the act, the common head");
 	},
 
 	"a table with menus has a column for them, and one without has none"() {
