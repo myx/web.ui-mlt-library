@@ -404,6 +404,15 @@ const testCases = {
 		], "what does not fit");
 	},
 
+	"the names below the columns stand in equal steps, and none over its neighbour"() {
+		const marksOf = (categories, valueCount) => [...drawChart({ ...AMOUNT, categories, drawAs: "columns", sources: [{ id: "one", values: Array(valueCount).fill(2) }] }).querySelectorAll("chart-marks > *")];
+		const placesOf = (markNodes) => markNodes.map((markNode) => markNode.style.getPropertyValue("--lt-place"));
+		assertEqual([placesOf(marksOf("hours", 24)), placesOf(marksOf("weekdays", 7)).length], [["2.0833", "27.0833", "52.0833", "77.0833"], 4], "hours by six, and every other day");
+		assertEqual(marksOf({ startsAt: 0, eachSpans: 10, unit: "ms" }, 3).map(({ textContent }) => textContent), ["0 – 10", "10 – 20", "≥ 20 ms"], "the unit once");
+		const longMarks = marksOf(Array.from({ length: 5 }, (emptySlot, groupIndex) => ({ id: groupIndex, name: `A group with a name that is far too long ${groupIndex}` })), 5).map((markNode) => markNode.getBoundingClientRect());
+		assertEqual(longMarks.slice(1).filter(({ left: markLeft }, markIndex) => markLeft < longMarks[markIndex].right), [], "long names are cut");
+	},
+
 	"a palette for a scale or for two directions keeps the order as given, and the colour follows the place"() {
 		const orderedSources = (sourceCount) => Array.from({ length: sourceCount }, (emptySlot, sourceIndex) => ({ id: `step${sourceIndex}`, name: `Step ${sourceIndex}`, values: [sourceIndex === 1 ? 0 : sourceIndex + 1] }));
 		const partsOf = (chartData) => [...drawChart({ ...AMOUNT, ...manyDays(1), ...chartData }).querySelectorAll("chart-legend li")].filter((itemNode) => itemNode.querySelector("i[data-series]")).map((itemNode) => `${itemNode.querySelector(".show-part > span").textContent.trim()} ${itemNode.querySelector("i").dataset.series}`);

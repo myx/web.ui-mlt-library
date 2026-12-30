@@ -499,7 +499,10 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 			}
 		}
 	};
-	const headNode = (isTrend || hasWhole || canPoint) && el("chart-head", { role: "status" }), sentenceNode = el("chart-sentence"), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" }), marksNode = el("chart-marks", { "aria-hidden": "true" }), markStep = Math.ceil(bucketRows.length / MOST_MARKS);
+	const headNode = (isTrend || hasWhole || canPoint) && el("chart-head", { role: "status" }), sentenceNode = el("chart-sentence"), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" });
+	// a step that divides the groups reads best, such as 0, 6, 12 and 18 hours
+	const closeStep = Math.ceil(bucketRows.length / MOST_MARKS), markStep = Array.from({ length: closeStep }, (emptySlot, stepIndex) => closeStep + stepIndex).find((triedStep) => bucketRows.length % triedStep === 0) ?? closeStep;
+	const marksNode = el("chart-marks", { "aria-hidden": "true", style: isTrend ? {} : { "--lt-room": roundPlace(markStep / bucketRows.length * 100) } });
 	const wholeButton = el("button", { type: "button", class: "whole-time", onClick() {
 		drawEverywhere(null);
 		// the button is gone now, and the focus must not go with it

@@ -894,6 +894,9 @@
 	chart-marks > * {
 		position: absolute;
 		inset-inline-start: calc(var(--lt-place) * 1%);
+		overflow: hidden;
+		max-inline-size: calc(var(--lt-room, 100) * 1cqi - .4em);
+		text-overflow: ellipsis;
 		translate: max(var(--lt-place) * -1cqi, min(-50%, (100 - var(--lt-place)) * 1cqi - 100%));
 	}
 
