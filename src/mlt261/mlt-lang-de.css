@@ -61,6 +61,8 @@
 	.pin-source[aria-pressed=true]::after { content: "Lösen"; }
 	.find-member::before { content: "Suchen"; }
 	.whole-time::after { content: "Ganze Zeit"; }
+	.whole-time.all-groups::after { content: "Alle"; }
+	.other-groups::after { content: "Die anderen"; }
 	.join-dimension::before { content: "Zusammenfassen"; }
 	label.span-dates > option-name::before { content: "Daten von bis"; }
 	chart-ask label.label-measure::before { content: "Messgröße"; }

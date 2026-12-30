@@ -47,6 +47,13 @@ function drawMarks(moreData) {
 	heardAsks.length = 0;
 	return testStage.appendChild(blockNode(chartData({ id: "marks", askFields: undefined, askedFor: { member: ["a"] }, ...moreData }), "page/1", { markCommand: "open-mark" }));
 }
+/** An hour as the page writes it. */
+const clockText = (hourNumber) => new Date(2026, 0, 1, hourNumber).toLocaleTimeString("en", { timeStyle: "short" });
+/** The hours of a day: 100 in each from 6 to 22, and 10 in the others. */
+const drawHours = (chartId, moreData) => drawMarks({
+	id: chartId, askedFor: undefined, moments: undefined, eachLasts: undefined, categories: "hours",
+	sources: [["one", .75], ["two", .25]].map(([sourceId, sourceShare]) => ({ id: sourceId, values: Array.from({ length: 24 }, (emptySlot, hourNumber) => (hourNumber >= 6 && hourNumber < 22 ? 100 : 8) * sourceShare + (hourNumber >= 6 && hourNumber < 22 ? 0 : 1)) })), ...moreData
+});
 const seriesOf = (drawnNode, sourceName) => [...drawnNode.querySelectorAll(".show-part")].find((partButton) => partButton.querySelector("span").textContent === sourceName).querySelector("i").dataset.series;
 /** Presses at a place counted in buckets, lets go there or elsewhere, and gives what was raised. */
 function pressMark(markNode, downBucket, pointerType = "mouse", upBucket = downBucket) {
@@ -252,6 +259,42 @@ const testCases = {
 
 	"a fixed chart, and one with no command, has nothing to open by its marks"() {
 		assertEqual([drawMarks({ isFixed: true }), testStage.appendChild(blockNode(chartData({ id: "bare" }), "page/3", {}))].map((drawnNode) => [drawnNode.querySelectorAll(".open-source, .open-mark").length, pressMark(drawnNode.querySelector("chart-plot"), .5).length]), [[0, 0], [0, 0]], "no button and no command");
+	},
+
+	"a stretch of the hours is drawn alone, and the others go round the end"() {
+		const drawnNode = drawHours("day-part"), keysOf = (keyList) => keyList.forEach((keyName, keyIndex) => drawnNode.querySelector("chart-plot").dispatchEvent(new KeyboardEvent("keydown", { key: keyName, shiftKey: keyIndex > 6 && keyName !== "Enter", bubbles: true, cancelable: true })));
+		keysOf(["Home", ...Array(6).fill("ArrowRight"), ...Array(15).fill("ArrowRight"), "Enter"]);
+		assertEqual([drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelector("chart-head").textContent], [16, `${clockText(6)} – ${clockText(22)}1,600`], "from 6 to 22 hours");
+		drawnNode.querySelector(".other-groups").focus();
+		drawnNode.querySelector(".other-groups").click();
+		assertEqual([drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelector("chart-head").textContent, document.activeElement.className], [8, `${clockText(22)} – ${clockText(6)}80`, "other-groups"], "the others go round the end, and the focus stays");
+		drawnNode.querySelector("[data-way=pie]").click();
+		assertEqual(drawnNode.querySelector("chart-head > b").textContent, "80", "a pie counts the stretch alone");
+		drawnNode.querySelector("[data-way=table]").click();
+		const tableRows = [...drawnNode.querySelectorAll("tbody tr")];
+		assertEqual([tableRows.length, tableRows.filter((rowNode) => !rowNode.matches(".aside")).map((rowNode) => rowNode.querySelector("th").textContent).join(), drawnNode.querySelector("tfoot td:last-child").textContent], [24, [0, 1, 2, 3, 4, 5, 22, 23].map(clockText).join(), "80"], "the table keeps all in their order, and its sum is of the stretch");
+		drawnNode.querySelector("[data-way=columns]").click();
+		drawnNode.querySelector(".whole-time").click();
+		assertEqual([drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelector(".whole-time, .other-groups"), document.activeElement.localName], [24, null, "chart-plot"], "all of them come back");
+	},
+
+	"a stretch round the end is pulled in two again, and a mark in it says its ends"() {
+		const drawnNode = drawHours("night-part");
+		pressMark(drawnNode.querySelector("chart-plot"), 6.5, "mouse", 21.5);
+		drawnNode.querySelector(".other-groups").click();
+		pressMark(drawnNode.querySelector("chart-plot"), 1.5, "mouse", 3.5);
+		assertEqual([drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelector("chart-head > span").textContent], [3, `${clockText(23)} – ${clockText(2)}`], "a part of it goes round too");
+		drawnNode.querySelector(".open-source").click();
+		assertEqual(heardAsks.at(-1)[1], { chart: "night-part", askedFor: {}, source: "one", stretchEnds: [23, 1] }, "the IDs of the first and the last hour");
+	},
+
+	"ranges have a stretch and no others, and a list of categories has none"() {
+		const rangesNode = drawHours("wide-part", { categories: { startsAt: 0, eachSpans: 10 }, sources: [{ id: "one", values: [1, 2, 3, 4] }, { id: "two", values: [0, 1, 0, 1] }] });
+		pressMark(rangesNode.querySelector("chart-plot"), 1.5, "mouse", 2.5);
+		assertEqual([rangesNode.querySelectorAll("chart-bucket").length, rangesNode.querySelector("chart-head").textContent, rangesNode.querySelector(".other-groups")], [2, "10 – 306", null], "two ranges");
+		const listNode = drawHours("listed", { drawAs: "columns", categories: ["x", "y", "z"].map((groupId) => ({ id: groupId })), sources: [{ id: "one", values: [1, 2, 3] }, { id: "two", values: [0, 1, 0] }] });
+		pressMark(listNode.querySelector("chart-plot"), .5, "mouse", 1.5);
+		assertEqual(listNode.querySelectorAll("chart-bucket").length, 3, "a list has no order to go through");
 	},
 
 	async "a field that is declared wrong says so in the place of the controls, and the chart stands"() {

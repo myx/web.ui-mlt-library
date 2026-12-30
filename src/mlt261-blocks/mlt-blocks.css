@@ -646,7 +646,7 @@
 		flex: 1;
 	}
 
-	.whole-time {
+	.whole-time, .other-groups {
 		flex: none;
 		padding: .15em .4em;
 		margin-inline-start: -.4em;
@@ -659,7 +659,7 @@
 	}
 
 	@media (pointer: coarse) {
-		.whole-time {
+		.whole-time, .other-groups {
 			padding-block: .7em;
 			margin-block: -.55em;
 		}
@@ -896,7 +896,7 @@
 	}
 
 	@container chart (inline-size < 10em) {
-		chart-body:has(chart-head > b) chart-legend, chart-lines > i, chart-limit > span, .whole-time {
+		chart-body:has(chart-head > b) chart-legend, chart-lines > i, chart-limit > span, .whole-time, .other-groups {
 			display: none;
 		}
 

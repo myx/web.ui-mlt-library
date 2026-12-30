@@ -65,7 +65,8 @@ function orderedGroups(groupKind, groupCount) {
 	}
 	const nameOf = (...valueAndField) => el("span", null, valueNode(...valueAndField)).textContent;
 	if (groupKind === "hours") {
-		return Array.from({ length: 24 }, (emptySlot, hourNumber) => ({ id: hourNumber, name: nameOf(`${String(hourNumber).padStart(2, "0")}:00`, { kind: "clock" }) }));
+		const hourName = (hourNumber) => nameOf(`${String(hourNumber % 24).padStart(2, "0")}:00`, { kind: "clock" });
+		return Array.from({ length: 24 }, (emptySlot, hourNumber) => ({ id: hourNumber, name: hourName(hourNumber), endName: hourName(hourNumber + 1) }));
 	}
 	if (typeof groupKind !== "object") {
 		throw new TypeError(`categories is a list, hours, weekdays or ranges, not ${groupKind}`);
@@ -77,11 +78,27 @@ function orderedGroups(groupKind, groupCount) {
 	return Array.from({ length: groupCount }, (emptySlot, rangeIndex) => {
 		const lowEdge = firstEdge + rangeIndex * rangeWidth, rangeField = { kind: "number", ...edgeField };
 		if (rangeIndex === groupCount - 1) {
-			return { id: lowEdge, name: `≥ ${nameOf(lowEdge, rangeField)}` };
+			return { id: lowEdge, name: `≥ ${nameOf(lowEdge, rangeField)}`, isOpen: true };
 		}
-		const plainField = { ...rangeField, unit: undefined }, lowText = nameOf(lowEdge, plainField);
-		return { id: lowEdge, name: `${lowText} – ${nameOf(lowEdge + rangeWidth, rangeField)}`, shortName: `${lowText} – ${nameOf(lowEdge + rangeWidth, plainField)}` };
+		const plainField = { ...rangeField, unit: undefined }, startName = nameOf(lowEdge, plainField), endName = nameOf(lowEdge + rangeWidth, rangeField);
+		return { id: lowEdge, name: `${startName} – ${endName}`, shortName: `${startName} – ${nameOf(lowEdge + rangeWidth, plainField)}`, startName, endName };
 	});
+}
+
+/** What a stretch of groups is called, from the start of the first to the end of the last. */
+export const groupSpan = ({ name: firstName, startName = firstName }, { name: lastName, endName = lastName, isOpen }) => isOpen ? `≥ ${startName}` : `${startName} – ${endName}`;
+
+/** The data of a stretch of groups alone, by the IDs of its ends, or undefined where one is not there. With the last one before the first it goes round the end. */
+export function cutGroups(blockData, stretchEnds) {
+	const { categories: groupList, sources: sourceList, leftOut: leftOutData, overallValues } = blockData, [firstIndex, lastIndex] = stretchEnds.map((endId) => groupList.findIndex(({ id: groupId }) => groupId === endId));
+	if (firstIndex === -1 || lastIndex === -1) {
+		return undefined;
+	}
+	// a list of another length is left as it is, so that it is found wrong
+	const cutList = (givenList) => givenList?.length !== groupList.length ? givenList : firstIndex <= lastIndex ? givenList.slice(firstIndex, lastIndex + 1) : [...givenList.slice(firstIndex), ...givenList.slice(0, lastIndex + 1)];
+	// how many different things a stretch has is known to nobody here
+	const cutSource = (sentSource) => ({ ...sentSource, values: cutList(sentSource.values), counts: cutList(sentSource.counts), total: undefined });
+	return { ...blockData, categories: cutList(groupList), sources: sourceList.map(cutSource), overallValues: cutList(overallValues), overallTotal: undefined, leftOut: leftOutData?.sources ? { ...leftOutData, sources: cutSource(leftOutData.sources) } : leftOutData };
 }
 
 /** The data of a chart with equal buckets and with a list of groups, whatever way the service sent them. */

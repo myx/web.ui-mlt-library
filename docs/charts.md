@@ -243,6 +243,13 @@ A chart over time draws a part of its time alone, when a person chooses it.
 - Every other chart over time on the page whose buckets are as long draws what it has of the same stretch. A chart that has nothing of it stays as it is.
 - The buckets stay as long as they were. Shorter ones are another question to the service.
 
+**The hours of a day, the days of a week and ranges have a stretch too**, chosen the same way while they stand as columns:
+
+- The columns, the pie, the sums and the legend then count that stretch alone, and the top of the chart names it. The table keeps all groups in their order, with the others weaker, and its sum is of the stretch.
+- "The others" beside it draws what was left out. For hours and week days it goes round the end, such as from 22 to 6.
+- "All" brings all of them back. Each such chart has a stretch of its own.
+- Different things, such as visitors, have no sum for a stretch, as only the service knows it.
+
 ## Hide a source
 
 - Each line of the legend is a button that hides its source, or its category in a pie by category, and shows it again.

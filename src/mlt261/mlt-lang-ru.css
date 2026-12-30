@@ -61,6 +61,8 @@
 	.pin-source[aria-pressed=true]::after { content: "Открепить"; }
 	.find-member::before { content: "Найти"; }
 	.whole-time::after { content: "Всё время"; }
+	.whole-time.all-groups::after { content: "Все"; }
+	.other-groups::after { content: "Остальные"; }
 	.join-dimension::before { content: "Объединить"; }
 	label.span-dates > option-name::before { content: "Даты"; }
 	chart-ask label.label-measure::before { content: "Показатель"; }
