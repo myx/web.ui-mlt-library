@@ -42,6 +42,23 @@ async function drawAsked(moreData, chartTools = CHART_TOOLS) {
 	return drawnNode;
 }
 const rowOf = (drawnNode, labelText) => [...drawnNode.querySelectorAll("chart-ask form-row")].find((rowNode) => rowNode.querySelector("label").textContent === labelText);
+/** A chart whose marks can be opened. */
+function drawMarks(moreData) {
+	heardAsks.length = 0;
+	return testStage.appendChild(blockNode(chartData({ id: "marks", askFields: undefined, askedFor: { member: ["a"] }, ...moreData }), "page/1", { markCommand: "open-mark" }));
+}
+const seriesOf = (drawnNode, sourceName) => [...drawnNode.querySelectorAll(".show-part")].find((partButton) => partButton.querySelector("span").textContent === sourceName).querySelector("i").dataset.series;
+/** Presses at a place counted in buckets, lets go there or elsewhere, and gives what was raised. */
+function pressMark(markNode, downBucket, pointerType = "mouse", upBucket = downBucket) {
+	heardAsks.length = 0;
+	const placeNode = markNode.closest("chart-plot, chart-rows, chart-disc"), { left: placeLeft, width: placeWidth } = placeNode.getBoundingClientRect(), bucketCount = placeNode.localName === "chart-plot" ? placeNode.querySelectorAll("chart-bucket").length : 2;
+	const [downPlace, upPlace] = [downBucket, upBucket].map((bucketPlace) => placeLeft + bucketPlace / bucketCount * placeWidth), sharedData = { bubbles: true, pointerType, pointerId: 1, button: 0 };
+	markNode.dispatchEvent(new PointerEvent("pointerdown", { ...sharedData, clientX: downPlace }));
+	downPlace === upPlace || document.dispatchEvent(new PointerEvent("pointermove", { ...sharedData, clientX: upPlace }));
+	document.dispatchEvent(new PointerEvent("pointerup", { ...sharedData, clientX: upPlace }));
+	markNode.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: upPlace }));
+	return [...heardAsks];
+}
 const lastAsked = () => heardAsks.at(-1)?.[1].askedFor;
 function setField(fieldNode, newValue) {
 	fieldNode.type === "checkbox" || fieldNode.type === "radio" ? fieldNode.checked = newValue : fieldNode.value = newValue;
@@ -180,6 +197,61 @@ const testCases = {
 		fixedNode.querySelector("h2 > button").click();
 		assertEqual([fixedNode.querySelector("h2").textContent, lastAsked()], ["Other", { member: ["b"] }], "with the newest record");
 		assertEqual([[{}, openTools], [{ isFixed: true }, {}]].map(([moreData, chartTools]) => blockNode(chartData(moreData), "page/2", chartTools).querySelector("h2 > button")), [null, null], "a chart that is not fixed, and one with no command, has a plain title");
+	},
+
+	"a press on a mark opens its source and its bucket, and a pull does not"() {
+		const drawnNode = drawMarks(), plotNode = drawnNode.querySelector("chart-plot"), sourceKey = seriesOf(drawnNode, "two");
+		assertEqual(pressMark(plotNode.children[1].querySelector(`[data-series="${sourceKey}"]`), 1.5), [["open-mark", { chart: "marks", askedFor: { member: ["a"] }, source: "two", moment: "2026-05-02" }]], "the bar of one source on one day");
+		assertEqual(pressMark(plotNode, .5), [["open-mark", { chart: "marks", askedFor: { member: ["a"] }, moment: "2026-05-01" }]], "beside the bars it is the day alone");
+		assertEqual(pressMark(plotNode, .5, "mouse", 1.5), [], "a pull chooses a stretch");
+		drawnNode.querySelector(".open-source").click();
+		assertEqual(heardAsks.at(-1)[1].stretchEnds, undefined, "the whole time has no ends");
+	},
+
+	"a finger points first, and its second press opens"() {
+		const plotNode = drawMarks().querySelector("chart-plot");
+		assertEqual([pressMark(plotNode, .5, "touch").length, pressMark(plotNode, 1.5, "touch").length, pressMark(plotNode, 1.5, "touch").length], [0, 0, 1], "another day is pointed at first");
+	},
+
+	"the keys open the bucket that is pointed at, and a button in the legend its source"() {
+		const drawnNode = drawMarks(), plotNode = drawnNode.querySelector("chart-plot"), pressKey = (keyName) => plotNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
+		pressKey("Enter");
+		assertEqual(heardAsks, [], "nothing is pointed at");
+		pressKey("Home");
+		pressKey("Enter");
+		assertEqual(heardAsks.at(-1)[1].moment, "2026-05-01", "Enter opens the day");
+		const openButtons = [...drawnNode.querySelectorAll("chart-legend .open-source")];
+		openButtons[0].click();
+		assertEqual([openButtons.length, heardAsks.at(-1)[1].source, heardAsks.at(-1)[1].moment], [2, "two", undefined], "each source has its button");
+	},
+
+	"a source opened in a chosen stretch says the stretch"() {
+		const drawnNode = drawMarks({ moments: ["2026-05-01", "2026-05-02", "2026-05-03"], sources: [{ id: "one", values: [1, 2, 3] }, { id: "two", values: [3, 4, 5] }] }), plotNode = drawnNode.querySelector("chart-plot");
+		pressMark(plotNode, 1.5, "mouse", 2.5);
+		drawnNode.querySelector(".open-source").click();
+		assertEqual(heardAsks.at(-1)[1].stretchEnds, ["2026-05-02", "2026-05-03"], "the first and the last bucket");
+	},
+
+	"a category, a slice and a row of bars open too"() {
+		const shopData = { moments: undefined, eachLasts: undefined, categories: [{ id: "nz", name: "New Zealand" }, { id: "de", name: "Germany" }], sources: [{ id: "one", values: [5, 3] }] };
+		const barsNode = drawMarks(shopData);
+		barsNode.querySelector("th > .open-mark").click();
+		assertEqual(heardAsks, [["open-mark", { chart: "marks", askedFor: { member: ["a"] }, source: "one", category: "nz" }]], "the name of a row is a button");
+		assertEqual(pressMark(barsNode.querySelectorAll("chart-rows tr")[1], .5)[0][1].category, "de", "and the whole row can be pressed");
+		const pieNode = drawMarks({ ...shopData, id: "slices", drawAs: "pie" });
+		assertEqual(pressMark(pieNode.querySelector("chart-disc path"), .5, "touch").map(([, markData]) => [markData.source, markData.category]), [[undefined, "nz"]], "a slice by category");
+	},
+
+	"the rest opens its members in the chart, and each of them can be opened"() {
+		const drawnNode = drawMarks({ id: "rested", maxNamed: 2, sources: ["one", "two", "three", "four"].map((sourceId, sourceIndex) => ({ id: sourceId, values: [9 - sourceIndex, 9 - sourceIndex] })) }), restNode = drawnNode.querySelector(".rest-members");
+		assertEqual([pressMark(drawnNode.querySelector("chart-plot [data-series=other]"), .5), restNode.open], [[], true], "nothing is asked for the rest");
+		restNode.dispatchEvent(new Event("toggle"));
+		restNode.querySelector("li .open-source").click();
+		assertEqual(heardAsks.at(-1)[1].source, "three", "a member by its ID");
+	},
+
+	"a fixed chart, and one with no command, has nothing to open by its marks"() {
+		assertEqual([drawMarks({ isFixed: true }), testStage.appendChild(blockNode(chartData({ id: "bare" }), "page/3", {}))].map((drawnNode) => [drawnNode.querySelectorAll(".open-source, .open-mark").length, pressMark(drawnNode.querySelector("chart-plot"), .5).length]), [[0, 0], [0, 0]], "no button and no command");
 	},
 
 	async "a field that is declared wrong says so in the place of the controls, and the chart stands"() {

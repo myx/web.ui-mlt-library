@@ -68,6 +68,7 @@ plane.onCommand(({ detail: { command, target, data } }) => { … });
 | `chart` with `sources`, a block | `chartCommand` of the tools given to `blockNode`, never of the block | `{ chart, drawAs, isPartOfWhole }`, with the path of the block |
 | `chart` with `askFields`, a block | `askCommand` of the tools given to `blockNode`, never of the block | `{ chart, askedFor }`, with the `id` of the block, or its path, and the whole record of settings |
 | `chart` with `isFixed`, a block | `openCommand` of the tools given to `blockNode`, never of the block | `{ chart, askedFor }`, when a person opens the chart. It follows nothing from outside |
+| `chart` with `sources`, a block | `markCommand` of the tools given to `blockNode`, never of the block | `{ chart, askedFor }` with `source`, `moment`, `category` or `stretchEnds`, when a person opens a mark. It follows nothing from outside |
 | `tabs` and `card`, blocks | `pageCommand` of the tools given to `blockNode`, never of the block | `{ page }`, its path: `<block>/<page>` of `tabs`, `<block>/pages/<page>` of a `card` |
 
 - A part of your own does the same with the attribute `mlt-input="<name>"` and the property `mltInput(data)`. It gives `undefined` where it has nothing to change, else it raises the command and gives the answer of `dispatchEvent`.

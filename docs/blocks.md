@@ -90,6 +90,7 @@ The library knows no command. The application makes what a person presses:
 | `pageCommand` | Optional, a name and no function. The command that `tabs` raise with `{ page }`, the path of the page a person opened, and follow from outside | |
 | `chartCommand` | Optional, a name and no function. The command that a `chart` with `sources` raises with `{ chart, drawAs, isPartOfWhole }` when a person chooses another way to look, and follows from outside. `chart` is the path of the block | |
 | `askCommand` | Optional, a name and no function. The command that a `chart` with `askFields` raises with `{ chart, askedFor }` at each change of its controls, and follows from outside. See "Controls" in [charts.md](charts.md) | |
+| `markCommand` | Optional, a name and no function. The command that a `chart` with `sources` raises when a person opens a bar, a slice or a source. See "Open what stands behind a mark" in [charts.md](charts.md) | |
 | `openCommand` | Optional, a name and no function. The command that a `chart` with `isFixed` raises with `{ chart, askedFor }` when a person opens it. See "Controls" in [charts.md](charts.md) | |
 | `entryCommand` | Optional, a name and no function. The command that a press on an entry of a `calendar` raises, with the `argument` of the entry, or its `id`. With none the entries are there to be read alone | |
 | `readEntries` | Optional. A `calendar` with an `address`, for each span it shows | The address, and the `values` with `from` and `until`. It gives a promise of the entries. With no such tool the block is left out |

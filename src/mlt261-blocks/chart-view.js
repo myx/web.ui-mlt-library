@@ -149,8 +149,8 @@ function csvCell(cellValue) {
 	return /[",\r\n]/.test(cellText) ? `"${cellText.replaceAll('"', '""')}"` : cellText;
 }
 
-/** Draws the chart as the service and the person ask. Gives the ways that fit it, the one that is drawn, whether it has a share, and its nodes. `drawAgain` draws all of it after a change of who is named. */
-function drawnChoice(givenData, chartChoice, drawAgain) {
+/** Draws the chart as the service and the person ask. Gives the ways that fit it, the one that is drawn, whether it has a share, and its nodes. `drawAgain` draws all of it after a change of who is named, and `openMark` asks for what stands behind a mark. */
+function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 	const blockData = readyBuckets(givenData);
 	const { measure: givenMeasure, label: chartLabel, moments: momentList, eachLasts: stretchLength, isLastUnfinished, pieBy = momentList ? "source" : "category", limitLines = [], events: eventList = [], compareWith } = blockData;
 	const isTrend = momentList !== undefined, usualForm = isTrend && givenMeasure.addsUp !== "always" ? "lines" : "bars", addedForms = Object.keys(CHART_FORMS).filter((formId) => CHART_FORMS[formId].isTrend === isTrend);
@@ -351,7 +351,7 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 		replaceChildren(scaleNode, ...scaleList.map(stepNode).reverse());
 		replaceChildren(linesNode, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } })));
 		replaceChildren(marksNode, ...isTrend ? timeMarks(startDates.slice(firstShown, lastShown + 1), isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, bucketRow.shortName ?? rowName(bucketRow))] : []));
-		replaceChildren(placeNode, CHART_FORMS[formName].draw({ ...drawnChart, chartLabel, formName, isLastUnfinished: isLastUnfinished && lastShown === wholeEnd, isStacked, rowName, figureNode, partRows: partRows.filter(isShown).map((partRow) => isTrend ? { ...partRow, rowTotal: stretchFigure(partRow, firstShown, lastShown) } : partRow), partKeys: partKeys.filter((partKey) => !hiddenKeys.has(partKey)) }));
+		replaceChildren(placeNode, CHART_FORMS[formName].draw({ ...drawnChart, chartLabel, formName, isLastUnfinished: isLastUnfinished && lastShown === wholeEnd, isStacked, rowName: openMark && !canPoint ? markName : rowName, figureNode, partRows: partRows.filter(isShown).map((partRow) => isTrend ? { ...partRow, rowTotal: stretchFigure(partRow, firstShown, lastShown) } : partRow), partKeys: partKeys.filter((partKey) => !hiddenKeys.has(partKey)) }));
 		factNames.length > 0 && legendButtons.forEach((partButton, partIndex) => {
 			const partFacts = factsOf(partRows[partIndex], partKeys[partIndex]);
 			for (const factName of factNames) {
@@ -486,6 +486,24 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 		heldEnds.set(pointerId, pointerType === "touch" ? [bucketAt(pointerPlace)] : [bucketAt(pointerPlace), bucketAt(pointerPlace)]);
 		moveHeld(pointerEvent);
 	};
+	const onlySource = sourceRows.length === 1 ? sourceRows[0] : undefined;
+	/** Opens what stands behind a source, a bucket or both. The rest has no ID to ask for, so its members open here. */
+	const openParts = (sourceRow, bucketRow) => {
+		const membersNode = bucketRow?.isRest ? restBuckets : sourceRow?.isRest ? restSources : null;
+		if (membersNode) {
+			membersNode.open = true;
+			membersNode.querySelector("summary").focus();
+			return;
+		}
+		const askedParts = {
+			...sourceRow && !sourceRow.isRest && { source: sourceRow.rowId }, ...bucketRow && !bucketRow.isRest && { [isTrend ? "moment" : "category"]: bucketRow.rowId },
+			...!bucketRow && !wholeButton.hidden && { stretchEnds: [bucketRows[firstShown].rowId, bucketRows[lastShown].rowId] }
+		};
+		[sourceRow, bucketRow].some((askedRow) => askedRow && !askedRow.isRest) && openMark(askedParts);
+	};
+	/** The name of a row that no key can point at is a button. Its press is heard by the row. */
+	const markName = (bucketRow) => bucketRow.isRest && !restBuckets ? rowName(bucketRow) : el("button", { type: "button", class: "open-mark" }, rowName(bucketRow));
+	const openButton = (...openedRows) => openMark && el("button", { type: "button", class: "open-source", onClick: () => openParts(...openedRows) });
 	const pointerListeners = (isPie || canPoint) && {
 		onPointermove: followPointer, onPointercancel: stopPointing,
 		onPointerdown(pointerEvent) {
@@ -501,7 +519,7 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 		tabindex: "0", role: "group", "aria-label": chartLabel, onBlur: stopPointing,
 		onKeydown(keyEvent) {
 			const lastIndex = drawnChart.shownBuckets.length - 1, hereIndex = chosenEnds?.[1] ?? pointedIndex, [backKey, nextKey] = isLying ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
-			const nextIndex = { [backKey]: hereIndex === -1 ? lastIndex : Math.max(0, hereIndex - 1), [nextKey]: Math.min(lastIndex, hereIndex + 1), Enter: chosenEnds ? hereIndex : undefined, Home: 0, End: lastIndex, Escape: -1 }[keyEvent.key];
+			const nextIndex = { [backKey]: hereIndex === -1 ? lastIndex : Math.max(0, hereIndex - 1), [nextKey]: Math.min(lastIndex, hereIndex + 1), Enter: chosenEnds || (openMark && hereIndex !== -1) ? hereIndex : undefined, Home: 0, End: lastIndex, Escape: -1 }[keyEvent.key];
 			// with a modifier the key is of the browser, and Escape with nothing pointed at is of the box around
 			if (nextIndex === undefined || nextIndex === -1 && pointedIndex === -1 || keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) {
 				return;
@@ -509,7 +527,7 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 			keyEvent.preventDefault();
 			keyEvent.stopPropagation();
 			if (keyEvent.key === "Enter") {
-				drawEverywhere(chosenEnds);
+				chosenEnds ? drawEverywhere(chosenEnds) : openParts(onlySource, drawnChart.shownBuckets[hereIndex]);
 			} else if (canStretch && keyEvent.shiftKey && hereIndex !== -1 && nextIndex !== -1) {
 				chooseStretch(chosenEnds?.[0] ?? hereIndex, nextIndex);
 			} else {
@@ -527,6 +545,19 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 		(isPie ? legendButtons[0] : placeNode).focus({ preventScroll: true });
 	} });
 	const placeNode = el(isPie ? "chart-disc" : isLying ? "chart-rows" : "chart-plot", { class: formName, ...pointerListeners, ...keyListeners });
+	if (openMark) {
+		let pressedPlace, pressedType, pressedBucket;
+		// before the press points at another bucket
+		placeNode.addEventListener("pointerdown", ({ clientX: pointerPlace, pointerType }) => { [pressedPlace, pressedType, pressedBucket] = [pointerPlace, pointerType, pointedIndex]; }, { capture: true });
+		placeNode.addEventListener("click", ({ target: pressedNode, clientX: pointerPlace, detail: pressCount }) => {
+			const bucketIndex = isPie ? -1 : isLying ? pressedNode.closest("tr")?.rowIndex ?? -1 : bucketAt(pointerPlace), pressedPart = partRows[partKeys.indexOf(pressedNode.dataset.series)];
+			// a pull chooses a stretch, and a finger points first and opens with its second press
+			if (pressCount > 0 && (Math.abs(pointerPlace - pressedPlace) > 3 || (pressedType === "touch" && canPoint && pressedBucket !== bucketIndex))) {
+				return;
+			}
+			isByCategory ? openParts(undefined, pressedPart) : openParts(pressedPart ?? onlySource, drawnChart.shownBuckets[bucketIndex]);
+		});
+	}
 	/** Draws what `hiddenKeys` leaves, and remembers it. */
 	const showHidden = () => {
 		// a chart of nothing says nothing, so with the last one all come back
@@ -581,7 +612,7 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 		hiddenKeys.clear();
 		wasAlone || partKeys.forEach((partKey, keyIndex) => keyIndex === partIndex || hiddenKeys.add(partKey));
 		showHidden();
-	} }), !blockData.isFixed && !isByCategory && pinnedSources.includes(partRows[partIndex].rowId) && pinButton(partRows[partIndex].rowId, true))), beforeNode));
+	} }), !partRows[partIndex].isRest && (isByCategory ? openButton(undefined, partRows[partIndex]) : openButton(partRows[partIndex])), !blockData.isFixed && !isByCategory && pinnedSources.includes(partRows[partIndex].rowId) && pinButton(partRows[partIndex].rowId, true))), beforeNode));
 	const restFills = [];
 	/** What a rest is made of, built when a person opens it. */
 	const restNode = (restRow) => {
@@ -597,12 +628,13 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 			noneNode.hidden = foundRows.length > 0;
 			replaceChildren(listNode, ...[...foundRows.slice(0, MOST_MEMBERS), ...uncounted > 0 ? [{ isRest, rowCount: uncounted }] : []].map((memberRow) => {
 				const memberFigure = memberRow.isRest ? null : isTrend ? stretchFigure(memberRow, firstShown, lastShown) : memberRow.rowTotal;
-				return el("li", null, rowName(memberRow), memberFigure !== null && el("b", null, figureNode(memberFigure)), canPin && !memberRow.isRest && pinButton(memberRow.rowId, false));
+				return el("li", null, rowName(memberRow), memberFigure !== null && el("b", null, figureNode(memberFigure)), !memberRow.isRest && (restRow === bucketRows.at(-1) ? openButton(onlySource, memberRow) : openButton(memberRow)), canPin && !memberRow.isRest && pinButton(memberRow.rowId, false));
 			}));
 		};
 		restFills.push(() => listNode.firstChild && fillList());
 		return el("details", { class: "rest-members", onToggle: () => listNode.firstChild || fillList() }, el("summary", null, rowName({ isRest, isAll, rowCount })), findNode && el("label", { class: "find-member" }, el("search-field", { "data-i": "search" }, findNode, clearNode(findNode))), listNode, noneNode);
 	};
+	const restBuckets = restNode(bucketRows.at(-1)), restSources = restNode(sourceRows.at(-1));
 	showHidden();
 	/** Points at the bucket of an ID here and in the other charts, with nothing read aloud. */
 	const pointAgain = (rowId) => {
@@ -614,9 +646,9 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 		isTrend ? el("chart-top", null, wholeButton, headNode) : headNode,
 		// lying bars say their figures as a table does
 		!isLying && sentenceNode,
-		...isPie ? [el("chart-pie", null, placeNode, legendNode), restNode(partRows.at(-1))] : [
+		...isPie ? [el("chart-pie", null, placeNode, legendNode), isByCategory ? restBuckets : restSources] : [
 			isLying ? placeNode : el("chart-frame", null, scaleNode, linesNode, placeNode, endsNode, marksNode),
-			restNode(bucketRows.at(-1)), legendNode, restNode(sourceRows.at(-1))
+			restBuckets, legendNode, restSources
 		]
 	] };
 }
@@ -628,7 +660,7 @@ const recordText = (askedFor) => JSON.stringify(Object.entries(askedFor).sort(([
 
 /** The chart under the ways to look at it. What a service sent wrong stands in its place, and the blocks around it stay. */
 export function chartNodes(givenData, blockPath, blockTools) {
-	const chartChoice = CHOICE_BY_CHART.get(givenData.id) ?? { hiddenSources: new Set(), hiddenCategories: new Set(), pinnedSources: null, stretchEnds: null }, bodyNode = el("chart-body", { "mlt-input": givenData.isFixed ? blockTools.openCommand : undefined });
+	const chartChoice = CHOICE_BY_CHART.get(givenData.id) ?? { hiddenSources: new Set(), hiddenCategories: new Set(), pinnedSources: null, stretchEnds: null }, bodyNode = el("chart-body", { "mlt-input": givenData.isFixed ? blockTools.openCommand : blockTools.markCommand });
 	if (givenData.id !== undefined && !CHOICE_BY_CHART.has(givenData.id)) {
 		CHOICE_BY_CHART.set(givenData.id, chartChoice);
 		CHOICE_BY_CHART.size > MOST_REMEMBERED && CHOICE_BY_CHART.delete(CHOICE_BY_CHART.keys().next().value);
@@ -674,7 +706,7 @@ export function chartNodes(givenData, blockPath, blockTools) {
 			drawnNow = drawnChoice(blockData, chartChoice, () => {
 				bodyNode.mltUpdate(blockData);
 				askLook();
-			});
+			}, !givenData.isFixed && blockTools.markCommand && ((askedParts) => raiseState(bodyNode, { chart: chartName, askedFor: askedNow, ...askedParts })));
 		} catch (chartError) {
 			drawnNow = { offeredWays: [], shownNodes: [el("p", { role: "alert" }, chartError.message)] };
 		}

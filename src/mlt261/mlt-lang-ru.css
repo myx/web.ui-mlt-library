@@ -56,6 +56,7 @@
 	.part-fact.share::before { content: "Доля"; }
 	.show-alone::after { content: "Только"; }
 	.show-alone.all::after { content: "Все"; }
+	.open-source::after { content: "Открыть"; }
 	.pin-source::after { content: "Закрепить"; }
 	.pin-source[aria-pressed=true]::after { content: "Открепить"; }
 	.find-member::before { content: "Найти"; }

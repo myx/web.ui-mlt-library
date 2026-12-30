@@ -564,7 +564,7 @@
 		min-block-size: 2.4em;
 	}
 
-	h2 > .open-chart {
+	h2 > .open-chart, .open-mark {
 		padding: 0;
 		font: inherit;
 		text-align: start;
@@ -576,7 +576,7 @@
 		opacity: .6;
 	}
 
-	h2 > .open-chart:hover {
+	:is(.open-chart, .open-mark):hover {
 		text-decoration: underline;
 	}
 
@@ -1080,7 +1080,7 @@
 	}
 
 	/* what shows one part alone waits beside it, in the place that keeps two parts apart */
-	chart-legend .show-alone, .pin-source {
+	chart-legend .show-alone, .pin-source, .open-source {
 		flex: none;
 		margin-inline-start: 0;
 		font-size: .85em;
@@ -1088,13 +1088,13 @@
 		opacity: 0;
 	}
 
-	li:is(:hover, :focus-within) > :is(.show-alone, .pin-source),
+	li:is(:hover, :focus-within) > :is(.show-alone, .pin-source, .open-source),
 	chart-legend .show-alone.all, .pin-source[aria-pressed=true] {
 		opacity: 1;
 	}
 
 	@media (hover: none) {
-		chart-legend .show-alone, .pin-source {
+		chart-legend .show-alone, .pin-source, .open-source {
 			opacity: 1;
 		}
 	}
@@ -1118,11 +1118,11 @@
 		overflow-wrap: anywhere;
 	}
 
-	.rest-members .pin-source {
+	.rest-members :is(.pin-source, .open-source) {
 		cursor: pointer;
 	}
 
-	chart-legend .pin-source {
+	chart-legend :is(.pin-source, .open-source) {
 		margin-inline: 0 .8em;
 	}
 

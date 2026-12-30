@@ -124,6 +124,24 @@ The fields are declared as in [fields.md](fields.md), and `value` is the start. 
 - An option of a time needs no `name`: "7 days" comes in the language of the page.
 - The controls are fields of a form, so the page has the stylesheets of `mlt261-forms`. Their script is loaded with the first chart that has some.
 
+## Open what stands behind a mark
+
+The block tool `markCommand` names a command, and each mark of the chart then opens what it counts. The application answers with a view, such as the list of those runs.
+
+| What is pressed | What comes beside `{ chart, askedFor }` |
+|---|---|
+| A bar or a dot of one source | `source`, and `moment` or `category` |
+| The plot beside the marks | `moment`. With one source alone also `source` |
+| A slice | `source`, or `category` in a pie by category |
+| "Open" beside a source in the legend or in the rest | `source` |
+
+- `source` and `category` are IDs, and `moment` is the start of the bucket, all as the service sent them.
+- With a stretch of time chosen, a press that names no `moment` brings `stretchEnds`, the starts of its first and its last bucket.
+- A mouse opens with a click, and a pull still chooses a stretch. A finger points first and opens with a second press on the same bucket. In a pie it opens at once.
+- For the keys, Enter opens the bucket that is pointed at. In lying bars with nothing to point at, the name of each row is a button.
+- The rest has no ID, so a press on it opens its members in the chart. Each of them has its own "Open".
+- A chart with `isFixed` opens as a whole, by `openCommand`. The table opens nothing.
+
 ## Limits, events and the time before
 
 ```js
