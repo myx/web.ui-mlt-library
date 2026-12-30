@@ -91,6 +91,7 @@
 	panel-state.panel-refused::before { content: "Нет доступа"; }
 	.counted-at::before { content: "Подсчитано"; }
 	.limited-by-role::before { content: "Ваша роль видит не всё"; }
+	.all-changes > summary::after { content: "Все изменения"; }
 	button.button-move-earlier::after { content: "Переместить раньше"; }
 	button.button-go::after { content: "Дальше"; }
 	button.button-move-later::after { content: "Переместить позже"; }

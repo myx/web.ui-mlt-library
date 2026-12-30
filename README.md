@@ -101,7 +101,7 @@ One folder is one version, and its name is the version. A published version is n
 | [docs/gauges.md](docs/gauges.md) | Values of now against their limits |
 | [docs/parts.md](docs/parts.md) | What fills a whole, in one bar |
 | [docs/ranked.md](docs/ranked.md) | The greatest few, and the Rest |
-| [docs/states.md](docs/states.md) | A grid of states, the worst first |
+| [docs/states.md](docs/states.md) | A grid of states, the worst first, and bands of states over time |
 | [docs/elements.md](docs/elements.md) | An element of your own, its name, and the bus between the parts |
 | [docs/styles.md](docs/styles.md) | Styles, languages, brand, and a style of your own |
 | [docs/override.md](docs/override.md) | How an application replaces any of these by its ID |

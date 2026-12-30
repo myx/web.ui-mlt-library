@@ -22,7 +22,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 | Call | Gives |
 |---|---|
 | `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id` |
-| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources`, `gauges`, `figures`, `parts`, `ranked` and `states` change in place, and any other content is built again |
+| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources`, `gauges`, `figures`, `parts`, `ranked`, `state-bands` and `states` change in place, and any other content is built again |
 | `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
 | `BLOCK_KINDS` | The function of each kind, by its name |
 | `addChartForms({ <id>: { draw, isTrend, isStacked, fits } })` | Nothing. A chart can be drawn so, see [charts.md](charts.md) |
@@ -58,6 +58,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `figures` | `items` of `name`, `value`, `note`, `state`, `lastValues`, `compareWith`, `moreIs` | Single numbers, large, with their last time and their change, see below |
 | `gauges` | `items` of `name`, `value`, `limit`, `warnFrom`, `badFrom`, and `drawAs`, `measure` | Values of now against their limits, as arcs or bars, see [gauges.md](gauges.md) |
 | `ranked` | `items` of `id`, `name`, `value`, `menu`, and `leftOut`, `measure`, `maxNamed` | The greatest few, each with a bar behind it, and the Rest, see [ranked.md](ranked.md) |
+| `state-bands` | `moments`, `eachLasts`, and `items` of `id`, `name`, `changes`, `menu` | A band of time for each thing, with the states it had, see [states.md](states.md) |
 | `states` | `items` of `id`, `name`, `state`, `note`, `menu`, and `maxShown` | A small tile for each host, service or check, the worst first, see [states.md](states.md) |
 | `parts` | `parts` of `id`, `name`, `value`, `menu`, and `whole`, `leftOut`, `measure`, `maxNamed`, `palette` | What fills a whole, such as a disk, in one bar with its legend, see [parts.md](parts.md) |
 | `chart` | `sources`, `measure`, and `moments` or `categories` | Figures of several sources over time or by category, see [charts.md](charts.md) |

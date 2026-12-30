@@ -91,6 +91,7 @@
 	panel-state.panel-refused::before { content: "Non consentito"; }
 	.counted-at::before { content: "Contato"; }
 	.limited-by-role::before { content: "Questo ruolo non vede tutto"; }
+	.all-changes > summary::after { content: "Tutti i cambi"; }
 	button.button-move-earlier::after { content: "Sposta prima"; }
 	button.button-go::after { content: "Avanti"; }
 	button.button-move-later::after { content: "Sposta dopo"; }

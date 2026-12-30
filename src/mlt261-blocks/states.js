@@ -9,7 +9,8 @@ const STATE_ORDER = ["failed", "check-failed", "suspended", "check-warning", "wa
 /** So many of one state have a tile each. More fold into one. */
 const MOST_TILES = 12;
 
-const orderPlace = (stateName) => STATE_ORDER.indexOf(STATE_ORDER.includes(stateName) ? stateName : null);
+/** The place of a state in that order. */
+export const orderPlace = (stateName) => STATE_ORDER.indexOf(STATE_ORDER.includes(stateName) ? stateName : null);
 
 const countNodes = (stateName, tileCount) => [valueNode(stateName, { kind: "state" }), el("b", null, valueNode(tileCount, { kind: "number" }))];
 

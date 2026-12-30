@@ -55,8 +55,18 @@ function scaleSteps(leastFigure, greatestFigure, leastStep, isPeriod) {
 	return Array.from({ length: Math.max(1, lastStep - firstStep) + 1 }, (emptySlot, stepIndex) => Number(((firstStep + stepIndex) * scaleStep).toPrecision(12)));
 }
 
+/** The name of a bucket of time, by its moment as sent. */
+export const momentName = (rowId, stretchLength) => stretchLength === "month" ? valueNode(rowId.slice(0, 7), { kind: "month" }) : valueNode(rowId, { kind: ["day", "week"].includes(stretchLength) ? "day" : "moment" });
+
+/** Tells every other place of the page that is drawn over time. Each takes what is of its own length of bucket. */
+export function tellSameTime(ownPlace, eventName, eventDetail) {
+	for (const otherPlace of ownPlace.getRootNode().querySelectorAll("chart-plot, chart-disc, band-rows")) {
+		otherPlace === ownPlace || otherPlace.dispatchEvent(new CustomEvent(eventName, { detail: eventDetail }));
+	}
+}
+
 /** The marks of time under the plot: at round places of the calendar where these are few, or else evenly. */
-function timeMarks(startDates, isDateOnly, stretchLength) {
+export function timeMarks(startDates, isDateOnly, stretchLength) {
 	// a date with no time is the same day everywhere, any other is where the person is
 	const partList = startDates.map((startDate) => isDateOnly
 		? { monthDay: startDate.getUTCDate(), weekDay: startDate.getUTCDay(), monthCount: startDate.getUTCFullYear() * 12 + startDate.getUTCMonth(), minuteCount: 0 }
@@ -93,7 +103,7 @@ function eventPlaces(eventList, startDates, isDateOnly, stretchLength) {
 }
 
 /** From the first start to the last end, as the language of the page writes a span. Whole days have no time. */
-function spanText(startDates, isDateOnly, stretchLength) {
+export function spanText(startDates, isDateOnly, stretchLength) {
 	const lastEnd = new Date(startDates.at(-1).getTime() + (stretchLength === "week" ? 6 * 86400 : isDateOnly ? 0 : LENGTH_SECONDS[stretchLength] ?? stretchLength ?? 0) * 1000);
 	const isWholeDays = !isDateOnly && lastEnd > startDates[0] && [startDates[0], lastEnd].every((endDate) => endDate.getHours() + endDate.getMinutes() === 0);
 	return new Intl.DateTimeFormat(pageLanguage(), {
@@ -201,7 +211,7 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 	const canPoint = !isPie && (!isLying || (isStacked && sourceRows.length > 1));
 	const figureNode = (shownFigure, figureField = measureField) => valueNode(measureField.kind === "money" ? { amount: shownFigure, currency: measureField.currency } : shownFigure, figureField);
 	const isDateOnly = isTrend && ["day", "week", "month"].includes(stretchLength), startDates = isTrend ? momentList.map(momentDate) : [];
-	const bucketName = (bucketRow) => !isTrend ? rowName(bucketRow) : stretchLength === "month" ? valueNode(bucketRow.rowId.slice(0, 7), { kind: "month" }) : valueNode(bucketRow.rowId, { kind: isDateOnly ? "day" : "moment" });
+	const bucketName = (bucketRow) => isTrend ? momentName(bucketRow.rowId, stretchLength) : rowName(bucketRow);
 	/** The time before, by place: a bucket that it lacks is a gap, and one too many is left out. */
 	const beforeRows = isTrend && compareWith && chartFigures({ measure: givenMeasure, ...compareWith, maxNamed: Infinity }), beforeFigures = ({ figures }) => bucketRows.map((emptySlot, bucketIndex) => figures[bucketIndex] ?? null);
 	/** The time before as one row, with how many of those sources stand behind each figure. */
@@ -397,12 +407,7 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 		replaceChildren(sentenceNode, ...factRows.map((factRow) => factRow && factRow[2] && el("span", { class: factRow[0] }, factRow[1](factRow[2].someRow), " ", figureNode(factRow[2].rowFigure))));
 	};
 
-	/** Tells every other chart of the page whose buckets are as long. */
-	const tellOthers = (eventName, eventDetail) => {
-		for (const otherPlace of isTrend ? placeNode.getRootNode().querySelectorAll("chart-plot, chart-disc") : []) {
-			otherPlace === placeNode || otherPlace.dispatchEvent(new CustomEvent(eventName, { detail: { stretchLength, ...eventDetail } }));
-		}
-	};
+	const tellOthers = (eventName, eventDetail) => isTrend && tellSameTime(placeNode, eventName, { stretchLength, ...eventDetail });
 	/** Points here, and at the same moment in the other charts. */
 	const pointBucket = (bucketIndex) => {
 		chosenEnds = null;

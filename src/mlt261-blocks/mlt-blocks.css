@@ -513,6 +513,151 @@
 		clip-path: inset(50%);
 	}
 
+	/* a row for each thing: its name, its band of time and its state. The marks of time stand under the bands */
+	view-block:has(> bands-body) {
+		container: chart / inline-size;
+	}
+
+	bands-body {
+		--lt-name: 9em;
+		--lt-state: 8em;
+		display: block;
+	}
+
+	band-rows, bands-more {
+		display: grid;
+		gap: .3em;
+	}
+
+	band-rows {
+		touch-action: pan-y;
+	}
+
+	band-rows:focus-visible {
+		outline-offset: 4px;
+	}
+
+	band-row {
+		display: grid;
+		grid-template-columns: var(--lt-name) minmax(0, 1fr) var(--lt-state);
+		gap: 0 .6em;
+		align-items: center;
+	}
+
+	band-row > b {
+		grid-area: 1 / 1;
+		font-weight: inherit;
+		overflow-wrap: anywhere;
+	}
+
+	band-row > .state {
+		grid-area: 1 / 3;
+		justify-self: start;
+	}
+
+	band-row > :is(details, block-items, view-commands) {
+		grid-column: 1 / -1;
+	}
+
+	band-row.has-press {
+		cursor: pointer;
+	}
+
+	band-line {
+		position: relative;
+		grid-area: 1 / 2;
+		block-size: 1.8em;
+		border-block-end: 1px solid;
+	}
+
+	/* the worse a state, the higher it stands, so its colour is not all that tells it */
+	band-line > i {
+		position: absolute;
+		inset-block-end: 0;
+		min-inline-size: 2px;
+		block-size: 45%;
+		background-color: currentColor;
+		forced-color-adjust: none;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	band-line > i:is([data-state="waiting"], [data-state="queued"], [data-state="check-warning"]) {
+		z-index: 1;
+		block-size: 70%;
+	}
+
+	band-line > i:is([data-state="failed"], [data-state="suspended"], [data-state="check-failed"]) {
+		z-index: 2;
+		block-size: 100%;
+	}
+
+	band-rows.pointed band-line::after {
+		position: absolute;
+		z-index: 3;
+		inset-block: 0;
+		inset-inline-start: calc(var(--lt-place) * 1%);
+		inline-size: max(2px, var(--lt-room) * 1%);
+		background-color: currentColor;
+		opacity: .25;
+		content: "";
+	}
+
+	band-line > [data-state="done"] {
+		block-size: 20%;
+	}
+
+	bands-body > chart-marks {
+		display: block;
+		margin-inline: calc((var(--lt-name) + .6em) / .85) calc((var(--lt-state) + .6em) / .85);
+	}
+
+	:is(.more-bands, .all-changes) > summary {
+		padding-block: .4em;
+		cursor: pointer;
+	}
+
+	view-block .all-changes > ul {
+		display: grid;
+		gap: .3em;
+		overflow: auto;
+		max-block-size: 20em;
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+
+	.all-changes li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 .8em;
+		align-items: center;
+	}
+
+	@container chart (inline-size < 34em) {
+		bands-body {
+			--lt-name: 0px;
+			--lt-state: 0px;
+		}
+
+		band-row {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+
+		band-row > .state {
+			grid-area: 1 / 2;
+		}
+
+		band-line {
+			grid-area: 2 / 1 / 3 / -1;
+			block-size: 1.4em;
+		}
+
+		bands-body > chart-marks {
+			margin-inline: 0;
+		}
+	}
+
 	chart-legend {
 		display: block;
 	}
