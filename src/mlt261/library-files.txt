@@ -1,6 +1,6 @@
 sha256-aBO55Er0ai9JDdRoFmzGsHbVhCKhnA/ylt+B4Jb84ms= mlt261-blocks/README.md
 sha256-f9Ss0FaWk8Zm/SSTNxTc0J1w6Ckj8xizGPAnLEwoGSw= mlt261-blocks/block-kinds.js
-sha256-pkAZjexJjo0Kz3TRyWl0XGaLLM8ehgqojxEY0R9rLW4= mlt261-blocks/chart-figures.js
+sha256-LafNcr7U50yttVOYm/seJih65dRI9zAxGfgL2GBeMAg= mlt261-blocks/chart-figures.js
 sha256-muasmTqb7/RPCv9cXfRaPFhcO9IiwOhQS93u0SX7QHQ= mlt261-blocks/chart-forms.js
 sha256-+ia1grM9s4+8LzBEeURSZv8llFhTJHTc9xZr1wNMpgk= mlt261-blocks/chart-view.js
 sha256-i8FQTBJcKGNgV9ozbJd9oClj37kOIEuKhS/xHW8UQRs= mlt261-blocks/compare.js

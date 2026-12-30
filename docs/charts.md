@@ -227,6 +227,7 @@ A bucket is one place on the axis, and the buckets decide the type. A chart has 
 - `maxNamed` sources are named, 9 where nothing is said. The block names 9 at most, as there are nine colours, and 6 where bars stand side by side. All others stand as one rest, which is always the last row.
 - A source too small to be seen joins the rest, though there is room: below a twenty-fifth of the greatest one, and of the whole in a pie or in areas. One small source alone keeps its name. `smallAgainst` is `greatest` or `whole`, for `chartFigures` alone.
 - Where nobody is left to name, the grey one is called "All".
+- A source with nothing in the whole time is left out before anybody is named, and the rest does not count it. Nothing is `null` or 0 everywhere, and for a measure that never adds up `null` alone. The CSV has it. Where every source has nothing, all stay.
 - The sources of `pinnedSources` are named first. With `maxNamed: Infinity` everyone is named, and nobody is too small.
 - `rankBy` is `sum` or `latest`, over the whole chart and never bucket by bucket. A measure that always adds up goes by its sum. Any other goes by its latest figure over time, and a source that has none stands after those that have one. `latest` needs moments, and `sum` needs a measure that is added over the buckets.
 - A measure that never adds up has nothing to rank by over several categories, so its sources stay in the order given.
@@ -242,7 +243,7 @@ A service that does not send every source or category says in `leftOut` what it 
 | `leftOut.categories` | `count`, and `values` with one figure for each source: the sum of the categories left out |
 | `leftOut.sources.inLeftOutCategories` | Where both are left out: the figure of those sources in those categories |
 
-- A measure that never adds up has `count` alone.
+- A measure that never adds up may have `count` alone. Its `leftOut.sources.values` are the figures of all that was left out, counted by the service, and are shown as they are and never added. Where the chart itself puts one more source into the rest, the figure of the rest is not known, so send no more sources than are named.
 - The service ranks as the chart does. Otherwise a source it left out may be greater than one that is named.
 
 ## What comes back

@@ -8,7 +8,9 @@ const SMALLEST_PART = 25;
 
 /** The first rows by rank, or as given with no `rankOf`. All others, and `leftOutRow` of the service, become one rest at the end. With `pinnedIds` those rows are named first, and the small ones never. */
 function foldRows(givenRows, leftOutRow, rowLimit, rankOf, isAdded, totalOf, { pinnedIds, isAgainstWhole } = {}) {
-	const totalRows = givenRows.map((givenRow) => ({ ...givenRow, rowTotal: totalOf(givenRow) }));
+	// a source with nothing to show takes no name from another. For a measure that is never added, 0 is something, such as no errors
+	const filledRows = pinnedIds && rowLimit < Infinity ? givenRows.filter(({ rowId, figures }) => pinnedIds.has(rowId) || figures.some((oneFigure) => isAdded ? oneFigure : oneFigure !== null)) : givenRows;
+	const totalRows = (filledRows.length > 0 ? filledRows : givenRows).map((givenRow) => ({ ...givenRow, rowTotal: totalOf(givenRow) }));
 	const orderedRows = rankOf ? totalRows.map((totalRow) => ({ totalRow, rankFigure: rankOf(totalRow) ?? -Infinity })).sort((oneRank, otherRank) => oneRank.rankFigure === otherRank.rankFigure ? 0 : otherRank.rankFigure - oneRank.rankFigure).map(({ totalRow }) => totalRow) : totalRows;
 	const rowSizes = totalRows.map(({ rowTotal }) => Math.abs(rowTotal ?? 0)), seenAgainst = !pinnedIds || !isAdded || rowLimit === Infinity ? 0 : isAgainstWhole ? addFigures([...rowSizes, Math.abs((leftOutRow && totalOf(leftOutRow)) ?? 0)]) : rowSizes.reduce((greatestSize, rowSize) => Math.max(greatestSize, rowSize), 0);
 	const smallRows = new Set(orderedRows.filter(({ rowTotal }) => rowTotal !== null && Math.abs(rowTotal) * SMALLEST_PART < seenAgainst));
@@ -23,7 +25,7 @@ function foldRows(givenRows, leftOutRow, rowLimit, rankOf, isAdded, totalOf, { p
 		return orderedRows;
 	}
 	const addedRows = leftOutRow ? [...memberRows, leftOutRow] : memberRows;
-	const restRow = { isRest: true, isAll: shownRows.length === 0, rowCount: memberRows.length + leftOutCount, leftOutCount, memberRows, figures: addedRows[0].figures.map((emptySlot, figureIndex) => isAdded ? addFigures(addedRows.map(({ figures }) => figures[figureIndex])) : null) };
+	const restRow = { isRest: true, isAll: shownRows.length === 0, rowCount: memberRows.length + leftOutCount, leftOutCount, memberRows, figures: addedRows[0].figures.map((emptySlot, figureIndex) => isAdded ? addFigures(addedRows.map(({ figures }) => figures[figureIndex])) : memberRows.length === 0 ? leftOutRow.figures[figureIndex] : null) };
 	return [...shownRows, { ...restRow, rowTotal: totalOf(restRow) }];
 }
 
@@ -54,19 +56,19 @@ export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentLis
 		return figureList;
 	};
 	const sourceFigures = sourceList.map(({ id: sourceId, values: figureList }) => checkedFigures(figureList, sourceId));
-	leftOutSources && isAdded && sourceFigures.push(checkedFigures(leftOutSources.values, "leftOut.sources"));
+	(isAdded ? leftOutSources : leftOutSources?.values) && sourceFigures.push(checkedFigures(leftOutSources.values, "leftOut.sources"));
 	overallValues && checkedFigures(overallValues, "overallValues");
 	const bucketRows = foldRows(
 		bucketHeads.map((bucketHead, bucketIndex) => ({ ...bucketHead, figures: sourceFigures.map((figureList) => figureList[bucketIndex]), overallFigure: overallValues?.[bucketIndex] ?? null })),
 		leftOutCategories && { count: leftOutCategories.count, figures: isAdded ? [...leftOutCategories.values, ...leftOutSources ? [leftOutSources.inLeftOutCategories ?? null] : []] : sourceFigures.map(() => null) },
 		categoryOrder === "greatestFirst" ? rowLimit : Infinity,
-		categoryOrder === "greatestFirst" && (({ figures, rowTotal }) => rowTotal ?? (!isAdded && figures.length === 1 ? figures[0] : null)),
+		categoryOrder === "greatestFirst" && (({ figures, rowTotal }) => rowTotal ?? (!isAdded && sourceList.length === 1 ? figures[0] : null)),
 		isAdded, ({ figures, overallFigure = null }) => isAdded ? addFigures(figures) : overallFigure
 	);
 	const foldedFigures = (sourceIndex) => bucketRows.map(({ figures }) => figures[sourceIndex]), totalOf = (figureList) => isAddedAcross ? addFigures(figureList) : isAdded ? figureList.at(-1) ?? null : null;
 	const sourceRows = foldRows(
 		sourceList.map(({ id: sourceId, name: sourceName, state: sourceState }, sourceIndex) => ({ rowId: sourceId, shownName: sourceName, sourceState, figures: foldedFigures(sourceIndex) })),
-		leftOutSources && { count: leftOutSources.count, figures: isAdded ? foldedFigures(sourceList.length) : bucketRows.map(() => null) },
+		leftOutSources && { count: leftOutSources.count, figures: isAdded || leftOutSources.values ? foldedFigures(sourceList.length) : bucketRows.map(() => null) },
 		rowLimit,
 		({ figures, rowTotal }) => isTrend && (rankName === "latest" || !isAddedAcross) ? figures.at(-1) : rowTotal ?? (!isAdded && figures.length === 1 ? figures[0] : null),
 		isAdded, ({ figures }) => totalOf(figures), { pinnedIds: new Set(pinnedList), isAgainstWhole: smallAgainst === "whole" }

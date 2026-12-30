@@ -95,7 +95,7 @@ const testCases = {
 	},
 
 	"a gap is no zero"() {
-		const { sourceRows, bucketRows } = chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: [{ id: "one", values: [0, null, 2] }, { id: "two", values: [null, null, 1] }, { id: "none", values: [null, null, null] }] });
+		const { sourceRows, bucketRows } = chartFigures({ ...AMOUNT, ...THREE_HOURS, pinnedSources: ["none"], sources: [{ id: "one", values: [0, null, 2] }, { id: "two", values: [null, null, 1] }, { id: "none", values: [null, null, null] }] });
 		assertEqual(sourceRows.map(({ figures }) => figures), [[0, null, 2], [null, null, 1], [null, null, null]], "the figures");
 		assertEqual([rowTotals(sourceRows), rowTotals(bucketRows)], [[2, 1, null], [0, null, 3]], "the totals");
 	},
@@ -826,6 +826,26 @@ const testCases = {
 		assertEqual(rowsOf([60, 34, 3, 2, 1], { maxNamed: Infinity }).length, 5, "with no limit all are named");
 	},
 
+	"a source with nothing in the time shown is left out before the limit is counted"() {
+		const rowsOf = (someData) => chartFigures(someData).sourceRows.map(({ isRest, rowId, rowCount }) => isRest ? `rest ${rowCount}` : rowId);
+		const withEmpty = [{ id: "one", values: [5, 6, 7] }, { id: "zero", values: [0, 0, 0] }, { id: "none", values: [null, null, null] }, { id: "both", values: [5, -5, 0] }];
+		assertEqual(rowsOf({ ...AMOUNT, ...THREE_HOURS, sources: withEmpty, rankBy: "sum" }), ["one", "both"], "of an amount, and what goes up and down is something");
+		assertEqual(rowsOf({ ...AMOUNT, ...THREE_HOURS, sources: withEmpty, maxNamed: 1 }), ["one", "rest 1"], "the rest does not count it");
+		assertEqual(rowsOf({ ...RATIO, ...THREE_HOURS, sources: withEmpty }).includes("zero"), true, "no errors at all is something");
+		assertEqual(rowsOf({ ...RATIO, ...THREE_HOURS, sources: withEmpty }).includes("none"), false, "and not known is not");
+		assertEqual(rowsOf({ ...AMOUNT, ...THREE_HOURS, sources: withEmpty.slice(1, 3) }), ["zero", "none"], "where all have nothing they stay");
+		assertEqual(rowsOf({ ...AMOUNT, ...THREE_HOURS, sources: withEmpty, pinnedSources: ["zero"] }).includes("zero"), true, "a pinned one stays");
+		assertEqual(rowsOf({ ...AMOUNT, ...THREE_HOURS, sources: withEmpty, maxNamed: Infinity }).length, 4, "and a copy has every one");
+	},
+
+	"a service gives the figure of a rest that nobody can add"() {
+		const givenData = { ...RATIO, ...THREE_HOURS, sources: [{ id: "one", values: [5, 6, 7] }, { id: "two", values: [1, 2, 3] }], leftOut: { sources: { count: 8, values: [4, null, 2] } } };
+		assertEqual(chartFigures(givenData).sourceRows.at(-1).figures, [4, null, 2], "as it was sent");
+		assertEqual(chartFigures({ ...givenData, maxNamed: 1 }).sourceRows.at(-1).figures, [null, null, null], "not known, where the chart puts one more into it");
+		assertEqual(chartFigures({ ...givenData, leftOut: { sources: { count: 8 } } }).sourceRows.at(-1).figures, [null, null, null], "nor with a count alone");
+		assertThrows({ ...givenData, leftOut: { sources: { count: 8, values: [4] } } }, /leftOut.sources has 1 values for 3/, "one for each bucket");
+	},
+
 	"who is small depends on the form"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: Array.from({ length: 30 }, (emptySlot, sourceIndex) => ({ id: `f${sourceIndex}`, values: [10, 10] })) }), legendCount = () => drawnNode.querySelectorAll("chart-legend .show-part").length;
 		assertEqual([legendCount(), drawnNode.querySelectorAll(".chart-rest.all").length], [10, 0], "bars name nine");
@@ -976,7 +996,7 @@ const testCases = {
 	},
 
 	"a chart of lines draws no picture out of nothing when the shown source knows nothing"() {
-		const drawnNode = drawChart({ ...RATIO, ...manyDays(2), sources: [{ id: "known", values: [1, 2] }, { id: "silent", values: [null, null] }] });
+		const drawnNode = drawChart({ ...RATIO, ...manyDays(2), pinnedSources: ["silent"], sources: [{ id: "known", values: [1, 2] }, { id: "silent", values: [null, null] }] });
 		drawnNode.querySelector("chart-legend .show-part").click();
 		assertEqual([drawnNode.querySelectorAll("path").length, textsOf(drawnNode, "chart-scale > *")], [0, ["1", "0"]], "the plot");
 	},
