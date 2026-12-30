@@ -79,6 +79,37 @@ A row of buttons above the chart has the ways that fit its data. `drawAs` and `i
 - A chart whose block has an `id` stands as the person left it when it is drawn anew with newer figures. This holds until the page is loaded again. What does not fit the new figures is left out.
 - To keep the way for longer, give `chartCommand` among the tools of `blockNode`. The chart raises it with `{ chart, drawAs, isPartOfWhole }`, where `chart` is the path of the block, and follows the same from outside. `drawAs` is then `table` too.
 
+## Limits, events and the time before
+
+```js
+{
+	limitLines: [{ name: "Paid for", value: 500, state: "failed" }],
+	events: [{ moment: "2026-05-04T11:30:00Z", name: "Deploy", state: "done" }],
+	compareWith: { name: "April", moments: ["2026-04-01", "2026-04-02"], sources: [{ id: "web", values: [90, 120] }] }
+}
+```
+
+- A limit is a dashed line at its `value`, with its `name` and figure. The scale always reaches it. Lying bars, a pie and a share have none.
+- An event stands at its `moment` in a chart over time. Its name comes on top when its bucket is pointed at. An event outside the time is left out.
+- In buckets of a day or longer an event stands on the day it has where the person is.
+- The `state` of both gives the colour, by the names that states have everywhere, such as `done`, `waiting` and `failed`. With none they have the colour of the text.
+- `compareWith` is the same time before, with `moments`, `sources` and `overallValues` of its own. Its buckets are compared by place, so the first with the first. A place it lacks is a gap.
+- Over bars and areas the time before is one dashed line of all sources together. Among lines each source has its own, dashed and pale in its colour.
+- It has a line in the legend with its figure, and a column in the table. A pie and a share leave it out.
+- The top of the chart says by how many percent the figure changed. It says nothing for a ratio, for a time before with a gap, and for a last bucket that is not over.
+
+## Many buckets
+
+- Up to 400 buckets have a bar each. A longer time is drawn as areas, or as lines where a figure is below zero, and the bars are not offered.
+- A line or an area of more than 1500 buckets is drawn from fewer points. The greatest, the least and every gap of each short stretch stay, so no peak is lost. Pointing, the figures and the table have every bucket.
+
+## Newer figures
+
+`updateBlock(drawnBlock, blockData, blockPath, blockTools)` draws newer data into the block that stands. Give it the whole data, as for `blockNode`.
+
+- The ways, what is hidden, the chosen stretch, the scroll of the table and the focus stay. The moment that is pointed at stays too, though it may stand at another place.
+- With another title the block is built again.
+
 ## The table
 
 - It has a row for each bucket and a column for each source, whatever is hidden.

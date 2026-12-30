@@ -3,6 +3,8 @@
 import { el } from "../mlt261/markup.js";
 
 const SVG_SPACE = "http://www.w3.org/2000/svg";
+/** A row of more buckets is drawn from some of them: of so many columns of the plot, each the least, the greatest and a gap. */
+const MOST_POINTS = 1500, PLOT_COLUMNS = 500;
 
 export const roundPlace = (placeNumber) => Number(placeNumber.toFixed(4));
 
@@ -52,8 +54,37 @@ const standingBars = (drawnChart) => drawnChart.shownBuckets.map(({ figures }, b
 	class: figures.every((oneFigure) => oneFigure === null) ? "unknown" : drawnChart.isLastUnfinished && bucketIndex === drawnChart.shownBuckets.length - 1 && "unfinished"
 }, ...partNodes(drawnChart, bucketIndex, "inset-block-end", "block-size")));
 
-const drawnPaths = ({ extentRows, seriesKeys, scalePlace, isLastUnfinished, formName }) => svgNode("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none" }, ...extentRows.flatMap((sourceExtents, sourceIndex) => {
-	const lastIndex = sourceExtents.length - 1, placeList = sourceExtents.map((oneExtent, bucketIndex) => oneExtent && { placeAcross: (bucketIndex + .5) / sourceExtents.length * 100, placeStart: scalePlace(oneExtent[0]), placeEnd: scalePlace(oneExtent[1]) });
+/** The buckets to draw some rows from, in their order. The first one and the last two always stay. */
+function keptBuckets(extentRows) {
+	const { length: bucketCount } = extentRows[0];
+	if (bucketCount <= MOST_POINTS) {
+		return [...extentRows[0].keys()];
+	}
+	const keptIndexes = new Set([0, bucketCount - 2, bucketCount - 1]);
+	for (const sourceExtents of extentRows) {
+		let columnIndex = -1, leastIndex, greatestIndex;
+		sourceExtents.forEach((oneExtent, bucketIndex) => {
+			const nextColumn = Math.floor(bucketIndex / bucketCount * PLOT_COLUMNS);
+			if (nextColumn !== columnIndex) {
+				[leastIndex, greatestIndex].forEach((keptIndex) => keptIndex === undefined || keptIndexes.add(keptIndex));
+				columnIndex = nextColumn;
+				leastIndex = greatestIndex = undefined;
+			}
+			if (!oneExtent) {
+				keptIndexes.add(bucketIndex);
+				return;
+			}
+			leastIndex = leastIndex === undefined || oneExtent[1] < sourceExtents[leastIndex][1] ? bucketIndex : leastIndex;
+			greatestIndex = greatestIndex === undefined || oneExtent[1] > sourceExtents[greatestIndex][1] ? bucketIndex : greatestIndex;
+		});
+		[leastIndex, greatestIndex].forEach((keptIndex) => keptIndex === undefined || keptIndexes.add(keptIndex));
+	}
+	return [...keptIndexes].sort((oneIndex, otherIndex) => oneIndex - otherIndex);
+}
+
+const drawnPaths = ({ extentRows, seriesKeys, scalePlace, isLastUnfinished, formName }, sharedBuckets = formName === "areas" && extentRows.length > 0 ? keptBuckets(extentRows) : undefined) => svgNode("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none" }, ...extentRows.flatMap((sourceExtents, sourceIndex) => {
+	// areas lie on each other, so they turn at the same buckets
+	const placeList = (sharedBuckets ?? keptBuckets([sourceExtents])).map((bucketIndex) => [sourceExtents[bucketIndex], bucketIndex]).map(([oneExtent, bucketIndex]) => oneExtent && { placeAcross: (bucketIndex + .5) / sourceExtents.length * 100, placeStart: scalePlace(oneExtent[0]), placeEnd: scalePlace(oneExtent[1]) }), lastIndex = placeList.length - 1;
 	return (isLastUnfinished ? [[null, placeList.map((onePlace, bucketIndex) => bucketIndex === lastIndex ? null : onePlace)], ["unfinished", placeList.map((onePlace, bucketIndex) => bucketIndex >= lastIndex - 1 ? onePlace : null)]] : [[null, placeList]])
 		.map(([pathClass, pathPlaces]) => [pathClass, pathText(pathPlaces, formName === "areas")]).filter(([pathClass, outlineText]) => outlineText)
 		.map(([pathClass, outlineText]) => svgNode("path", { d: outlineText, "data-series": seriesKeys[sourceIndex], class: pathClass }));

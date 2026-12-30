@@ -22,6 +22,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 | Call | Gives |
 |---|---|
 | `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id` |
+| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources` changes in place, and any other content is built again |
 | `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
 | `BLOCK_KINDS` | The function of each kind, by its name |
 | `addChartForms({ <id>: { draw, isTrend, isStacked, fits } })` | Nothing. A chart can be drawn so, see [charts.md](charts.md) |

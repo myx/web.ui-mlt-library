@@ -695,6 +695,122 @@ const testCases = {
 		}
 	},
 
+	"a limit line stands at its figure with its name, and the scale reaches it"() {
+		const chartData = { ...AMOUNT, ...manyDays(2), limitLines: [{ name: "Paid for", value: 90, state: "failed" }, { value: 30 }], sources: [{ id: "one", values: [10, 20] }, { id: "two", values: [30, 40] }] }, drawnNode = drawChart(chartData);
+		assertEqual([textsOf(drawnNode, "chart-scale > *")[0], stylesOf(drawnNode, "chart-limit", "inset-block-end"), textsOf(drawnNode, "chart-limit"), [...drawnNode.querySelectorAll("chart-limit")].map(({ dataset }) => dataset.state ?? "")], ["100", ["90%", "30%"], ["Paid for 90", "30"], ["failed", ""]], "over bars");
+		drawnNode.querySelectorAll("chart-legend .show-part")[0].click();
+		assertEqual(stylesOf(drawnNode, "chart-limit", "inset-block-end"), ["90%", "30%"], "it stays when a source is hidden");
+		showWay(drawnNode, "share");
+		assertEqual(drawnNode.querySelectorAll("chart-limit").length, 0, "a share has no limit in figures");
+		showWay(drawnNode, "share");
+		showWay(drawnNode, "pie");
+		assertEqual(drawnNode.querySelectorAll("chart-limit").length, 0, "and a pie has none");
+		assertEqual(stylesOf(drawChart({ ...RATIO, ...manyDays(2), limitLines: [{ value: 0 }], sources: [{ id: "one", values: [40, 50] }] }), "chart-limit", "inset-block-end"), ["0%"], "lines begin where the limit is");
+		assertEqual(drawChart({ ...chartData, limitLines: [{ value: "90" }] }).querySelectorAll("[role=alert]").length, 1, "a limit that is no number is an error");
+	},
+
+	"an event stands at its moment, and is named when it is pointed at"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...THREE_HOURS, events: [{ moment: "2026-05-04T11:30:00Z", name: "Deploy", state: "done" }, { moment: "2026-05-04T11:45:00Z", name: "Restart" }, { moment: "2026-05-04T09:00:00Z", name: "Before" }, { moment: "2026-05-04T13:00:00Z", name: "After" }], sources: [{ id: "one", values: [1, 2, 3] }] });
+		assertEqual(stylesOf(drawnNode, "chart-event", "inset-inline-start"), ["50%", "58.3333%"], "two are in this time");
+		const plotNode = drawnNode.querySelector("chart-plot"), namedNow = () => textsOf(drawnNode, "chart-head > small");
+		assertEqual(namedNow(), [], "at rest");
+		pointAt(plotNode, 1, 3);
+		assertEqual([namedNow(), drawnNode.querySelectorAll("chart-event.pointed").length, drawnNode.querySelector("chart-head").lastElementChild.localName], [["Deploy", "Restart"], 2, "b"], "pointed at, and the figure stays at the end");
+		pointAt(plotNode, 2, 3);
+		assertEqual([namedNow(), drawnNode.querySelectorAll("chart-event.pointed").length], [[], 0], "beside them");
+		pressKey(plotNode, "End");
+		pressKey(plotNode, "ArrowLeft", true);
+		pressKey(plotNode, "Enter");
+		assertEqual(stylesOf(drawnNode, "chart-event", "inset-inline-start"), ["25%", "37.5%"], "in a chosen stretch");
+		assertEqual(stylesOf(drawChart({ ...LEVEL, ...manyDays(4), events: [{ moment: "2026-05-02", name: "Move" }], sources: [{ id: "one", values: [1, 2, 3, 4] }] }), "chart-event", "inset-inline-start"), ["37.5%"], "an event of a whole day stands in the middle of it");
+	},
+
+	"the time before is drawn weaker, compared by place"() {
+		const chartData = {
+			...AMOUNT, ...manyDays(3), sources: [{ id: "one", name: "One", values: [2, 3, 4] }, { id: "two", name: "Two", values: [4, 5, 6] }],
+			compareWith: { name: "The days before", moments: ["2026-04-28", "2026-04-29"], sources: [{ id: "two", values: [10, 2] }, { id: "one", values: [6, null] }] }
+		}, drawnNode = drawChart(chartData), plotNode = drawnNode.querySelector("chart-plot");
+		const beforePaths = () => [...drawnNode.querySelectorAll(".time-before path")].map((pathNode) => `${pathNode.dataset.series} ${pathNode.getAttribute("d")}`), beforeEntry = () => textsOf(drawnNode, "chart-legend .before-entry > *").filter(Boolean);
+		assertEqual([textsOf(drawnNode, "chart-scale > *")[0], beforePaths(), beforeEntry()], ["20", ["before M16.6667 20L50 90"], ["The days before", "18"]], "over bars one line of all together, on the same scale, and a missing day is a gap");
+		assertEqual([textsOf(drawnNode, "chart-head > *"), drawnNode.querySelectorAll("chart-bucket").length], [["May 1 – 3, 2026", "24"], 3], "no change is counted against a time with a gap");
+		pointAt(plotNode, 1, 3);
+		assertEqual([beforeEntry(), textsOf(drawnNode, "chart-head > *")], [["The days before", "Apr 29, 2026", "2"], ["May 2, 2026", "+300%", "8"]], "at a moment, with how it changed");
+		pointAt(plotNode, 2, 3);
+		assertEqual([beforeEntry(), textsOf(drawnNode, "chart-head > *")], [["The days before", "–"], ["May 3, 2026", "10"]], "where there is none before");
+		plotNode.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+		drawnNode.querySelectorAll("chart-legend .show-part")[0].click();
+		assertEqual([beforePaths(), beforeEntry()], [["before M16.6667 0Z"], ["The days before", "6"]], "a hidden source is hidden there too");
+		drawnNode.querySelectorAll("chart-legend .show-part")[0].click();
+		const boxesOf = (...boxPaths) => boxPaths.map((boxPath) => drawnNode.querySelector(boxPath).getBoundingClientRect()).map((nodeBox) => [nodeBox.left, nodeBox.width, nodeBox.height].map(Math.round).join(" "));
+		assertEqual([new Set(boxesOf("chart-plot", ".time-before")).size, drawnNode.querySelector("chart-bucket > i").offsetWidth > 4], [1, true], "it lies over the whole plot, and the bars keep their room");
+		showWay(drawnNode, "areas");
+		assertEqual([getComputedStyle(drawnNode.querySelector(".time-before path")).fill, drawnNode.querySelectorAll(".time-before path").length], ["none", 1], "over areas it is a line and no area");
+		showWay(drawnNode, "lines");
+		assertEqual(new Set(boxesOf("chart-plot", "chart-plot > svg:first-child", ".time-before")).size, 1, "both lie over each other");
+		assertEqual(beforePaths().map((pathText) => pathText.split(" ")[0]), [...drawnNode.querySelectorAll("chart-plot > svg:first-child > path")].map(({ dataset }) => dataset.series), "a line has its own line before, in its colour");
+		showWay(drawnNode, "table");
+		assertEqual([textsOf(drawnNode, "thead th"), textsOf(drawnNode, "tbody tr:first-child td"), textsOf(drawnNode, "tbody tr:last-child td")], [["", "Two", "One", "", "The days before"], ["4", "2", "6", "16"], ["6", "4", "10", ""]], "in the table");
+		for (const wayName of ["pie", "bars", "share"]) {
+			showWay(drawnNode, wayName);
+			assertEqual(drawnNode.querySelectorAll(".time-before, .before-entry").length, wayName === "bars" ? 2 : 0, wayName);
+		}
+		const oneNode = drawChart({ ...LEVEL, ...manyDays(2), sources: [{ id: "one", values: [2, 3] }], isLastUnfinished: true, compareWith: { name: "Before", moments: ["2026-04-28", "2026-04-29"], sources: [{ id: "one", values: [1, 6] }] } });
+		assertEqual([textsOf(oneNode, "chart-legend .before-entry b"), textsOf(oneNode, "chart-head > *"), oneNode.querySelectorAll("chart-legend .show-part").length], [["6"], ["May 1 – 2, 2026", "3"], 0], "one source has this entry alone, and a day that is not over is not compared");
+	},
+
+	"a long time is thinned, and its peaks and gaps stay"() {
+		const minuteCount = 6000, startTime = Date.UTC(2026, 4, 4) / 1000, moments = Array.from({ length: minuteCount }, (emptySlot, minuteIndex) => startTime + minuteIndex * 60);
+		const longData = { measure: { kind: "number", addsUp: "notOverTime" }, eachLasts: "minute", moments, sources: [
+			{ id: "one", values: moments.map((oneMoment, minuteIndex) => minuteIndex === 3333 ? 1000 : minuteIndex === 1111 ? null : 400 + minuteIndex % 7) },
+			{ id: "two", values: moments.map((oneMoment, minuteIndex) => minuteIndex === 4444 ? 0 : 100) }] };
+		const drawnNode = drawChart(longData), pathsNow = () => [...drawnNode.querySelectorAll("chart-plot path")].map((pathNode) => pathNode.getAttribute("d"));
+		assertEqual(pathsNow().map((pathText) => pathText.split("L").length < 2600), [true, true], "fewer points than buckets");
+		assertEqual([pathsNow()[0].includes("L55.5583 0L"), pathsNow()[1].includes("L74.075 100L"), pathsNow()[0].split("M").length - 1], [true, true, 2], "the greatest, the least, and the gap");
+		showWay(drawnNode, "areas");
+		assertEqual(new Set(pathsNow().map((pathText) => pathText.replace(/Z$/, "").split(/[ML]/).length)).size <= 2, true, "the areas meet at the same moments");
+		assertEqual(waysOf(drawnNode), ["areas lines pie table share", "areas"], "bars have no room");
+		assertEqual(waysOf(drawChart({ ...longData, measure: AMOUNT.measure, sources: [{ id: "one", values: moments.map(() => -1) }] })), ["lines table", "lines"], "and with a figure below zero there are lines");
+		pointAt(drawnNode.querySelector("chart-plot"), 3333, minuteCount);
+		assertEqual(textsOf(drawnNode, "chart-legend b"), ["1,000", "100"], "pointing finds every bucket");
+	},
+
+	"new figures come in, and the focus and what is pointed at stay"() {
+		const chartData = (firstDay, ...figureLists) => ({ ...AMOUNT, eachLasts: "day", moments: figureLists[0].map((oneFigure, dayIndex) => `2026-05-0${firstDay + dayIndex}`), sources: figureLists.map((values, sourceIndex) => ({ id: `new-${sourceIndex}`, values })) });
+		const drawnNode = drawChart(chartData(1, [1, 2, 3], [4, 5, 6])), bodyNode = drawnNode.querySelector("chart-body"), linesButton = drawnNode.querySelector("[data-way=lines]");
+		drawnNode.querySelector("chart-plot").focus();
+		pressKey(drawnNode.querySelector("chart-plot"), "End");
+		pressKey(drawnNode.querySelector("chart-plot"), "ArrowLeft");
+		bodyNode.mltUpdate(chartData(2, [2, 3, 7], [5, 6, 8]));
+		assertEqual([document.activeElement === drawnNode.querySelector("chart-plot"), textsOf(drawnNode, "chart-head > *"), drawnNode.querySelectorAll("chart-bucket.pointed").length], [true, ["May 2, 2026", "7"], 1], "the same moment");
+		assertEqual(linesButton === drawnNode.querySelector("[data-way=lines]"), true, "the switches stand where they stood");
+		const secondButton = drawnNode.querySelectorAll(".show-part")[1];
+		secondButton.focus();
+		secondButton.click();
+		bodyNode.mltUpdate(chartData(2, [2, 3, 70], [5, 6, 8]));
+		const focusedButton = document.activeElement;
+		assertEqual([focusedButton.matches(".show-part"), focusedButton.textContent.startsWith("new-0"), focusedButton.getAttribute("aria-pressed")], [true, true, "false"], "the same source, though it is the greatest now");
+		bodyNode.mltUpdate({ ...chartData(2, [2, 3, 7]), drawAs: "rings" });
+		assertEqual(drawnNode.querySelectorAll("[role=alert], chart-plot").length, 1, "an error stands there");
+		bodyNode.mltUpdate(chartData(2, [2, 3, 7]));
+		assertEqual([drawnNode.querySelectorAll("[role=alert]").length, waysOf(drawnNode)[0]], [0, "bars areas lines table"], "until good figures come, with the ways that fit them");
+		const emptyNode = drawChart(chartData(1, [null, null]));
+		emptyNode.querySelector("chart-body").mltUpdate(chartData(1, [1, 2], [3, 4]));
+		assertEqual([waysOf(emptyNode)[1], emptyNode.querySelectorAll("chart-bucket").length], ["bars", 2], "and where nothing was");
+	},
+
+	async "updateBlock changes a drawn block in place"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js");
+		const chartData = (...values) => ({ kind: "chart", title: "Visits", ...AMOUNT, ...manyDays(values.length), sources: [{ id: "one", values }] }), drawnNode = drawChart(chartData(1, 2)), plotNode = drawnNode.querySelector("chart-plot"), linesButton = drawnNode.querySelector("[data-way=lines]");
+		updateBlock(drawnNode, chartData(1, 2, 3), "0", {});
+		assertEqual([drawnNode.isConnected, linesButton === drawnNode.querySelector("[data-way=lines]"), plotNode.isConnected, drawnNode.querySelectorAll("chart-bucket").length], [true, true, false, 3], "newer figures come into the chart that stands");
+		updateBlock(drawnNode, { ...chartData(1, 2), title: "Calls" }, "0", {});
+		assertEqual([textsOf(drawnNode, "h2"), drawnNode.querySelectorAll("chart-bucket").length], [["Calls"], 2], "another title");
+		updateBlock(drawnNode, { kind: "text", id: "note", text: "None today" }, "0", {});
+		assertEqual([drawnNode.dataset.kind, drawnNode.dataset.id, drawnNode.textContent], ["text", "note", "None today"], "another kind");
+		updateBlock(drawnNode, chartData(4, 5), "0", {});
+		assertEqual([drawnNode.dataset.kind, "id" in drawnNode.dataset, drawnNode.querySelectorAll("chart-bucket").length], ["chart", false, 2], "and a chart again");
+	},
+
 	"a chart with isFixed has no switches"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), isFixed: true, sources: [{ id: "one", values: [1, 2] }, { id: "two", values: [3, 4] }] });
 		assertEqual([drawnNode.querySelectorAll("chart-ways").length, drawnNode.querySelectorAll("chart-plot").length], [0, 1], "the panel of a dashboard sets it");

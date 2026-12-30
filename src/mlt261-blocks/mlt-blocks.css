@@ -530,6 +530,10 @@
 		font-size: .85em;
 	}
 
+	chart-ways:empty {
+		display: none;
+	}
+
 	chart-ways > button {
 		padding: .2em .5em;
 	}
@@ -687,6 +691,95 @@
 		pointer-events: none;
 	}
 
+	/* the time before lies over the bars, and is weaker than what is now */
+	chart-plot > .time-before {
+		position: absolute;
+		inset: 0;
+		inline-size: 100%;
+		block-size: 100%;
+		pointer-events: none;
+	}
+
+	chart-plot > .time-before > path {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2px;
+		stroke-dasharray: 6 5;
+	}
+
+	chart-plot.lines > .time-before > path {
+		stroke-width: 1.5px;
+		opacity: .6;
+	}
+
+	chart-legend .before-entry {
+		display: flex;
+		gap: .4em;
+		align-items: center;
+		padding-block: .15em;
+	}
+
+	.before-entry > i {
+		inline-size: 1.4em;
+		border-block-start: 2px dashed;
+	}
+
+	chart-head > .since-before {
+		margin-inline-start: auto;
+	}
+
+	chart-head > .since-before + b {
+		margin-inline-start: 0;
+	}
+
+	/* a limit has its name at the far end, on its line. An event is a line from its mark on top */
+	chart-limit {
+		position: absolute;
+		inset-inline: 0;
+		border-block-end: 2px dashed;
+		pointer-events: none;
+	}
+
+	chart-limit > span {
+		position: absolute;
+		inset-block-end: .15em;
+		inset-inline-end: 0;
+		max-inline-size: 100%;
+		padding-inline: .3em;
+		overflow: hidden;
+		font-size: .85em;
+		line-height: 1.3;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		border-radius: .2em;
+	}
+
+	chart-limit.under > span {
+		inset-block: .3em auto;
+	}
+
+	chart-event {
+		position: absolute;
+		inset-block: 0;
+		border-inline-start: 1px dashed;
+		pointer-events: none;
+	}
+
+	chart-event::before {
+		position: absolute;
+		inset-block-start: -.35em;
+		inset-inline-start: -.35em;
+		inline-size: .6em;
+		block-size: .6em;
+		background-color: currentColor;
+		content: "";
+		rotate: 45deg;
+	}
+
+	chart-event.pointed {
+		border-inline-start-style: solid;
+	}
+
 	/* a page has more room up, a small panel and a cell have less, and the figure stays in all */
 	@container chart (inline-size > 48em) {
 		chart-plot, chart-lines {
@@ -705,6 +798,14 @@
 			display: none;
 		}
 
+		chart-head > .since-before {
+			order: 1;
+		}
+
+		chart-head > .since-before + b {
+			margin-inline-start: auto;
+		}
+
 		chart-frame {
 			grid-template-columns: 0 minmax(0, 1fr);
 			column-gap: 0;
@@ -716,7 +817,7 @@
 	}
 
 	@container chart (inline-size < 10em) {
-		chart-body:has(chart-head > b) chart-legend, chart-lines > i, .whole-time {
+		chart-body:has(chart-head > b) chart-legend, chart-lines > i, chart-limit > span, .whole-time {
 			display: none;
 		}
 
@@ -773,7 +874,7 @@
 		opacity: 1;
 	}
 
-	chart-plot.areas path {
+	chart-plot.areas > svg:not(.time-before) path {
 		fill: currentColor;
 		stroke-width: 1.5px;
 	}

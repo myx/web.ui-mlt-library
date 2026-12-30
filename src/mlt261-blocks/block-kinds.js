@@ -349,3 +349,17 @@ export function blockNode(blockData, blockPath, blockTools) {
 	}
 	return (commandBar || drawnContent) && el("view-block", { "data-kind": blockData.kind, "data-id": blockData.id }, blockData.title ? el("h2", null, blockData.title, helpButton) : helpButton, drawnContent, commandBar);
 }
+
+/** Draws a block that stands with newer data. A chart under the same title changes in its place, and any other content is built again. */
+export function updateBlock(drawnBlock, blockData, blockPath, blockTools) {
+	const chartNode = drawnBlock.querySelector(":scope > chart-body");
+	if (chartNode && blockData.kind === "chart" && blockData.sources && (drawnBlock.querySelector(":scope > h2")?.textContent ?? "") === (blockData.title ?? "")) {
+		chartNode.mltUpdate(blockData);
+		return;
+	}
+	const nextBlock = blockNode(blockData, blockPath, blockTools);
+	drawnBlock.replaceChildren(...nextBlock?.childNodes ?? []);
+	for (const [dataName, dataText] of [["data-kind", blockData.kind], ["data-id", blockData.id]]) {
+		dataText === undefined ? drawnBlock.removeAttribute(dataName) : drawnBlock.setAttribute(dataName, dataText);
+	}
+}
