@@ -42,14 +42,8 @@ export class PanelBoard {
 		this.#hiddenPanels = new Set(hiddenPanels);
 		this.#onArrange = onArrange;
 		this.#drawContent = drawContent;
-		// a panel takes as many thin rows as it is high, so the next one stands right below it
-		this.#heightObserver = new ResizeObserver((sizeEntries) => {
-			const panelGap = parseFloat(getComputedStyle(boardNode).columnGap) || 0;
-			for (const { target: boardPanel, borderBoxSize: [{ blockSize: panelHeight }] } of sizeEntries) {
-				boardPanel.style.setProperty("--panel-rows", Math.max(1, Math.ceil(panelHeight + panelGap)));
-			}
-			boardNode.classList.add("packed");
-		});
+		// a size changed while sizes are told is an error of the page, and a page with no window gives no animation frame
+		this.#heightObserver = new ResizeObserver((sizeEntries) => setTimeout(() => this.#packPanels(sizeEntries.map(({ target: boardPanel }) => boardPanel))));
 		boardNode.addEventListener("click", ({ target: clickedNode }) => {
 			const pressedButton = clickedNode.closest("panel-bar > button");
 			if (!pressedButton || pressedButton.hasAttribute("aria-disabled")) {
@@ -109,13 +103,25 @@ export class PanelBoard {
 		this.#draw();
 	}
 
+	/** A panel takes as many thin rows as it is high, so the next one stands right below it. */
+	#packPanels(changedPanels) {
+		// one that is not shown has no height, and keeps the rows it had
+		const panelGap = parseFloat(getComputedStyle(this.#boardNode).columnGap) || 0, panelHeights = changedPanels.map((boardPanel) => [boardPanel, boardPanel.offsetHeight]).filter(([boardPanel, panelHeight]) => panelHeight > 0);
+		for (const [boardPanel, panelHeight] of panelHeights) {
+			boardPanel.style.setProperty("--panel-rows", Math.ceil(panelHeight + panelGap));
+		}
+		panelHeights.length > 0 && this.#boardNode.classList.add("packed");
+	}
+
 	#draw() {
+		const madePanels = [];
 		const panelById = new Map(this.#panelList.map((panelData) => [panelData.id, panelData])), shownPanels = this.#panelOrder.filter((panelId) => panelById.has(panelId));
 		syncList(this.#boardNode, shownPanels.map((panelId) => panelById.get(panelId)), {
 			build: (panelData) => {
 				const madeNode = panelNode(panelData, ...[this.#drawContent(panelData)].flat().filter(Boolean));
 				madeNode.append(el("panel-bar", null, ...["move-earlier", "move-later", "hide"].map((buttonName) => buttonNode(buttonName, null, { look: "command" })), el("drag-handle", { "data-i": "drag", "aria-hidden": "true" })));
 				this.#heightObserver.observe(madeNode);
+				madePanels.push(madeNode);
 				return madeNode;
 			}
 		});
@@ -127,5 +133,6 @@ export class PanelBoard {
 				panelId === endPanel ? moveButton.setAttribute("aria-disabled", "true") : moveButton.removeAttribute("aria-disabled");
 			}
 		}
+		madePanels.length > 0 && this.#packPanels(madePanels);
 	}
 }

@@ -336,6 +336,37 @@ const testCases = {
 		assertEqual(marksNow(), ["", "", ""], "nothing follows the pointer once it is let go");
 	},
 
+	async "panels that change size raise no error on the page, also where the place around the board is watched"() {
+		const heardErrors = [], hearError = ({ message: errorMessage }) => heardErrors.push(errorMessage), watchedNode = testStage.appendChild(el("div", { style: { width: "900px" } })), outerObserver = new ResizeObserver(() => {});
+		// a page with no window gives no animation frame
+		const someFrames = () => new Promise((framesDone) => setTimeout(framesDone, 100));
+		window.addEventListener("error", hearError);
+		outerObserver.observe(watchedNode);
+		const { boardNode, panelBoard } = drawBoard({ drawContent: ({ id: panelId }) => el("p", { style: { height: panelId === "doors" ? "300px" : "40px" } }) });
+		watchedNode.append(boardNode);
+		await someFrames();
+		for (const boardWidth of ["500px", "300px", "900px"]) {
+			watchedNode.style.width = boardWidth;
+			await someFrames();
+		}
+		boardNode.querySelector("p").style.height = "500px";
+		await someFrames();
+		panelBoard.show([...housePanels, { id: "roof", title: "Roof" }]);
+		await someFrames();
+		window.removeEventListener("error", hearError);
+		outerObserver.disconnect();
+		assertEqual([heardErrors, boardNode.classList.contains("packed")], [[], true], "it is drawn, narrower, wider, with a higher panel and with one more");
+	},
+
+	"a panel stands right below the other from the first picture on"() {
+		const { boardNode } = drawBoard();
+		assertEqual([boardNode.classList.contains("packed"), [...boardNode.children].every((boardPanel) => Number(boardPanel.style.getPropertyValue("--panel-rows")) >= boardPanel.getBoundingClientRect().height)], [true, true], "with no frame between");
+		testStage.style.scale = ".5";
+		const smallBoard = drawBoard().boardNode;
+		testStage.style.scale = "";
+		assertEqual([...smallBoard.children].every((boardPanel) => Number(boardPanel.style.getPropertyValue("--panel-rows")) >= boardPanel.offsetHeight), true, "one that is still growing has the rows of its full height");
+	},
+
 	async "panels of unequal height leave no hole, and the eye reads them in their order"() {
 		testStage.style.inlineSize = "900px";
 		const panelHeights = { team: 60, machine: 300, disks: 80, tasks: 40, spending: 120, hosts: 30 }, { boardNode } = drawBoard({ drawContent: ({ id: panelId }) => el("div", { style: { "block-size": `${panelHeights[panelId]}px` } }) }, Object.keys(panelHeights).map((panelId) => ({ id: panelId, title: panelId })));

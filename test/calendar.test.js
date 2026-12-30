@@ -109,6 +109,25 @@ const testCases = {
 		assertEqual([hostNode.querySelectorAll("table").length, viewButton(hostNode, "list").checkVisibility()], [1, true], "wide");
 	},
 
+	async "a calendar that turns to a list and back raises no error on the page"() {
+		const heardErrors = [], hearError = ({ message: errorMessage }) => heardErrors.push(errorMessage), watchedNode = testStage.appendChild(el("div", { style: { width: "1000px" } })), outerObserver = new ResizeObserver(() => {});
+		// a page with no window gives no animation frame
+		const someFrames = () => new Promise((framesDone) => setTimeout(framesDone, 100));
+		window.addEventListener("error", hearError);
+		outerObserver.observe(watchedNode);
+		const { hostNode } = await drawCalendar();
+		hostNode.style.width = "auto";
+		watchedNode.append(hostNode);
+		await someFrames();
+		for (const calendarWidth of ["400px", "1000px"]) {
+			watchedNode.style.width = calendarWidth;
+			await someFrames();
+		}
+		window.removeEventListener("error", hearError);
+		outerObserver.disconnect();
+		assertEqual([heardErrors, hostNode.querySelectorAll("table").length], [[], 1], "narrow and wide");
+	},
+
 	async "a list keeps its name pressed when the room for a table comes"() {
 		const { hostNode } = await drawCalendar({ view: "list" }, 360);
 		hostNode.style.inlineSize = "1000px";
