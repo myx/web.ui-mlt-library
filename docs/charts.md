@@ -249,7 +249,7 @@ A person points at one bucket, and the top of the chart and the legend say its f
 | A finger | A touch or a move along the plot. The figures stay when the finger goes, until it touches something else. A scroll of the page ends it |
 | Keys | The plot takes the focus. The left and right arrows go along it, or up and down for lying bars. Home and End go to the ends, and Escape stops |
 
-- Every other chart over time on the page whose buckets are as long shows the same moment, and so do the bands of [states over time](states.md). A chart that does not have that moment shows its totals.
+- Every other chart over time on the page whose buckets are as long shows the same moment, and so do the bands of [states over time](states.md). By day, so does the [calendar of heat](heat.md). A chart that does not have that moment shows its totals.
 - Bars that are not pointed at step back. On lines and areas a cursor stands at the moment, with a dot for each known figure.
 - Lying bars that are not stacked say all their figures already, so they have no pointing.
 - A person who points at a part of a pie sees its line in the legend, and the other way round.

@@ -60,7 +60,7 @@ export const momentName = (rowId, stretchLength) => stretchLength === "month" ? 
 
 /** Tells every other place of the page that is drawn over time. Each takes what is of its own length of bucket. */
 export function tellSameTime(ownPlace, eventName, eventDetail) {
-	for (const otherPlace of ownPlace.getRootNode().querySelectorAll("chart-plot, chart-disc, band-rows")) {
+	for (const otherPlace of ownPlace.getRootNode().querySelectorAll("chart-plot, chart-disc, band-rows, heat-grid")) {
 		otherPlace === ownPlace || otherPlace.dispatchEvent(new CustomEvent(eventName, { detail: eventDetail }));
 	}
 }

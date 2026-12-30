@@ -100,6 +100,7 @@ One folder is one version, and its name is the version. A published version is n
 | [docs/charts.md](docs/charts.md) | The data of a chart, and what may be added |
 | [docs/gauges.md](docs/gauges.md) | Values of now against their limits |
 | [docs/parts.md](docs/parts.md) | What fills a whole, in one bar |
+| [docs/heat.md](docs/heat.md) | A calendar of heat, days by weeks or hours by the days of the week |
 | [docs/ranked.md](docs/ranked.md) | The greatest few, and the Rest |
 | [docs/states.md](docs/states.md) | A grid of states, the worst first, and bands of states over time |
 | [docs/elements.md](docs/elements.md) | An element of your own, its name, and the bus between the parts |

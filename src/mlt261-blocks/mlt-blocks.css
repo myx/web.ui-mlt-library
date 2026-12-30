@@ -658,6 +658,117 @@
 		}
 	}
 
+	/* one cell for a day or an hour, as wide as there is room, and never wider than a finger needs */
+	heat-body, heat-grid {
+		display: block;
+	}
+
+	heat-grid {
+		touch-action: pan-y;
+	}
+
+	heat-grid:focus-visible {
+		outline-offset: 4px;
+	}
+
+	view-block heat-grid > table {
+		inline-size: 100%;
+		max-inline-size: calc(var(--lt-columns) * 2.8em + 3em);
+		table-layout: fixed;
+		border-spacing: 2px;
+		border-collapse: separate;
+	}
+
+	heat-grid > table :is(th, td) {
+		padding: 0;
+		border: 0;
+	}
+
+	heat-grid > table th {
+		font-weight: inherit;
+		font-size: .85em;
+		white-space: nowrap;
+	}
+
+	heat-grid > table tr > th:first-child {
+		inline-size: 3em;
+		vertical-align: middle;
+	}
+
+	heat-grid td {
+		block-size: 1.6em;
+		border-radius: 3px;
+	}
+
+	heat-grid td > small {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	heat-grid td[data-cell], heat-scale > i {
+		background-color: currentColor;
+		forced-color-adjust: none;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	/* not known is an empty frame, and nothing is a pale cell */
+	heat-grid > table td.heat-gap {
+		background-color: transparent;
+		border: 1px dashed;
+	}
+
+	/* what is not over yet fills half of its cell */
+	heat-grid > table td.heat-unfinished:not(.heat-gap) {
+		background-color: transparent;
+		background-image: linear-gradient(to top, currentColor 50%, transparent 50%);
+		border: 1px dashed;
+	}
+
+	heat-grid td.pointed {
+		outline: 2px solid CanvasText;
+		outline-offset: 1px;
+	}
+
+	heat-grid.has-press td[data-cell] {
+		cursor: pointer;
+	}
+
+	heat-scale {
+		display: flex;
+		gap: 2px;
+		align-items: center;
+		margin-block-start: .4em;
+		font-size: .85em;
+	}
+
+	heat-scale > i {
+		inline-size: 1.2em;
+		block-size: 1.2em;
+		border-radius: 3px;
+	}
+
+	heat-scale > .heat-zero {
+		margin-inline: .4em;
+	}
+
+	heat-scale > i:last-of-type {
+		margin-inline-end: .4em;
+	}
+
+	view-block:has(> heat-body) {
+		container: chart / inline-size;
+	}
+
+	@container chart (inline-size < 34em) {
+		.heat-between {
+			display: none;
+		}
+	}
+
 	chart-legend {
 		display: block;
 	}

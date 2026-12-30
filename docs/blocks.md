@@ -22,7 +22,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 | Call | Gives |
 |---|---|
 | `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id` |
-| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources`, `gauges`, `figures`, `parts`, `ranked`, `state-bands` and `states` change in place, and any other content is built again |
+| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources`, `gauges`, `figures`, `heat-calendar`, `parts`, `ranked`, `state-bands` and `states` change in place, and any other content is built again |
 | `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
 | `BLOCK_KINDS` | The function of each kind, by its name |
 | `addChartForms({ <id>: { draw, isTrend, isStacked, fits } })` | Nothing. A chart can be drawn so, see [charts.md](charts.md) |
@@ -58,6 +58,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `figures` | `items` of `name`, `value`, `note`, `state`, `lastValues`, `compareWith`, `moreIs` | Single numbers, large, with their last time and their change, see below |
 | `gauges` | `items` of `name`, `value`, `limit`, `warnFrom`, `badFrom`, and `drawAs`, `measure` | Values of now against their limits, as arcs or bars, see [gauges.md](gauges.md) |
 | `ranked` | `items` of `id`, `name`, `value`, `menu`, and `leftOut`, `measure`, `maxNamed` | The greatest few, each with a bar behind it, and the Rest, see [ranked.md](ranked.md) |
+| `heat-calendar` | `measure`, and `moments` with `values`, or `weekHours` | A cell for each day or hour in one scale of one colour, see [heat.md](heat.md) |
 | `state-bands` | `moments`, `eachLasts`, and `items` of `id`, `name`, `changes`, `menu` | A band of time for each thing, with the states it had, see [states.md](states.md) |
 | `states` | `items` of `id`, `name`, `state`, `note`, `menu`, and `maxShown` | A small tile for each host, service or check, the worst first, see [states.md](states.md) |
 | `parts` | `parts` of `id`, `name`, `value`, `menu`, and `whole`, `leftOut`, `measure`, `maxNamed`, `palette` | What fills a whole, such as a disk, in one bar with its legend, see [parts.md](parts.md) |
@@ -91,7 +92,7 @@ The library knows no command. The application makes what a person presses:
 | `pageCommand` | Optional, a name and no function. The command that `tabs` raise with `{ page }`, the path of the page a person opened, and follow from outside | |
 | `chartCommand` | Optional, a name and no function. The command that a `chart` with `sources` raises with `{ chart, drawAs, isPartOfWhole }` when a person chooses another way to look, and follows from outside. `chart` is the path of the block | |
 | `askCommand` | Optional, a name and no function. The command that a `chart` with `askFields` raises with `{ chart, askedFor }` at each change of its controls, and follows from outside. See "Controls" in [charts.md](charts.md) | |
-| `markCommand` | Optional, a name and no function. The command that a `chart` with `sources` raises when a person opens a bar, a slice or a source. See "Open what stands behind a mark" in [charts.md](charts.md) | |
+| `markCommand` | Optional, a name and no function. The command that a `chart` with `sources` raises when a person opens a bar, a slice or a source, and a `heat-calendar` when a person opens a cell. See "Open what stands behind a mark" in [charts.md](charts.md) | |
 | `openCommand` | Optional, a name and no function. The command that a `chart` with `isFixed` raises with `{ chart, askedFor }` when a person opens it. See "Controls" in [charts.md](charts.md) | |
 | `entryCommand` | Optional, a name and no function. The command that a press on an entry of a `calendar` raises, with the `argument` of the entry, or its `id`. With none the entries are there to be read alone | |
 | `readEntries` | Optional. A `calendar` with an `address`, for each span it shows | The address, and the `values` with `from` and `until`. It gives a promise of the entries. With no such tool the block is left out |

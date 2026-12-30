@@ -406,6 +406,14 @@ const testCases = {
 		});
 	},
 
+	async "in every style nothing is paler than the first step of a scale, and an unfinished cell is not full"() {
+		await eachLook(`<p style="background: var(--ui-back)"><i class="heat-zero" style="background-color: currentColor"></i><i data-series="scale-1"></i></p><table><tr><td class="heat-unfinished" data-series="scale-3"></td></tr></table>`, (lookStage, styleName, lookName) => {
+			const lightOf = (shownNode) => seenColour(getComputedStyle(shownNode).backgroundColor, EYE_KINDS[0][2])[0], groundNode = lookStage.firstElementChild, [zeroDistance, stepDistance] = [...groundNode.children].map((shownNode) => Math.abs(lightOf(shownNode) - lightOf(groundNode)));
+			assertEqual([zeroDistance > .02, zeroDistance < stepDistance], [true, true], `${lookName}, the cell of zero`);
+			assertEqual(getComputedStyle(lookStage.querySelector("td")).backgroundColor, "rgba(0, 0, 0, 0)", `${lookName}, the unfinished cell`);
+		});
+	},
+
 	async "in every style any two states of a chart are told apart, with colour blindness too"() {
 		const stateKeys = ["ok", "ask", "bad", "calm"].flatMap((groupName) => [`state-${groupName}-1`, `state-${groupName}-2`]).concat("other");
 		await eachLook(stateKeys.map((stateKey) => `<i data-series="${stateKey}"></i>`).join(""), (lookStage, styleName, lookName) => {
