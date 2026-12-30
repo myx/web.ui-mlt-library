@@ -450,6 +450,16 @@ const testCases = {
 		assertEqual([drawnNode.querySelector("gauge-list").className, drawnNode.querySelectorAll("gauge-item").length], ["bars", 1], "another form is drawn anew");
 	},
 
+	async "a gauge keeps its commands through an error and back"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js"), gaugeData = { id: "disk", name: "Disk", value: 2, limit: 8, menu: [{ name: "Open", command: "x" }] }, blockOf = (gaugeLimit) => ({ kind: "gauges", items: [{ ...gaugeData, limit: gaugeLimit }] });
+		const drawnNode = drawBlock(blockOf(8)), partsNow = () => ["gauge-scale", "[role=alert]", "button"].map((partSelector) => drawnNode.querySelectorAll(`gauge-item ${partSelector}`).length);
+		assertEqual(partsNow(), [1, 0, 1], "a good value");
+		updateBlock(drawnNode, blockOf(0), "0", testTools);
+		assertEqual(partsNow(), [0, 1, 1], "an error");
+		updateBlock(drawnNode, blockOf(8), "0", testTools);
+		assertEqual(partsNow(), [1, 0, 1], "and a good value again");
+	},
+
 	"figures show the value, its name, its note and its state"() {
 		const drawnNode = drawBlock({ kind: "figures", items: [{ name: "Running", value: 1234, state: "running" }, { name: "Failed", value: 0, note: "since noon" }] });
 		assertEqual(textsOf(drawnNode, "dt"), ["Running", "Failed"], "names");

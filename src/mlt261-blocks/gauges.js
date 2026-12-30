@@ -62,20 +62,25 @@ export function gaugesNode(givenData, menuNodeOf) {
 	if (!["arcs", "bars"].includes(listForm)) {
 		throw new TypeError(`Gauges are drawn as arcs or bars, not ${listForm}`);
 	}
+	/** Puts the parts of one item in place of those before. Its commands stay. */
+	const replaceParts = (itemNode, ...partNodes) => {
+		itemNode.querySelectorAll(":scope > :is(gauge-scale, gauge-text, [role=alert])").forEach((partNode) => partNode.remove());
+		itemNode.prepend(...partNodes);
+	};
 	/** Fills one item, new or drawn before. The fill stays the same element, so it moves to its new place. */
 	const fillItem = (itemNode, gaugeData, blockMeasure) => {
 		let nextParts;
 		try {
 			nextParts = gaugeParts(gaugeData, listForm === "arcs", blockMeasure);
 		} catch (gaugeError) {
-			itemNode.replaceChildren(el("p", { role: "alert" }, gaugeError.message));
+			replaceParts(itemNode, el("p", { role: "alert" }, gaugeError.message));
 			return;
 		}
 		const { itemClass, stateName, meterNode, textNode } = nextParts, fillNode = itemNode.querySelector(".gauge-fill");
 		itemNode.className = itemClass ?? "";
 		stateName ? itemNode.dataset.state = stateName : delete itemNode.dataset.state;
 		if (!fillNode) {
-			itemNode.replaceChildren(meterNode, textNode);
+			replaceParts(itemNode, meterNode, textNode);
 			return;
 		}
 		const drawnMeter = itemNode.querySelector("gauge-scale");
