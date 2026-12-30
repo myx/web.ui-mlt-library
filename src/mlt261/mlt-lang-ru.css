@@ -38,6 +38,11 @@
 	span.chart-rest::before { content: "Остальные"; }
 	span.series-none::before { content: "Нет"; }
 	span.series-sum::before { content: "Всего"; }
+	span.series-together::before { content: "Все вместе"; }
+	.greatest-part::before { content: "Больше всего: "; }
+	.highest-bucket::before { content: "Самое высокое: "; }
+	.lowest-bucket::before { content: "Самое низкое: "; }
+	chart-sentence > span::after { content: ". "; }
 	.show-alone::after { content: "Только"; }
 	.show-alone.all::after { content: "Все"; }
 	.whole-time::after { content: "Всё время"; }
@@ -89,6 +94,7 @@
 
 	/* commands: the words stand in ::after, because ::before holds the picture */
 	button.button-copy::after { content: "Копировать"; }
+	button.button-copy-table::after { content: "Копировать как CSV"; }
 	button.button-help::after { content: "Справка"; }
 	button.button-close::after { content: "Закрыть"; }
 	button.picture-open::after { content: "Показать крупно"; }

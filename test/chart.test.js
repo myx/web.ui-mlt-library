@@ -609,6 +609,122 @@ const testCases = {
 		assertEqual(waysOf(drawnNode)[1], "bars share", "for another chart, or a way it does not have");
 	},
 
+	"the table has the sum of each column, where it may be added, and its heads stay"() {
+		const twoSources = [{ id: "one", values: [1, 2, 3] }, { id: "two", values: [4, null, 6] }];
+		const footOf = (chartData) => {
+			const drawnNode = drawChart(chartData);
+			showWay(drawnNode, "table");
+			return [textsOf(drawnNode, "tfoot td"), textsOf(drawnNode, "tbody tr:first-child td"), [...drawnNode.querySelectorAll("thead th:last-child > span")].map((wordNode) => getComputedStyle(wordNode, "::before").content)];
+		};
+		assertEqual(footOf({ ...AMOUNT, ...manyDays(3), sources: twoSources }), [["10", "6", "16"], ["4", "1", "5"], ['"Total"']], "an amount");
+		assertEqual(footOf({ ...LEVEL, ...manyDays(3), sources: twoSources })[0], [], "a level is not added over time");
+		assertEqual(footOf({ ...RATIO, ...manyDays(3), overallValues: [2, 2, 5], sources: twoSources }), [[], ["4", "1", "2"], ['"All together"']], "a ratio has the figure of the service for all together");
+		assertEqual(footOf({ ...AMOUNT, categories: [{ id: "a" }, { id: "b" }], sources: twoSources.map((sourceData) => ({ ...sourceData, values: sourceData.values.slice(1) })) })[0], ["6", "5", "11"], "by category");
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: twoSources });
+		pressKey(drawnNode.querySelector("chart-plot"), "End");
+		pressKey(drawnNode.querySelector("chart-plot"), "ArrowLeft", true);
+		pressKey(drawnNode.querySelector("chart-plot"), "Enter");
+		showWay(drawnNode, "table");
+		assertEqual([[...drawnNode.querySelectorAll("tbody tr")].map((rowNode) => rowNode.matches(".aside")), textsOf(drawnNode, "tfoot td")], [[true, false, false], ["6", "5", "11"]], "a chosen stretch is added alone, and the other rows step back");
+		assertEqual(["tr.aside", "tr.aside > td"].map((cellPath) => Number(getComputedStyle(drawnNode.querySelector(cellPath)).opacity)).reduce((oneOpacity, otherOpacity) => oneOpacity * otherOpacity) >= .6, true, "and stay readable");
+		assertEqual(["thead th", "tbody th", "tfoot td"].map((cellPath) => getComputedStyle(drawnNode.querySelector(cellPath)).position), ["sticky", "sticky", "sticky"], "the heads and the sums stay in sight");
+		assertEqual(["tbody th", "tfoot th"].map((cellPath) => getComputedStyle(drawnNode.querySelector(cellPath)).textAlign), ["start", "start"], "the word of the sums stands under the names of the rows");
+		showWay(drawnNode, "pie");
+		assertEqual([textsOf(drawnNode, "chart-head > *"), textsOf(drawnNode, "chart-legend b"), drawnNode.querySelector(".whole-time").hidden], [["May 2 – 3, 2026", "11"], ["6", "5"], false], "a pie folds the stretch alone");
+		drawnNode.querySelector(".whole-time").click();
+		assertEqual([textsOf(drawnNode, "chart-head > *"), textsOf(drawnNode, "chart-legend small"), document.activeElement === drawnNode.querySelector(".show-part")], [["May 1 – 3, 2026", "16"], ["62.5%", "37.5%"], true], "and goes back to the whole time");
+	},
+
+	async "the table is copied as CSV, with plain figures"() {
+		const writtenTexts = [], ownClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (writtenText) => { writtenTexts.push(writtenText); } } });
+		try {
+			for (const chartData of [
+				{ ...AMOUNT, ...THREE_HOURS, sources: [{ id: "one", name: 'Hall, "big"', values: [1200.5, null, 0] }, { id: "two", name: "=1+1", values: [1, 2, 3] }], leftOut: { sources: { count: 4, values: [null, 1, null] } } },
+				{ ...LEVEL, categories: [{ id: "a", name: "-5" }, { id: "b" }], sources: [{ id: "one", values: [-1, 2] }, { id: "two", values: [3, 4] }] }]) {
+				const drawnNode = drawChart(chartData);
+				showWay(drawnNode, "table");
+				drawnNode.querySelector("value-copy > button").click();
+				await new Promise((resolveWait) => setTimeout(resolveWait));
+				assertEqual(drawnNode.querySelectorAll("value-copy.copied").length, 1, "it says so");
+			}
+		} finally {
+			ownClipboard ? Object.defineProperty(navigator, "clipboard", ownClipboard) : delete navigator.clipboard;
+		}
+		assertEqual(writtenTexts.map((writtenText) => writtenText.split("\r\n")), [
+			[',"Hall, ""big""",\'=1+1,The Rest 4,Total', "2026-05-04T10:00:00Z,1200.5,1,,1201.5", "2026-05-04T11:00:00Z,,2,1,3", "2026-05-04T12:00:00Z,0,3,,3", "Total,1200.5,6,1,1207.5"],
+			[",two,one,Total", "'-5,3,-1,2", "b,4,2,6", "Total,7,1,8"]
+		], "quoted where needed, no text is a formula, and a gap is empty");
+	},
+
+	"a sentence says what the eye sees first"() {
+		const factsOf = (drawnNode) => [...drawnNode.querySelectorAll("chart-sentence > span")].map((factNode) => `${getComputedStyle(factNode, "::before").content} ${factNode.textContent}`);
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: [{ id: "one", name: "One", values: [1, 2, 9] }, { id: "two", name: "Two", values: [4, null, 6] }] });
+		assertEqual(factsOf(drawnNode), ['"Greatest: " One 12', '"Highest: " May 3, 2026 15', '"Lowest: " May 2, 2026 2'], "of a trend");
+		drawnNode.querySelectorAll("chart-legend .show-part")[0].click();
+		assertEqual(factsOf(drawnNode), ['"Highest: " May 3, 2026 6', '"Lowest: " May 1, 2026 4'], "of what is shown, where a gap is not the lowest");
+		assertEqual(drawnNode.querySelector("chart-sentence").getBoundingClientRect().width, 1, "it is read, and not seen");
+		assertEqual(factsOf(drawChart({ ...RATIO, ...manyDays(2), sources: [{ id: "one", values: [1, 2] }, { id: "two", values: [4, 1] }] })), ['"Greatest: " one 2'], "a ratio has no highest of all together");
+	},
+
+	"a small chart drops its switches and its scale, then its legend, and never its figure"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: [{ id: "one", values: [1, 2, 3] }, { id: "two", values: [4, 5, 6] }] });
+		const seenParts = (stageWidth) => {
+			testStage.style.width = stageWidth;
+			return ["chart-ways", "chart-scale", "chart-marks", "chart-legend", "chart-plot", "chart-head > b"].map((partPath) => Math.min(1, drawnNode.querySelector(partPath).getClientRects().length)).join("");
+		};
+		try {
+			assertEqual([seenParts("640px"), seenParts("340px"), seenParts("220px"), seenParts("120px")], ["111111", "111111", "000111", "000011"], "a page, a phone, a small panel, a cell");
+			assertEqual(["900px", "340px", "220px", "120px"].map((stageWidth) => [seenParts(stageWidth), drawnNode.querySelector("chart-plot").offsetHeight][1]).every((plotHeight, sizeIndex, plotHeights) => sizeIndex === 0 || plotHeight < plotHeights[sizeIndex - 1]), true, "and is lower each time");
+		} finally {
+			testStage.style.width = "";
+		}
+	},
+
+	"a ratio has the latest figure of all together on top, and with none a small chart keeps its legend"() {
+		const ratioData = { ...RATIO, ...manyDays(3), sources: [{ id: "one", values: [1, 2, 3] }, { id: "two", values: [4, 5, 6] }] }, withWhole = drawChart({ ...ratioData, overallValues: [2, 3, 5] });
+		assertEqual(textsOf(withWhole, "chart-head > b"), ["5"], "the latest");
+		withWhole.querySelector("chart-legend .show-part").click();
+		assertEqual(textsOf(withWhole, "chart-head > b"), [], "none for a part of them, as nobody can compute it");
+		assertEqual(textsOf(drawChart({ ...RATIO, categories: [{ id: "a" }, { id: "b" }], overallValues: [1, 2], sources: ratioData.sources.map((sourceData) => ({ ...sourceData, values: [1, 2] })) }), "chart-head > b"), [], "categories have no latest");
+		testStage.style.width = "120px";
+		try {
+			assertEqual([drawChart(ratioData), drawChart({ ...ratioData, overallValues: [2, 3, 5] })].map((drawnNode) => drawnNode.querySelector("chart-legend").getClientRects().length), [1, 0], "in a cell");
+		} finally {
+			testStage.style.width = "";
+		}
+	},
+
+	"a chart with isFixed has no switches"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), isFixed: true, sources: [{ id: "one", values: [1, 2] }, { id: "two", values: [3, 4] }] });
+		assertEqual([drawnNode.querySelectorAll("chart-ways").length, drawnNode.querySelectorAll("chart-plot").length], [0, 1], "the panel of a dashboard sets it");
+	},
+
+	async "an application adds a form by its ID, and takes the place of one"() {
+		const { addChartForms } = await import("../src/mlt261-blocks/index.js");
+		const { el } = await import("../src/mlt261/markup.js"), { CHART_FORMS } = await import("../src/mlt261-blocks/chart-forms.js"), { standing: ownStanding } = CHART_FORMS;
+		const twoSources = [{ id: "one", values: [1, 2] }, { id: "two", values: [3, 4] }];
+		try {
+			addChartForms({ dots: {
+				isTrend: true, fits: ({ sourceCount, hasNegative }) => sourceCount < 3 && !hasNegative,
+				draw: ({ extentRows, seriesKeys, scalePlace }) => extentRows[0].map((emptySlot, bucketIndex) => el("chart-bucket", null, ...extentRows.map((sourceExtents, sourceIndex) => el("i", { "data-series": seriesKeys[sourceIndex], style: { "inset-block-end": `${scalePlace(sourceExtents[bucketIndex][1])}%` } }))))
+			} });
+			const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: twoSources });
+			assertEqual(waysOf(drawnNode)[0], "bars areas lines dots pie table share", "it is offered");
+			showWay(drawnNode, "dots");
+			assertEqual([drawnNode.querySelectorAll("chart-plot.dots > chart-bucket").length, stylesOf(drawnNode, "chart-bucket:last-child > i", "inset-block-end"), waysOf(drawnNode)[1]], [2, ["100%", "50%"], "dots"], "its marks on the scale of the chart, from zero, not on each other");
+			pressKey(drawnNode.querySelector("chart-plot"), "End");
+			assertEqual([textsOf(drawnNode, "chart-head > b"), drawnNode.querySelectorAll("chart-bucket.pointed").length], [["6"], 1], "it is pointed at like any other");
+			assertEqual(drawChart({ ...AMOUNT, ...manyDays(2), drawAs: "dots", sources: twoSources }).querySelectorAll("chart-plot.dots").length, 1, "a service asks for it by its ID");
+			assertEqual([waysOf(drawChart({ ...AMOUNT, ...manyDays(2), drawAs: "dots", sources: [{ id: "one", values: [1, -2] }] })), waysOf(drawChart({ ...AMOUNT, ...WEEK_DAYS, sources: [{ id: "one", values: [1, 2, 3, 4, 5, 6, 7] }] }))[0]], [["bars lines table", "bars"], "bars pie"], "where it does not fit it is not offered, and the usual one is drawn");
+			addChartForms({ standing: { draw: () => [el("mark", null, "mine")] } });
+			assertEqual(textsOf(drawChart({ ...AMOUNT, ...manyDays(2), sources: twoSources }), "chart-plot > mark"), ["mine"], "in the place of the bars");
+		} finally {
+			delete CHART_FORMS.dots;
+			CHART_FORMS.standing = ownStanding;
+		}
+	},
+
 	"what a finger points at stays until the next touch elsewhere, and a scroll ends it"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [3, 4] }] }), plotNode = drawnNode.querySelector("chart-plot"), sumNow = () => textsOf(drawnNode, "chart-head > b")[0];
 		pointAt(plotNode, 1, 2, "pointerdown", "touch");

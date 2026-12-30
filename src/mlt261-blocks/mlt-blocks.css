@@ -443,6 +443,51 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* the heads and the sums stay in sight, each in the way it would leave */
+	view-block bars-table > table[aria-label] {
+		border-collapse: separate;
+		border-spacing: 0;
+	}
+
+	bars-table > [aria-label] th {
+		position: sticky;
+		inset-inline-start: 0;
+		z-index: 1;
+	}
+
+	/* past the edge by a pixel, as a box between two pixels would let a row show there */
+	bars-table > [aria-label] thead th {
+		inset-block-start: -1px;
+	}
+
+	bars-table > [aria-label] thead th:not(:first-child) {
+		inset-inline-start: auto;
+	}
+
+	bars-table > [aria-label] tfoot > tr > * {
+		position: sticky;
+		inset-block-end: -1px;
+		font-weight: bold;
+		border-block-start: 1px solid;
+	}
+
+	bars-table > [aria-label] :is(thead, tfoot) th:first-child {
+		z-index: 2;
+	}
+
+	view-block bars-table .aside {
+		opacity: .6;
+	}
+
+	value-copy:has(> bars-table) {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	value-copy > .button-copy-table {
+		align-self: start;
+	}
+
 	/* the span of time and the sum on top, and the scale beside the plot. Time goes from left to right in every language */
 	chart-head {
 		display: flex;
@@ -456,6 +501,24 @@
 
 	chart-body {
 		display: block;
+	}
+
+	/* read aloud, and seen at one look by the eye */
+	chart-sentence {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	chart-legend {
+		display: block;
+	}
+
+	view-block:has(> chart-body) {
+		position: relative;
+		container: chart / inline-size;
 	}
 
 	/* the ways to look at a chart, with its share at the far end */
@@ -624,6 +687,44 @@
 		pointer-events: none;
 	}
 
+	/* a page has more room up, a small panel and a cell have less, and the figure stays in all */
+	@container chart (inline-size > 48em) {
+		chart-plot, chart-lines {
+			block-size: 20em;
+		}
+	}
+
+	@container chart (inline-size < 26em) {
+		chart-plot, chart-lines {
+			block-size: 11em;
+		}
+	}
+
+	@container chart (inline-size < 16em) {
+		chart-ways, chart-scale, chart-marks {
+			display: none;
+		}
+
+		chart-frame {
+			grid-template-columns: 0 minmax(0, 1fr);
+			column-gap: 0;
+		}
+
+		chart-plot, chart-lines {
+			block-size: 6em;
+		}
+	}
+
+	@container chart (inline-size < 10em) {
+		chart-body:has(chart-head > b) chart-legend, chart-lines > i, .whole-time {
+			display: none;
+		}
+
+		chart-plot, chart-lines {
+			block-size: 3em;
+		}
+	}
+
 	chart-plot:has(> .pointed) > chart-bucket:not(.pointed, .unknown),
 	chart-rows:has(.pointed) tr:not(.pointed) > * {
 		opacity: .45;
@@ -789,7 +890,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	view-block bars-table tbody th {
+	view-block bars-table :is(tbody, tfoot) th {
 		font-weight: inherit;
 		text-align: start;
 	}

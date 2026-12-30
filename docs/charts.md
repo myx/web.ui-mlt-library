@@ -55,6 +55,8 @@ blockNode({
 - Two sources or more have a legend, with the total of each. Over time a measure that does not always add up has its latest figure there.
 - **A source keeps its colour.** It gets its colour when a chart of the page first names it, and keeps it when the ranking changes and in every other chart. Where two sources of one colour meet in one chart, the later one in the ranking takes a free colour there.
 - The same figures stand in a table, which is one of the ways to look.
+- For a person who hears the page, a chart has a sentence that nobody sees: the greatest source, the highest bucket and the lowest, each with its figure. It follows what is hidden and chosen. Lying bars have none, as they are a table.
+- A ratio has the latest of `overallValues` on top, as long as no source is hidden.
 - Data that does not fit shows its error in the place of the chart, and the blocks around it stay.
 
 ## Choose a way to look
@@ -71,10 +73,50 @@ A row of buttons above the chart has the ways that fit its data. `drawAs` and `i
 | Table | Everywhere, but for lying bars that are not stacked, as these say all their figures |
 | Share | A switch of its own beside the ways: each bucket is filled. For several sources that are added, with no figure below zero. A pie and a table have none |
 
-- The table has every source and the whole time, whatever is hidden or chosen.
+- With `isFixed: true` the chart has no such buttons, as in a panel whose look the application sets.
+- An application adds a way of its own, see "Add a form".
 - What a person hid and the stretch of time stay when the way changes.
 - A chart whose block has an `id` stands as the person left it when it is drawn anew with newer figures. This holds until the page is loaded again. What does not fit the new figures is left out.
 - To keep the way for longer, give `chartCommand` among the tools of `blockNode`. The chart raises it with `{ chart, drawAs, isPartOfWhole }`, where `chart` is the path of the block, and follows the same from outside. `drawAs` is then `table` too.
+
+## The table
+
+- It has a row for each bucket and a column for each source, whatever is hidden.
+- The last column is all sources together: "Total" where they are added, and "All together" for the `overallValues` of a ratio.
+- The last row is the sum of each column, for an amount over time and for whatever is added over categories.
+- The heads and the sums stay in sight while the rows scroll.
+- With a stretch of time chosen, the sums count that stretch, and the other rows step back.
+- "Copy as CSV" copies the same rows with plain figures: a point before the decimals, no unit, and nothing where the figure is not known. A moment stands as the service sent it, with its time zone. A name that a spreadsheet would run as a formula gets an apostrophe before it.
+
+## The sizes
+
+A chart takes its size from the width it has. The widths count in the size of its text.
+
+| Width | What stands there |
+|---|---|
+| Over 48em | A higher plot |
+| 26em to 48em | All parts |
+| 16em to 26em, as on a phone | All parts, with a lower plot |
+| 10em to 16em | The figure, the plot and the legend. No switches, no scale and no marks of time |
+| Under 10em, as in a cell | The figure and the plot. A chart with no figure on top keeps its legend |
+
+## Add a form
+
+```js
+addChartForms({ dots: {
+	isTrend: true,
+	isStacked: false,
+	fits: ({ isAdded, hasNegative, sourceCount, bucketCount }) => sourceCount < 4,
+	draw: ({ shownBuckets, extentRows, seriesKeys, scalePlace }) => [/* one node for each bucket */]
+} });
+```
+
+- The ID is the value of `drawAs`, and the name of its button. Give the button its word in the stylesheet of the language: `[data-way=dots]::after { content: "Dots"; }`.
+- `isTrend` says where it is offered: `true` for charts over time, `false` for categories. `fits` may refuse a chart, and then the usual form is drawn.
+- With `isStacked` the extents of the sources stand on each other. Without it each begins at zero.
+- `draw` gets for each source a list of `[start, end]` by bucket in `extentRows`, or `null` for a gap. `scalePlace(figure)` is its place on the scale in percent. A node with `data-series` set to its key from `seriesKeys` gets the colour of the source.
+- The scale, the marks of time, the legend, pointing and the choice of a stretch come with it. The bucket that is pointed at gets the class `pointed`.
+- An ID of the library takes the place of its form: `standing`, `lines`, `areas`, `lying` or `pie`. Such a form needs `draw` alone.
 
 ## Point at a moment
 
@@ -102,7 +144,7 @@ A chart over time draws a part of its time alone, when a person chooses it.
 | Keys | Shift with an arrow, Home or End, from the bucket that is pointed at. Enter draws the stretch, and Escape leaves it |
 
 - While it is chosen, the top of the chart and the legend say the figures of the stretch: the sum of an amount, the latest of a level or a ratio.
-- Then the stretch has a scale and marks of time of its own. The sources that are named, the rest and the colours stay. The table keeps the whole time.
+- Then the stretch has a scale and marks of time of its own. The sources that are named, the rest and the colours stay. A pie folds that stretch alone. The table keeps the whole time.
 - "Whole time" brings the rest of the time back.
 - Every other chart over time on the page whose buckets are as long draws what it has of the same stretch. A chart that has nothing of it stays as it is.
 - The buckets stay as long as they were. Shorter ones are another question to the service.

@@ -38,6 +38,11 @@
 	span.chart-rest::before { content: "Gli altri"; }
 	span.series-none::before { content: "Nessuno"; }
 	span.series-sum::before { content: "Totale"; }
+	span.series-together::before { content: "Tutto insieme"; }
+	.greatest-part::before { content: "Maggiore: "; }
+	.highest-bucket::before { content: "Valore più alto: "; }
+	.lowest-bucket::before { content: "Valore più basso: "; }
+	chart-sentence > span::after { content: ". "; }
 	.show-alone::after { content: "Solo"; }
 	.show-alone.all::after { content: "Tutti"; }
 	.whole-time::after { content: "Tutto il periodo"; }
@@ -89,6 +94,7 @@
 
 	/* commands: the words stand in ::after, because ::before holds the picture */
 	button.button-copy::after { content: "Copia"; }
+	button.button-copy-table::after { content: "Copia come CSV"; }
 	button.button-help::after { content: "Aiuto"; }
 	button.button-close::after { content: "Chiudi"; }
 	button.picture-open::after { content: "Mostra in grande"; }

@@ -45,7 +45,7 @@ A button is known by its name alone. The set gives its icon, and the stylesheet 
 | `key` | `sign-in` |
 | `link` | `open-address` |
 | `next` | `calendar-on`, `go`, `move-later`, `move-to`, `next-gone` |
-| `copy` | `copy`, `other-days` |
+| `copy` | `copy`, `copy-table`, `other-days` |
 | `question` | `help` |
 | `turn` | `turn-order` |
 | `more` | `show-more` |

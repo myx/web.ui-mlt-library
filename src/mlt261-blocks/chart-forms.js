@@ -84,4 +84,7 @@ const pieSlices = ({ chartLabel, partRows, partKeys, shownTotal }) => {
 	}).filter(Boolean));
 };
 
-export const CHART_FORMS = { standing: standingBars, lines: drawnPaths, areas: drawnPaths, lying: lyingBars, pie: pieSlices };
+export const CHART_FORMS = { standing: { draw: standingBars }, lines: { draw: drawnPaths }, areas: { draw: drawnPaths }, lying: { draw: lyingBars }, pie: { draw: pieSlices } };
+
+/** Adds forms by their ID, `{ draw, isTrend, isStacked, fits }`, each in the place of one with that ID. */
+export const addChartForms = (formsById) => { Object.assign(CHART_FORMS, formsById); };
