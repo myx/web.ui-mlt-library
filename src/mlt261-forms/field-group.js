@@ -1,6 +1,6 @@
 // The fields that stand together: those of a form, or those of one row in a list of rows. See docs/fields.md.
 
-import { buttonNode } from "../mlt261/buttons.js";
+import { buttonIcon, buttonNode } from "../mlt261/buttons.js";
 import { el, replaceChildren } from "../mlt261/markup.js";
 import { optionId } from "../mlt261/values.js";
 import { FIELD_KINDS } from "./field-kinds.js";
@@ -84,7 +84,11 @@ export class FieldGroup {
 				}
 			}
 		}
-		const rowNode = el("form-row", { "data-kind": fieldData.kind, class: fieldData.required ? "required" : null }, labelNode, fieldControl.node, unitNode, el("form-hint", { id: `${fieldId}-hint` }, fieldData.hint), errorNode);
+		if (fieldData.hasGo) {
+			// the stylesheet sees by the placeholder whether something is typed
+			fieldControl.node.placeholder ||= " ";
+		}
+		const rowNode = el("form-row", { "data-kind": fieldData.kind, class: fieldData.required ? "required" : null }, labelNode, fieldControl.node, fieldData.hasGo && el("button", { type: "submit", class: "button-go", "data-i": buttonIcon("go") }), unitNode, el("form-hint", { id: `${fieldId}-hint` }, fieldData.hint), errorNode);
 		rowNode.addEventListener("input", (inputEvent) => {
 			// a list and a group may hold a block, and typing there changes no field
 			if (rowNode.contains(inputEvent.target.closest("form-block"))) {

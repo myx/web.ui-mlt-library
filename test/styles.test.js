@@ -42,11 +42,11 @@ const styleRows = (await fetchText("../styles/styles.list")).trim().split("\n").
 
 const SLOW_PAINT = /gradient\(|[\s;{](backdrop-filter|filter|transform|rotate|scale|translate|animation[a-z-]*|transition[a-z-]*):|(box|text)-shadow:(?! (none|inset 0 0 0 ))/;
 
-/** Every rule that moves something, as `selector`, with those a wish for less motion does not reach. */
+/** Every rule that moves something, as `selector`, with those a wish for less motion does not reach. A shape that hangs on no state stands still. */
 function* restlessRules(ruleList, isWanted = false) {
 	for (const oneRule of ruleList) {
 		const isWantedHere = isWanted || oneRule.media?.mediaText === "(prefers-reduced-motion: no-preference)";
-		if (!isWantedHere && [...oneRule.style ?? []].some((propertyName) => /^(transform|translate|scale|transition|animation)/.test(propertyName))) {
+		if (!isWantedHere && [...oneRule.style ?? []].some((propertyName) => /^(transition|animation)/.test(propertyName) || /^(transform|translate|scale)/.test(propertyName) && /:(hover|active|focus)|\[/.test(oneRule.selectorText))) {
 			yield oneRule.selectorText;
 		}
 		if (oneRule.cssRules) {
@@ -427,6 +427,47 @@ const testCases = {
 		planeNode.style.inlineSize = "1000px";
 		assertEqual(paneLook(), [false, false, false], `${lookName}, beside the page`);
 	}),
+
+	"baseline tells a state in large letters, sinks a field and holds the choices of a menu in one box, and no other style does": () => eachLook("<screen class='error'><screen-body><view-image data-i='error'></view-image><view-text>No answer</view-text><input></screen-body></screen><modal-screen><modal-body><view-text>Sure?</view-text></modal-body></modal-screen><menu-block><button role='radio' aria-checked='true'>One</button><button role='radio' aria-checked='false'>Two</button></menu-block>", (lookStage, styleName, lookName) => {
+		const styleOf = (partSelector) => getComputedStyle(lookStage.querySelector(partSelector)), sizeOf = (partSelector) => parseFloat(styleOf(partSelector).fontSize);
+		const fieldStyle = styleOf("screen-body > input"), blockStyle = styleOf("menu-block");
+		assertEqual([
+			Math.abs(sizeOf("screen-body > view-text") / sizeOf("screen-body") - 1.4) < .01,
+			Math.abs(sizeOf("modal-body > view-text") / sizeOf("modal-body") - 1.2) < .01,
+			parseFloat(styleOf("screen-body > view-image").inlineSize) > 8 * sizeOf("screen-body"),
+			Math.abs(parseFloat(fieldStyle.borderRadius) / parseFloat(fieldStyle.fontSize) - .5) < .01 && fieldStyle.borderTopColor !== fieldStyle.borderBottomColor,
+			blockStyle.boxShadow !== "none" && styleOf("menu-block > button").boxShadow === "none" && styleOf("menu-block > button").backgroundColor === "rgba(0, 0, 0, 0)"
+		], Array(5).fill(styleName === "baseline"), lookName);
+		lookName === "baseline light" && assertEqual([blockStyle.backgroundColor, blockStyle.color], ["rgb(255, 255, 204)", "rgb(85, 85, 51)"], "the box of the choices");
+	}),
+
+	"baseline draws the corners of a chosen item tight, writes large in the field of a box and ends the box with its buttons, and no other style does": () => eachLook("<index-list><button class='tile' aria-pressed='true'><b>Hall</b></button></index-list><modal-screen><modal-body><form-row><input></form-row><view-commands><button>OK</button></view-commands></modal-body></modal-screen>", (lookStage, styleName, lookName) => {
+		const styleOf = (partSelector) => getComputedStyle(lookStage.querySelector(partSelector)), tileStyle = styleOf(".tile");
+		assertEqual([
+			Math.abs(parseFloat(tileStyle.borderRadius) / parseFloat(tileStyle.fontSize) - .25) < .01,
+			Math.abs(parseFloat(styleOf("form-row > input").fontSize) / parseFloat(styleOf("modal-body").fontSize) - 1.3) < .01,
+			styleOf("view-commands").justifyContent === "flex-end"
+		], Array(3).fill(styleName === "baseline"), lookName);
+	}),
+
+	"baseline sets letters closer and list heads lighter where the plane is narrow, and draws the name of an item taller, and no other style does": () => eachLook("<plane><screen><index-list><index-header><span>Rooms</span></index-header><button class='tile'><b>Hall</b></button></index-list></screen></plane>", (lookStage, styleName, lookName) => {
+		const readLetters = (planeWidth) => {
+			lookStage.querySelector("plane").style.inlineSize = planeWidth;
+			return [parseFloat(getComputedStyle(lookStage.querySelector("screen")).letterSpacing) < 0, getComputedStyle(lookStage.querySelector("index-header")).fontWeight === "400"];
+		};
+		assertEqual([readLetters("390px"), readLetters("760px"), getComputedStyle(lookStage.querySelector(".tile > b")).scale], [Array(2).fill(styleName === "baseline"), [false, false], styleName === "baseline" ? "1 1.125" : "none"], lookName);
+	}),
+
+	async "a harmful entry of baseline is dark red on pale red, and white under the pointer with its words still red, and the box of choices is white as a whole"() {
+		const pointedRules = [...(await readSheet("baseline")).cssRules].filter((layerRule) => layerRule.name === "mlt.look.colour").flatMap((layerRule) => [...layerRule.cssRules]).filter((mediaRule) => mediaRule.media?.mediaText === "(hover: hover)").flatMap((mediaRule) => [...mediaRule.cssRules]);
+		for (const [partSelector, wantedGround] of [[".danger:not(:active):hover", "light-dark(rgb(255, 255, 255), rgb(107, 33, 30))"], ["menu-block:has(> [role=\"radio\"]):hover", "light-dark(rgb(255, 255, 255), rgb(74, 74, 68))"]]) {
+			assertEqual(pointedRules.filter((innerRule) => innerRule.selectorText.endsWith(partSelector)).map((innerRule) => innerRule.style.backgroundColor), [wantedGround], partSelector);
+		}
+		await eachLook("<menu-block><button class='danger'>Remove</button></menu-block>", (lookStage, styleName, lookName) => {
+			const buttonStyle = getComputedStyle(lookStage.querySelector("button"));
+			lookName.endsWith("light") && assertEqual(buttonStyle.color === "rgb(85, 0, 0)" && buttonStyle.backgroundColor === "rgb(255, 238, 238)", styleName === "baseline", lookName);
+		});
+	},
 
 	async "baseline turns a box away as it closes, folds its cover and widens a pane, where motion is wanted"() {
 		const [styleSheet, coreSheet] = await Promise.all([`${libraryPath}/mlt-style-baseline.css`, "../src/mlt261/mlt.css"].map(async (sheetPath) => new CSSStyleSheet().replace(await fetchText(sheetPath))));

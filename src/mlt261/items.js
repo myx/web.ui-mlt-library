@@ -14,7 +14,7 @@ export function itemNode({ icon: iconName, name: shownName, lines: shownLines = 
 	return el(commandName ? "button" : "pane-block", commandName
 		? { type: "button", class: "tile", "data-i": iconName, "data-arg": commandArgument, "data-group": groupName, "mlt-click": commandName, "aria-pressed": isPressed === undefined ? null : String(isPressed) }
 		: { "data-i": iconName },
-		el("b", null, shownName), shownLines.filter(Boolean).map((shownLine) => el("span", null, shownLine)), shownProgress && el("span", null, valueNode(shownProgress, { kind: "progress" })),
+		el("b", null, shownName), shownLines.filter(Boolean).map((shownLine) => shownLine.icon ? el("span", { "data-i": shownLine.icon }, shownLine.text) : el("span", null, shownLine)), shownProgress && el("span", null, valueNode(shownProgress, { kind: "progress" })),
 		stateName ? el("i", { class: "state", "data-state": stateName }) : null, shownCount ? el("i", { class: "count" }, shownCount) : null);
 }
 

@@ -15,6 +15,9 @@ const BASIC_STATES = {
 	obsolete: { icon: "warn", buttons: ["refresh"] }
 };
 
+/** What a plane raised itself. Any other `mlt:command` comes from an element of the application, or from a person at the console. */
+const raisedEvents = new WeakSet();
+
 const INTERACTIVE_TAGS = new Set(["BUTTON", "LABEL", "INPUT", "SELECT", "TEXTAREA", "A", "SUMMARY"]);
 
 /** Derive a command name from an empty `mlt-click`, as `click-<name>`. */
@@ -108,6 +111,18 @@ export class Plane {
 		const planeSignal = this.#abortController.signal;
 		rootElement.addEventListener("click", this.#onClick.bind(this), { capture: true, signal: planeSignal });
 		rootElement.addEventListener("keydown", this.#onKeyDown.bind(this), { capture: true, signal: planeSignal });
+		rootElement.addEventListener("input", ({ target: typedNode }) => {
+			const inputCommand = typedNode.getAttribute("mlt-input");
+			inputCommand && this.command(inputCommand, typedNode, { text: typedNode.value });
+		}, { signal: planeSignal });
+		// before every `onCommand`, so what comes from outside goes the way of any command
+		rootElement.addEventListener("mlt:command", (commandEvent) => {
+			if (!raisedEvents.has(commandEvent)) {
+				const { command: commandName, target: targetNode, data: commandData } = commandEvent.detail;
+				commandEvent.stopImmediatePropagation();
+				this.command(commandName, targetNode ?? (commandEvent.target === rootElement ? null : commandEvent.target), commandData) || commandEvent.preventDefault();
+			}
+		}, { signal: planeSignal });
 	}
 
 	/** Passed to anything registering listeners that must die with this plane. */
@@ -311,20 +326,30 @@ export class Plane {
 	/**
 	 * Raise a command. The active screen gets first refusal; returning true stops it there.
 	 * Otherwise it leaves as a bubbling `mlt:command` event -- the consumer's seam.
+	 * A text for a field whose `mlt-input` has this name goes into that field, which then raises the command.
 	 */
 	command(commandName, targetNode = null, commandData = undefined) {
 		if (!commandName) {
 			return false;
 		}
+		if (typeof commandData?.text === "string") {
+			const fieldNode = this.element.querySelector(`[mlt-input="${CSS.escape(commandName)}"]`);
+			if (fieldNode && fieldNode !== targetNode && fieldNode.value !== commandData.text) {
+				fieldNode.value = commandData.text;
+				return fieldNode.dispatchEvent(new InputEvent("input", { bubbles: true }));
+			}
+		}
 		const activeScreen = this.view;
 		if (activeScreen && activeScreen.onEvent && activeScreen.onEvent(commandName, commandData, targetNode) === true) {
 			return true;
 		}
-		return this.element.dispatchEvent(new CustomEvent("mlt:command", {
+		const raisedEvent = new CustomEvent("mlt:command", {
 			detail: { command: commandName, target: targetNode, data: commandData },
 			bubbles: true,
 			cancelable: true
-		}));
+		});
+		raisedEvents.add(raisedEvent);
+		return this.element.dispatchEvent(raisedEvent);
 	}
 
 	/** Listen for commands raised on this plane. Torn down with the plane. */

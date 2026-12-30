@@ -17,6 +17,7 @@
 	screen-head input[type=search]:not(search-field > input) { border-width: .1em; border-radius: 2em; }
 	search-field { border-width: .1em; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); } search-field:focus-within { outline: .15em solid var(--ui-title); outline-offset: .1em; box-shadow: 0 0 .5em .45em #7ff; }
 	modal-body :is(form-row, form-search) > :is(input:not([type=checkbox]), select, textarea) { border-width: .1em; border-radius: 1em; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); }
+	screen-body input:not([type=checkbox], [type=radio], modal-body *, search-field > *) { border-radius: .5em; }
 	index-header, :is(.card, .card > view-block:first-child) > h2 { background-image: linear-gradient(rgb(255 255 255 / .22), transparent 55%, rgb(0 0 0 / .18)); } index-header { box-shadow: .1em .25em .4em rgb(0 0 0 / .45); } .card > index-header { box-shadow: none; }
 	index-menu > button:hover { box-shadow: var(--look-lifted); } index-menu > button[aria-pressed=true] { background-image: linear-gradient(rgb(255 255 255 / .28), transparent 60%); box-shadow: 0 0 .4em .2em #7ff; }
 	menu-section > menu-head { border-style: solid; border-width: .1em 0 0 .1em; border-start-start-radius: .4rem; box-shadow: .1em .3em .75em rgb(0 0 0 / .5); } menu-section[data-menu=top] > menu-head { border-width: 0; box-shadow: none; }
@@ -26,10 +27,14 @@
 	:is(.command, menu-block button):active, :is(view-commands, form-commands) > :is(button, a):active { box-shadow: var(--look-pressed); }
 	:is(.command, menu-block button)[aria-pressed=true] { box-shadow: var(--look-chosen); }
 
+	/* the choices of a menu lie in one raised box */
+	menu-block:has(> [role=radio]) { border-radius: .25em; box-shadow: var(--look-raised); } menu-block > [role=radio][aria-checked] { box-shadow: none; }
+
 	.tile { border-width: .05em; border-radius: 1em; box-shadow: -.025em -.025em .05em light-dark(#fff, #444), .2em .2em .3em rgb(0 0 0 / .66); }
+	.tile > b { scale: 1 1.125; }
 	.tile:hover { box-shadow: -.1em -.1em .15em light-dark(#fff, #444), .25em .25em .4em rgb(0 0 0 / .66); }
 	.tile:active { box-shadow: -.1em -.1em .15em light-dark(#fff, #444), .05em .05em .1em rgb(0 0 0 / .66); }
-	.tile[aria-pressed=true] { box-shadow: var(--look-chosen); }
+	.tile[aria-pressed=true] { border-radius: .25em; box-shadow: var(--look-chosen); }
 	pane-block, .card { border-radius: .4em; box-shadow: .1em .1em .2em rgb(0 0 0 / .45); }
 	modal-screen { border-style: solid; border-width: .1em; border-radius: .4rem .4rem .075rem .4rem; box-shadow: inset -.25rem -.25rem .5rem -.25rem #fff, inset .125rem .25rem .5rem -.25rem #000, inset -.35rem -.35rem .2rem -.3rem rgb(255 255 255 / .5), .25rem .25rem .25rem rgb(0 0 0 / .5); }
 	modal-head { border-start-start-radius: .4rem; border-start-end-radius: .4rem; }

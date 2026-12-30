@@ -10,11 +10,13 @@ Audience: developers who build an application with MLT.
 |---|---|
 | `mlt-click="save"` | A press. An empty `mlt-click` raises `click-<name>`, by the `name` or the first class of the element |
 | `mlt-enter="save"` | The Enter key in it |
+| `mlt-input="find"` | Typing in the field. The command has `{ text }` as its `data` |
 | `mlt-enter-click="button.main"` | The Enter key presses the element beside it that the selector finds |
 | `mlt-click-empty="unpick"`, on the plane | A press on empty space, unless a box is open or a text is selected |
 
 - The open screen gets a command first, by its `onEvent`. Where that does not answer `true`, the plane raises the event `mlt:command`, which `plane.onCommand(handler)` hears. Its `detail` is `{ command, target, data }`.
 - Escape raises `click-button-close`.
+- The application, a service and an element of your own raise commands too, and a field hears its own. See "The bus" in [elements.md](elements.md).
 - A function may stand in place of a name, as the property `mltClick` or `mltEnter` of the element.
 - MLT knows no service. The application, or `followCommands` of MPA, answers the commands.
 
@@ -30,7 +32,7 @@ A button is known by its name alone. The set gives its icon, and the stylesheet 
 **The picture stands in `::before`, and the words in `::after`.** `mlt.css` draws the picture of an element with `data-i` or `data-icon`, in the colour of its text. A stylesheet of a language that writes the words of a button in `::before` loses them behind the picture.
 
 - The library has these pictures, in the folder `i`: `add`, `back`, `check`, `close`, `connect`, `copy`, `info`, `install`, `key`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `question`, `remove`, `retry`, `run`, `search`, `send`, `stop`, `to-do` and `warn`.
-- An application adds its own in a later layer: `[data-i="lamp"]::before { mask-image: url(i/lamp.svg); }`. A name with no picture leaves its room empty.
+- An application adds its own in a later layer: `[data-i="lamp"]::before { mask-image: url(i/lamp.svg); }`. A name with no picture shows a neutral one, a dot in a ring, so nothing is ever drawn as a hole.
 - A button in a head shows its picture alone, and its word stays its accessible name. The class `worded` shows both.
 
 | Picture | Buttons of the library |
@@ -114,7 +116,7 @@ model.addEventListener("change", () => menu.draw());
 | `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is its picture, as `data-icon` |
 | `isAsking` | It opens a box first. The entry ends with three dots, and a screen reader is told of the box |
 | `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
-| `isHeading` | A line of text over the entries after it |
+| `isHeading` | A line of text over the entries after it, such as the name over the choices of one block. `icon` is its picture |
 
 - A head folds its menu. `keepOpen` gets the keys that differ from the start, and `openKeys` brings them back.
 - `openCard` puts one menu over the whole pane, with a way back. A card whose function returns `null` is gone.

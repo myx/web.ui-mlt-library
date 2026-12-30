@@ -1,5 +1,6 @@
 // The find inside something long: it marks the parts that have the text, counts them and steps through them.
 
+import { clearNode } from "./clear.js";
 import { el, setText } from "./markup.js";
 
 /** `readParts()` gives the parts in their order, and `partText(partNode)` the text of one. `goToPart(partNode)` brings one into sight. */
@@ -29,7 +30,7 @@ export class PartFinder {
 				this.#stepFound(keyEvent.shiftKey ? -1 : 1);
 			}
 		});
-		this.node = el("search-field", { "data-i": "search" }, findNode, this.#countNode);
+		this.node = el("search-field", { "data-i": "search" }, findNode, this.#countNode, clearNode(findNode));
 	}
 
 	/** Marks a part that is new or has another text. Call `countFound()` after the last one. */

@@ -407,6 +407,95 @@ const testCases = {
 		}
 	},
 
+	"a field with mlt-input speaks and listens on the bus, and an element of the application reaches the bus by an event"() {
+		const testPlane = createPlane(), plainScreen = new PlainScreen(), heardCommands = [], inputNode = el("input", { type: "search", "mlt-input": "find" }), ownNode = el("lamp-block");
+		const raiseFrom = (raisingNode, commandDetail) => raisingNode.dispatchEvent(new CustomEvent("mlt:command", { bubbles: true, cancelable: true, detail: commandDetail }));
+		plainScreen.onEvent = (commandName) => commandName === "keep";
+		testPlane.enter(plainScreen).screen.append(inputNode, ownNode);
+		testPlane.onCommand((commandEvent) => {
+			const { command: commandName, target: raisingNode, data: commandData } = commandEvent.detail;
+			heardCommands.push([commandName, raisingNode?.localName ?? null, commandData?.text ?? null].join(" "));
+			commandName === "refuse" && commandEvent.preventDefault();
+		});
+		const heardSince = () => heardCommands.splice(0).join();
+		inputNode.value = "ha";
+		inputNode.dispatchEvent(new InputEvent("input", { bubbles: true }));
+		assertEqual(heardSince(), "find input ha", "typed");
+		testPlane.command("find", null, { text: "yard" });
+		assertEqual([inputNode.value, heardSince()].join(), "yard,find input yard", "sent by the application, a service or a person at the console");
+		raiseFrom(ownNode, { command: "find", data: { text: "hall" } });
+		assertEqual([inputNode.value, heardSince()].join(), "hall,find input hall", "sent by an element of the application");
+		testPlane.command("find", null, { text: "hall" });
+		assertEqual(heardSince(), "find  hall", "the same words again are heard, and typed by nobody");
+		assertEqual([raiseFrom(ownNode, { command: "light" }), raiseFrom(testPlane.element, { command: "dim" }), raiseFrom(ownNode, { command: "refuse" }), raiseFrom(ownNode, { command: "keep" })].join(), "true,true,false,true", "the answer comes back");
+		assertEqual(heardSince(), "light lamp-block ,dim  ,refuse lamp-block ", "each once, and the open screen is asked first");
+	},
+
+	async "a line of an item, a heading of a menu and a kind of person have small pictures, and a name with none has a neutral one"() {
+		const layoutLink = await addLayout();
+		try {
+			const pictureOf = (pictureNode) => getComputedStyle(pictureNode, "::before").maskImage.match(/([\w-]+)\.svg/)?.[1];
+			const tileNode = testStage.appendChild(itemNode({ icon: "person", name: "Ada", lines: [{ icon: "group", text: "Night shift" }, "since May"], command: "pick" })), lineNodes = tileNode.querySelectorAll("span");
+			assertEqual([pictureOf(tileNode), pictureOf(lineNodes[0]), lineNodes[0].textContent, pictureOf(lineNodes[1]), Math.abs(parseFloat(getComputedStyle(lineNodes[0], "::before").width) - parseFloat(getComputedStyle(lineNodes[0]).fontSize)) < .1].join(), "person,group,Night shift,,true", "the item and its lines");
+			const { hostNode } = createMenu([{ id: "look", label: "Look", blocks: [[{ isHeading: true, icon: "account", label: "Style" }, { id: "soft", label: "Soft", isChosen: true }]] }]), headingNode = hostNode.querySelector("menu-heading");
+			assertEqual([pictureOf(headingNode), getComputedStyle(headingNode).display].join(), "account,flex", "a name over the choices");
+			assertEqual(pictureOf(testStage.appendChild(el("button", { "data-i": "no-such-picture" }))), "unknown", "a name with no picture");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "commands in the head of a list are faint until the focus comes, and a list with nothing in it says so where it is asked to"() {
+		const layoutLink = await addLayout(), languageLink = await addLayout("mlt-lang-en.css");
+		try {
+			const testPlane = createPlane(), addNode = buttonNode("add", "add-lamp"), listNode = testPlane.element.querySelector("screen").appendChild(el("index-list", null, el("index-header", null, el("span", null, "Lamps"), addNode)));
+			assertEqual([parseFloat(getComputedStyle(addNode).opacity) < .6, addNode.getBoundingClientRect().right > listNode.getBoundingClientRect().right - 40].join(), "true,true", "faint, at the end");
+			// the page of the runner has no window in front, so no :focus matches in it: the rule itself is read
+			const faintRules = [...layoutLink.sheet.cssRules].flatMap((layerRule) => [...layerRule.cssRules ?? []]).filter((innerRule) => innerRule.media?.mediaText === "(hover: hover)").flatMap((mediaRule) => [...mediaRule.cssRules]).filter((styleRule) => addNode.matches(styleRule.selectorText));
+			assertEqual(faintRules.map((styleRule) => styleRule.selectorText.includes(":not(:hover, :focus-within)")).join(), "true", "with the pointer or the focus it is whole");
+			const noneText = (emptyNode) => getComputedStyle(testPlane.element.querySelector("screen").appendChild(emptyNode), "::after").content;
+			assertEqual([noneText(el("index-list", { "data-none": "" })), noneText(el("index-list"))].join(), '"Nothing here yet.",none', "an empty list");
+		} finally {
+			layoutLink.remove();
+			languageLink.remove();
+		}
+	},
+
+	async "a framed page keeps a way to the menu at its edge, on a narrow plane alone, and a printed text says its addresses"() {
+		const layoutLink = await addLayout();
+		try {
+			const testPlane = createPlane(), heardCommands = [], frameHost = testPlane.element.querySelector("screen").appendChild(frameNode("about:blank", "A page", { command: "menu" })), edgeNode = frameHost.querySelector("button");
+			testPlane.onCommand(({ detail: { command: commandName } }) => heardCommands.push(commandName));
+			testPlane.element.style.inlineSize = "390px";
+			const edgeBox = edgeNode.getBoundingClientRect(), frameBox = frameHost.getBoundingClientRect();
+			assertEqual([edgeBox.width > 20, Math.abs(edgeBox.right - frameBox.right) < 2].join(), "true,true", "at the edge");
+			edgeNode.click();
+			testPlane.element.style.inlineSize = "900px";
+			assertEqual([heardCommands.join(), edgeNode.offsetWidth, frameNode("about:blank", "A page").querySelector("button")].join(), "menu,0,", "its command, and no button beside a pane");
+			assertEqual([...layoutLink.sheet.cssRules].flatMap((layerRule) => [...layerRule.cssRules ?? []]).filter((innerRule) => innerRule.media?.mediaText === "print").flatMap((mediaRule) => [...mediaRule.cssRules]).some((printRule) => printRule.style.content.includes("attr(href)")), true, "on paper");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	"an element of the application, made as docs/elements.md says, draws by the controls and speaks on the bus"() {
+		const testPlane = createPlane(), heardCommands = [];
+		customElements.define("lamp-block", class extends HTMLElement {
+			set lamp({ id, name, room, isLit }) {
+				replaceChildren(this,
+					itemNode({ icon: "lamp", name, lines: [room], command: "lamp-open", argument: id }),
+					el("button", { type: "button", class: "command", "aria-pressed": String(isLit), onClick: () => this.dispatchEvent(new CustomEvent("mlt:command", { bubbles: true, detail: { command: "lamp-light", data: { id, isLit: !isLit } } })) }, "Light"));
+			}
+		});
+		const lampNode = testPlane.enter(new PlainScreen()).screen.appendChild(el("lamp-block"));
+		testPlane.onCommand(({ detail: { command: commandName, target: raisingNode, data: commandData } }) => heardCommands.push([commandName, raisingNode.localName, raisingNode.dataset.arg ?? commandData.isLit].join(" ")));
+		lampNode.lamp = { id: "hall", name: "<b>Hall</b>", room: "Ground floor", isLit: false };
+		assertEqual(lampNode.querySelector(".tile b").textContent, "<b>Hall</b>", "a name is a text");
+		lampNode.querySelector(".tile").click();
+		lampNode.querySelector(".command").click();
+		assertEqual(heardCommands.join(), "lamp-open button hall,lamp-light lamp-block true", "both on one bus");
+	},
+
 	async "an output follows its end, stays where a person reads, drops its oldest lines, and is searched"() {
 		const layoutLink = await addLayout(), outputNode = createPlane().enter(new PlainScreen()).screen.appendChild(el("output-view", { style: { "block-size": "300px" } }));
 		const makeLines = (firstNumber, lineCount) => Array.from({ length: lineCount }, (emptySlot, lineIndex) => `Line ${firstNumber + lineIndex}${(firstNumber + lineIndex) % 20 === 5 ? " Failed" : ""}`);
@@ -432,6 +521,13 @@ const testCases = {
 			await waitTurn();
 			assertEqual([isAtEnd(), newestButton.hidden].join(), "true,true", "a press leads to the end");
 
+			const crossNode = outputNode.querySelector("search-field > .button-clear"), crossShown = () => Boolean(crossNode?.offsetWidth);
+			assertEqual(crossShown(), false, "nothing to clear");
+			typeText("lost");
+			assertEqual([crossShown(), listNode.querySelectorAll(".found").length].join(), "true,0", "a cross while there is a text");
+			typeText("Half");
+			crossNode.click();
+			assertEqual([findNode.value, listNode.querySelectorAll(".found").length, countNode.textContent, document.activeElement === findNode, crossShown()].join(), ",0,,true,false", "cleared by the cross, and ready for the next");
 			typeText("FAILED");
 			assertEqual([listNode.querySelectorAll(".found").length, countNode.textContent, isAtEnd()].join(), "2,2,true", "found in any case, and nothing moves yet");
 			pressEnter();
@@ -494,9 +590,9 @@ const testCases = {
 		const waitTime = (milliseconds) => new Promise((waitDone) => setTimeout(waitDone, milliseconds)), clearButton = fieldNode.querySelector(".button-clear"), countNode = fieldNode.querySelector("[role='status']");
 		const pressKey = (keyName) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
 		try {
-			assertEqual([inputNode.getAttribute("aria-label"), listNode.hidden, clearButton.hidden, countNode.textContent].join(), "Find in the house,true,true,", "at rest");
+			assertEqual([inputNode.getAttribute("aria-label"), listNode.hidden, clearButton.offsetWidth === 0, countNode.textContent].join(), "Find in the house,true,true,", "at rest");
 			typeText("ha");
-			assertEqual([shownRows(), listNode.hidden, clearButton.hidden, countNode.textContent].join(), "[Rooms 2],Hall,Hall of the guests,false,false,2", "what is at hand, at once");
+			assertEqual([shownRows(), listNode.hidden, clearButton.offsetWidth === 0, countNode.textContent].join(), "[Rooms 2],Hall,Hall of the guests,false,false,2", "what is at hand, at once");
 			await waitTime(400);
 			assertEqual(askedTexts.length, 0, "two letters are too few to ask with");
 			typeText("hal");
@@ -554,7 +650,7 @@ const testCases = {
 			assertEqual([shownRows(), countNode.textContent].join(), "none,0", "nothing found");
 			clearButton.focus();
 			clearButton.click();
-			assertEqual([inputNode.value, listNode.hidden, document.activeElement === inputNode, clearButton.hidden, countNode.textContent, shownTexts.at(-1) === ""].join(), ",true,true,true,,true", "emptied, and ready for the next");
+			assertEqual([inputNode.value, listNode.hidden, document.activeElement === inputNode, clearButton.offsetWidth === 0, countNode.textContent, shownTexts.at(-1) === ""].join(), ",true,true,true,,true", "emptied, and ready for the next");
 			roomNames = ["Hall", "Small hall"];
 			houseFind.find("hall");
 			assertEqual([inputNode.value, shownRows(), shownTexts.at(-1)].join(), "hall,[Rooms 2],Hall,Small hall,[Papers  busy],hall", "words that the application gives");

@@ -84,8 +84,8 @@
 		/* The side of the context pane, for a skin to set: 0 the end of the line, 1 its start. */
 		--lt-pane-start: 0;
 		--lt-pane-open: 0;
-		/* The width of a pane that may lie over the page. */
-		--lt-pane-size: clamp(min(80cqi, 8.5rem), 20cqi, 22rem);
+		/* The width of a pane that may lie over the page: a tenth more below 800 px, where it does. */
+		--lt-pane-size: max(5rem + 8cqi, min(5.5rem + 8.8cqi, (800px - 100cqi) * 1000));
 		--lt-gap: 0.4em;
 		--lt-radius: 0.25em;
 	}
@@ -263,16 +263,19 @@
 		display: none;
 	}
 
-	/* The picture of a thing stands in ::before, and its words in ::after. A name with no picture leaves its room empty, until an application gives one. */
+	/* The picture of a thing stands in ::before, and its words in ::after. A name with no picture has a neutral one, until an application gives its own. */
 	[data-i]::before, [data-icon]::before {
 		content: "";
 		flex: none;
 		inline-size: 1.25em;
 		block-size: 1.25em;
 		background: currentColor;
-		mask: linear-gradient(transparent, transparent) center / contain no-repeat;
+		mask: url(i/unknown.svg) center / contain no-repeat;
 	}
 
+	:is([data-i="account"], [data-icon="account"])::before { mask-image: url(i/account.svg); }
+	:is([data-i="group"], [data-icon="group"])::before { mask-image: url(i/group.svg); }
+	:is([data-i="person"], [data-icon="person"])::before { mask-image: url(i/person.svg); }
 	:is([data-i="add"], [data-icon="add"])::before { mask-image: url(i/add.svg); }
 	:is([data-i="back"], [data-icon="back"])::before { mask-image: url(i/back.svg); }
 	:is([data-i="newest"], [data-icon="newest"])::before { mask-image: url(i/newest.svg); }
@@ -361,6 +364,37 @@
 		min-inline-size: 0;
 		block-size: 100%;
 		border: 0;
+	}
+
+	/* on a narrow plane the menu is behind the page, so a way to it stands at the edge */
+	view-frame > button {
+		display: none;
+		position: absolute;
+		inset-block-start: 33%;
+		inset-inline-end: 0;
+		z-index: 1;
+		place-content: center;
+		min-inline-size: var(--lt-clickable-sz);
+		min-block-size: calc(var(--lt-clickable-sz) * 1.5);
+		color: var(--ui-ink, CanvasText);
+		background-color: var(--ui-back, Canvas);
+		border-start-start-radius: 2em;
+		border-end-start-radius: 2em;
+		opacity: .5;
+	}
+
+	view-frame > button:is(:hover, :focus-visible, :active) {
+		opacity: 1;
+	}
+
+	view-frame > button::after {
+		font-size: 0;
+	}
+
+	@container plane (inline-size < 800px) {
+		view-frame > button {
+			display: grid;
+		}
 	}
 
 	view-frame[data-i]::before {
@@ -542,6 +576,31 @@
 		text-underline-offset: .25em;
 	}
 
+	/* a command of the list stands at the end of its head, as a picture, with its word to hear */
+	index-header > button:not(.fold) {
+		display: grid;
+		flex: none;
+		place-content: center;
+		min-inline-size: 2em;
+		min-block-size: 2em;
+	}
+
+	index-header > button:not(.fold)::after {
+		font-size: 0;
+	}
+
+	index-header:not(:has(> .fold)) > button:first-of-type {
+		margin-inline-start: auto;
+	}
+
+	/* a list says that it is empty only where the application knows that it is */
+	index-list[data-none]:empty::after {
+		grid-column: 1 / -1;
+		padding: 1em;
+		text-align: center;
+		opacity: .6;
+	}
+
 	index-list > :is(find-fault, .find-none) {
 		grid-column: 1 / -1;
 	}
@@ -573,8 +632,12 @@
 	}
 
 	/* the picture is enough there, and the word stays the name of the button */
-	search-field > button::after {
+	:is(search-field, form-search) > button:not(.chosen-option)::after {
 		font-size: 0;
+	}
+
+	:is(search-field, form-search):has(> input:is(:placeholder-shown, :read-only)) > .button-clear {
+		display: none;
 	}
 
 	/* the browser's own mark to clear would be a second one */
@@ -1424,6 +1487,14 @@
 		margin-block-start: .3em;
 	}
 
+	:is(.tile, pane-block) > span[data-i]::before {
+		display: inline-block;
+		inline-size: 1em;
+		block-size: 1em;
+		margin-inline-end: .35em;
+		vertical-align: -.12em;
+	}
+
 	:is(.tile, pane-block) > span {
 		font-size: .8em;
 		opacity: .8;
@@ -1656,6 +1727,13 @@
 		text-align: start;
 	}
 
+	menu-heading[data-icon] {
+		display: flex;
+		align-items: center;
+		gap: .5em;
+		padding: .4em .5em;
+	}
+
 	/* The facts of a menu: striped rows from edge to edge, names in a column as wide as the longest, values in the next, and a long value under its name. */
 	.menu-facts {
 		display: grid;
@@ -1843,6 +1921,20 @@
 }
 
 @layer mlt.state {
+	@media (hover: hover) {
+		index-header:not(:hover, :focus-within) > button:not(.fold) {
+			opacity: .35;
+		}
+	}
+
+	/* on paper no address can be pressed, so it is written */
+	@media print {
+		:is(view-text, view-block) a[href]::after {
+			content: " (" attr(href) ")";
+			opacity: .7;
+		}
+	}
+
 	.ui-hide {
 		display: none;
 	}

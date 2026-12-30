@@ -69,6 +69,7 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `isOpen` | Of `flag`: it is a choice of Yes and No with no answer at the start. Of `span`: one end may stay empty |
 | `hasEnd` | Of `flag`: the moment it ends may be given, and is never over already |
 | `format` | Of `text`: it stands in groups while it is typed, see "A text in groups" |
+| `hasGo` | Of `text`, `mail` and `password`: a button inside the field, there once something is typed, runs the first command of the form |
 | `length`, `isSending` | Of `passcode`: how many figures, 6 where nothing is said, and whether the form sends itself once they are all there |
 | `of` | Of `span`: the kind of its ends, `day` where nothing is said, `moment`, `month` or `clock` |
 | `units` | Of a typed `period`: any of `day`, `hour`, `minute` and `second`. Hours and minutes where nothing is said |

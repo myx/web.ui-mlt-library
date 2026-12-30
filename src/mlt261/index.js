@@ -29,6 +29,7 @@ export {
 } from "./markup.js";
 export { addButtons, buttonIcon, buttonNode } from "./buttons.js";
 export { addCommands, commandButtons, commandEntries } from "./commands.js";
+export { clearNode } from "./clear.js";
 export { copyNode } from "./copy.js";
 export { itemNode, problemNode, stepNode, openEntries } from "./items.js";
 export { menuButton, openPanel } from "./panel.js";

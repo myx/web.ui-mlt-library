@@ -49,7 +49,13 @@ The first screen stands in the page itself. With the class `loading` it is all i
 <plane><screen class="loading"><screen-body><view-image data-i="connect"></view-image><view-text class="loading"></view-text></screen-body></screen></plane>
 ```
 
-Put a whole screen into a `<noscript>` too.
+Put a whole screen into a `<noscript>` inside the plane too. It is drawn by the stylesheets alone, the words included, in the look of the style:
+
+```html
+<noscript><screen class="javascript"><screen-head><header-body>Lamps</header-body></screen-head><screen-body><view-image data-i="warn"></view-image><view-text class="javascript"></view-text></screen-body></screen></noscript>
+```
+
+Name the first pictures in the head of the page, so the first screen is whole at once: `<link rel="preload" href="mlt261/i/connect.svg" as="image">`.
 
 ### Browser floor
 
@@ -230,7 +236,7 @@ A pane that lies over the page:
 - Dims the page behind a cover, `pane-shade`, and keeps the pointer and the keyboard out of it.
 - Closes by a press on the cover, by Escape, by `closeContext()` and by a new screen. A box opens over it and leaves it open.
 - Takes the focus, and gives it back as it closes.
-- Has the width `--lt-pane-size`, which an application or a style may set.
+- Has the width `--lt-pane-size`, which an application may set. It follows the size of the letters and of the plane, and is a tenth more where the pane lies over the page.
 
 Count `isContextOver` as one step in the `readDepth` of `BackSteps`, so the Back button closes the pane too.
 

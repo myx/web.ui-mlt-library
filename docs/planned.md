@@ -30,5 +30,4 @@ Audience: developers who build an application with MLT, or MLT itself.
 
 - A hint by the pointer, by a key and by a long press. An empty place that says what comes there and offers the first step.
 - The shape of a block in place of what is still being read. A picture opened large by a press. A film.
-- A button that clears the find inside an output or a text.
 - `html` on a page whose security policy asks for Trusted Types.

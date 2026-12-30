@@ -1,6 +1,7 @@
 // One field that finds in several kinds of things. See docs/controls.md, "A search".
 
 import { buttonNode } from "./buttons.js";
+import { clearNode } from "./clear.js";
 import { itemNode } from "./items.js";
 import { el, setText } from "./markup.js";
 import { syncList } from "./sync-list.js";
@@ -19,7 +20,6 @@ export class FindBox {
 	#findText = "";
 	#onlyId = "";
 	#restTimer = 0;
-	#clearButton = buttonNode("clear");
 	#countNode = el("i", { class: "count", role: "status" });
 
 	constructor(fieldNode, listNode, { label: findLabel, groups: findGroups, onText: tellText = () => {} }) {
@@ -29,11 +29,7 @@ export class FindBox {
 		this.#tellText = tellText;
 		this.#inputNode.setAttribute("aria-label", findLabel);
 		this.#inputNode.addEventListener("input", () => this.#takeText());
-		this.#clearButton.mltClick = () => {
-			this.find("");
-			this.#inputNode.focus();
-		};
-		fieldNode.append(this.#countNode, this.#clearButton);
+		fieldNode.append(this.#countNode, clearNode(this.#inputNode));
 		for (const keyNode of [this.#inputNode, listNode]) {
 			keyNode.addEventListener("keydown", (keyEvent) => this.#onKeyDown(keyEvent));
 		}
@@ -140,7 +136,6 @@ export class FindBox {
 		this.#findText && !foundCount && !isWaiting && shownItems.push({ itemKey: "none", itemStamp: "", buildItem: () => el("p", { class: "find-none" }) });
 		syncList(this.#listNode, shownItems, { key: ({ itemKey }) => itemKey, stamp: ({ itemStamp }) => itemStamp, build: ({ buildItem }) => buildItem() });
 		this.#listNode.hidden = !this.#findText;
-		this.#clearButton.hidden = !this.#findText;
 		setText(this.#countNode, this.#findText && `${foundCount}${hasMoreFinds ? "+" : ""}`);
 	}
 

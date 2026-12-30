@@ -29,6 +29,8 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - `Open` shows a subject inside the application and never leads the page away. `Open in a new tab` goes to its own site. `Address` is an entry only for what no tab opens, never beside the second.
 - An address that is known is used at once, with no request. The service is asked only for one that it must make, by the command of that kind of subject.
 
+- **The plane is the bus.** `Plane.command` is the one way of a command, whoever raises it: a press, typing in a field with `mlt-input`, a message of a service, an element of the application by the event `mlt:command`, a person at the console. `raisedEvents` marks what a plane raised itself, so its own event is not taken for one from outside. A new part with a state speaks and listens there, and gets no channel of its own.
+
 ## Styles
 
 - `styles/styles.list` has one line for each style: its name, then its folders in `styles/source`, in the order they are joined. A later folder overrides an earlier one inside the same layer.
@@ -52,12 +54,14 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - The tests run in a view that is not on screen, where `requestAnimationFrame` never comes. A test waits by a timer.
 - WebKit now and then never reports that a frame has loaded. A test that waits for a frame puts a limit on the wait and asks again.
 - A new test is run once against a copy with the fault in it, and must fail there: `index.html?library=<folder>` names the copy.
-- The picture of an element with `data-i` or `data-icon` takes its `::before`, so a word of the language never stands there. The base rule of the pictures has an empty mask: a name with no picture would else be a filled square. An application that writes that rule again with a bare `mask` brings the square back.
+- The picture of an element with `data-i` or `data-icon` takes its `::before`, so a word of the language never stands there. The base rule of the pictures has the mask of `i/unknown.svg`: a name with no picture would else be a filled square. An application that writes that rule again with a bare `mask` brings the square back.
 - A rule of the layout that an application has too, in its own layer, changes nothing there. The Hub has such copies, so a repair here is seen in the Hub only once its copy is gone.
 - A test that adds a stylesheet and fails leaves it in the page. The cases after it may then fail too, so the first failure is read first.
 - `test/run-tests.py` and `test/run-page.js` have copies in `ui-mpa-library`. A repair of one goes into both. `python3 -m http.server` drops some of the many files of a page, and `run-tests.py --serve` does not.
 - A motion has a case that runs it: `forceMotion` lifts the wanted rules out of their query, and `finishMotion` ends them, because no frame is drawn offscreen. A case that only reads the rules passed for a box that never grew. `getAnimations` finds nothing on a node that is not in the page yet, so a motion is asked for after the node stands there.
 - A wait for the animations of a node leaves out those with no end. A turning picture inside would else hold the node for ever.
+- The page of the test runner has no window in front, so no `:focus` matches in it. A case on a look with the focus reads the rule, and the look itself is seen in a browser.
+- A search shows its cross by `:placeholder-shown`, so its input needs a placeholder, if only a space. `clearNode` and `hasGo` set it.
 
 ## Open
 

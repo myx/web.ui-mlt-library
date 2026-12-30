@@ -43,6 +43,17 @@ const testCases = {
 		assertEqual(hostNode.querySelectorAll("tbody input, picked-bar:not([hidden]), .button-show-more:not([hidden])").length, 0, "nothing to pick and no more to read");
 	},
 
+	"the filter of a column has a cross while there is a text, and the cross shows every row again"() {
+		const { hostNode, recordTable } = drawTable();
+		recordTable.show(LOG_ROWS);
+		const fieldNode = hostNode.querySelector("search-field"), crossNode = fieldNode.querySelector(".button-clear"), inputNode = fieldNode.querySelector("input");
+		assertEqual([Boolean(crossNode), crossNode?.offsetWidth], [true, 0], "nothing to clear");
+		typeInto(inputNode, "zo");
+		assertEqual([shownWho(hostNode), crossNode.offsetWidth > 0], [["Zoe"], true], "filtered");
+		crossNode.click();
+		assertEqual([shownWho(hostNode), inputNode.value, crossNode.offsetWidth, document.activeElement === inputNode], [["Zoe", "ada", "Bert"], "", 0, true], "cleared");
+	},
+
 	"a press on a head orders by the value, turns at the second press, and what has no value stands last"() {
 		const { hostNode, recordTable } = drawTable({ order: { by: "at", isDown: true } });
 		recordTable.show(LOG_ROWS);

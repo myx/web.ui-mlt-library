@@ -96,7 +96,7 @@ export class Form {
 		});
 		this.node.addEventListener("submit", (submitEvent) => {
 			submitEvent.preventDefault();
-			this.submit(submitEvent.submitter?.value ?? commandNodes[0].value);
+			this.submit(submitEvent.submitter?.value || commandNodes[0].value);
 		});
 	}
 

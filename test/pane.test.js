@@ -83,6 +83,16 @@ const testCases = {
 		});
 	},
 
+	"its width follows the letters and the place, and is a tenth more where it lies over the page"() {
+		const letterSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		for (const [planeWidth, wantedWidth] of [[390, letterSize * 5.5 + 390 * .088], [780, letterSize * 5.5 + 780 * .088], [800, letterSize * 5 + 64], [1280, letterSize * 5 + 102.4]]) {
+			const { testPlane } = drawPlane("narrow", planeWidth);
+			testPlane.openContext();
+			endMotion();
+			assertEqual(Math.abs(testPlane.context.getBoundingClientRect().width - wantedWidth) < 1, true, `${planeWidth} px wide`);
+		}
+	},
+
 	"a new screen closes it, and a box stands over it and leaves the page held as it was"() {
 		const { testPlane, screenNode } = drawPlane("always");
 		testPlane.openContext();

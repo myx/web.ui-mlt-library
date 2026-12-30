@@ -17,7 +17,7 @@
 	view-text.obsolete::after { content: "This page is too old for the service."; }
 	net-line.connection > span::after { content: "No connection. What you see may be old."; }
 	view-text.error::after { content: "Something went wrong."; }
-	view-text.empty::after { content: "Nothing here yet."; }
+	view-text.empty::after, index-list[data-none=""]:empty::after { content: "Nothing here yet."; }
 	p.find-none::after { content: "Nothing found."; }
 	output-list.cut::before { content: "Older lines are not kept."; }
 	text-parts > nav::before { content: "Contents"; }
@@ -47,6 +47,7 @@
 	panel-state.panel-failed::before { content: "Not read"; }
 	panel-state.panel-empty::before { content: "Nothing here"; }
 	button.button-move-earlier::after { content: "Move earlier"; }
+	button.button-go::after { content: "Go on"; }
 	button.button-move-later::after { content: "Move later"; }
 	button.button-hide::after { content: "Hide"; }
 	step-state.step-done::after { content: "Done"; }

@@ -214,7 +214,7 @@ const testCases = {
 		assertEqual(goneAddresses.filter(Boolean), ["install"], "pictures that are not there; the install of this page has a template with no picture");
 		assertEqual(new Set(["open", "open-tab", "open-address"].map((buttonName) => pictureOf(rowNode.querySelector(`.button-${buttonName}`)))).size, 3, "three ways to open, three pictures");
 		rowNode.firstChild.dataset.i = "unknown";
-		assertEqual([pictureOf(rowNode.firstChild), getComputedStyle(rowNode.firstChild, "::before").maskImage.includes("gradient")], [undefined, true], "an unknown picture is empty room, and no filled square");
+		assertEqual(pictureOf(rowNode.firstChild)?.endsWith("/i/unknown.svg"), true, "an unknown name has the neutral picture, and no filled square");
 	},
 	"a box stands in the middle of its plane, with a small picture above the text"() {
 		const { plane, box } = createDialogs();
@@ -1214,10 +1214,23 @@ testCases["an option with an id alone shows its id, in a menu, among radios and 
 	}), [["menu", "b"], ["radio", "b"], ["search", "b"]]);
 };
 
-testCases["a search has the arrow of a menu"] = () => {
+testCases["a field with a way on has it inside, only with a text, and a press runs the first command"] = async () => {
+	const { form, sent } = createForm([{ name: "place", kind: "text", label: "Place", hasGo: true }, { name: "plain", kind: "text", label: "Plain" }], {}, { commands: ["ok", "cancel"] });
+	const [goNode, noNode] = [...form.node.querySelectorAll("form-row")].map((rowNode) => rowNode.querySelector(".button-go")), inputNode = form.node.querySelector("input");
+	assertEqual([noNode, goNode.offsetWidth], [null, 0], "an empty field has none");
+	inputNode.value = "hall";
+	inputNode.dispatchEvent(new InputEvent("input", { bubbles: true }));
+	const goBox = goNode.getBoundingClientRect(), inputBox = inputNode.getBoundingClientRect();
+	assertEqual([goBox.width > 15, goBox.top >= inputBox.top - 1, goBox.bottom <= inputBox.bottom + 1, goBox.right <= inputBox.right + 1], [true, true, true, true], "inside the field");
+	goNode.click();
+	await nextTurn();
+	assertEqual(sent, [["ok", { place: "hall", plain: "" }]], "the first command");
+};
+
+testCases["a search has the arrow of a menu, and room before it for its cross"] = () => {
 	const { form } = createForm([{ name: "one", kind: "choice", label: "Menu", options: ["a"] }, { name: "two", kind: "choice", label: "Search", shows: "search", options: ["a"] }]);
-	const [menuArrow, searchArrow] = [rowOf(form, "Menu").querySelector("select"), comboOf(form, "Search")].map((controlNode) => { const { backgroundImage, backgroundPosition, paddingInlineEnd } = getComputedStyle(controlNode); return [backgroundImage, backgroundPosition, paddingInlineEnd]; });
-	assertEqual([menuArrow[0].startsWith("linear-gradient"), searchArrow], [true, menuArrow]);
+	const [menuArrow, searchArrow] = [rowOf(form, "Menu").querySelector("select"), comboOf(form, "Search")].map((controlNode) => { const { backgroundImage, backgroundPosition, paddingInlineEnd, fontSize } = getComputedStyle(controlNode); return [backgroundImage, backgroundPosition, Math.round(parseFloat(paddingInlineEnd) / parseFloat(fontSize) * 10) / 10]; });
+	assertEqual([menuArrow[0].startsWith("linear-gradient"), searchArrow], [true, [menuArrow[0], menuArrow[1], menuArrow[2] + 2]]);
 };
 
 testCases["a search opens where its chosen option is in sight"] = () => {
@@ -1578,6 +1591,23 @@ testCases["a script tag in a name, a hint or a reason of a searched option is te
 	const [firstNode, secondNode] = searchOf(form, "Many").querySelectorAll("list-option");
 	assertEqual([form.node.querySelector("script, img"), window.mltRan], [null, undefined], "nothing made of data");
 	assertEqual([nameOf(firstNode), firstNode.querySelector("small").textContent, secondNode.querySelector("small").textContent, chosenNames(form, "Many")], [scriptText, "<img src=x onerror=alert(1)>", scriptText, [scriptText]], "as written");
+};
+
+testCases["the cross of a searched option clears the words, takes an optional choice back, and stands in the input before its arrow"] = () => {
+	const options = [{ id: "a", name: "Hall" }, { id: "b", name: "Yard" }];
+	const { form } = createForm([{ name: "free", kind: "choice", label: "Free", shows: "search", value: "a", options }, { name: "must", kind: "choice", label: "Must", shows: "search", required: true, value: "a", options }, { name: "many", kind: "several", label: "Many", shows: "search", value: ["a"], options }]);
+	const crossOf = (labelText) => searchOf(form, labelText).querySelector(":scope > .button-clear"), heardNames = hearForm(form);
+	assertEqual(["Free", "Must", "Many"].map((labelText) => Boolean(crossOf(labelText)?.offsetWidth)), [true, true, false], "only where there is a text");
+	const [crossBox, inputBox] = [crossOf("Free"), comboOf(form, "Free")].map((boxNode) => boxNode.getBoundingClientRect());
+	assertEqual([crossBox.top >= inputBox.top, crossBox.bottom <= inputBox.bottom, crossBox.left > inputBox.left, crossBox.right <= inputBox.right - parseFloat(getComputedStyle(comboOf(form, "Free")).fontSize)], [true, true, true, true], "in the input, before the arrow");
+	crossOf("Free").click();
+	assertEqual([form.values().free, comboOf(form, "Free").value, isOpenOf(form, "Free"), document.activeElement === comboOf(form, "Free"), heardNames.splice(0)], [null, "", false, true, ["input", "change"]], "an optional choice is taken back");
+	crossOf("Must").click();
+	assertEqual([form.values().must, comboOf(form, "Must").value, shownOptions(form, "Must").length, isOpenOf(form, "Must"), heardNames.splice(0)], ["a", "", 2, true, []], "a required one stays, and every option is there to pick another");
+	typeText(form, "Many", "ya");
+	assertEqual([shownOptions(form, "Many").length, crossOf("Many").offsetWidth > 0], [1, true], "words typed");
+	crossOf("Many").click();
+	assertEqual([shownOptions(form, "Many").length, chosenNames(form, "Many"), crossOf("Many").offsetWidth, crossOf("Many").tabIndex, heardNames], [2, ["Hall"], 0, -1, []], "the words go, and what is chosen stays");
 };
 
 testCases["200 searched options have no listener each, stand within 320 px, and the active one has an outline"] = () => {

@@ -166,7 +166,7 @@ export class MenuStack {
 
 	#buildEntry(entryData, parentKey) {
 		if (entryData.isHeading) {
-			return el("menu-heading", labelProps(entryData), entryData.label);
+			return el("menu-heading", { ...labelProps(entryData), "data-icon": entryData.icon }, entryData.label);
 		}
 		const entryKey = `${parentKey}/${entryData.id}${entryData.argument === undefined ? "" : `:${entryData.argument}`}`;
 		const isOpen = entryData.entries !== undefined && this.#openKeys.has(entryKey);

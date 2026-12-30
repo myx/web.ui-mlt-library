@@ -34,7 +34,10 @@ const takesSearch = (fieldData) => !fieldData.columns && (fieldData.shows ?? (fi
 function createSearchControl(fieldData, isSeveral) {
 	choiceNumber += 1;
 	const listName = `mlt-choice-${choiceNumber}`, entryByNode = new WeakMap(), entryById = new Map();
-	const inputNode = el("input", { type: "text", role: "combobox", "aria-expanded": "false", "aria-controls": listName, "aria-autocomplete": "list", "aria-required": fieldData.required ? "true" : null, autocomplete: "off", spellcheck: "false" });
+	const inputNode = el("input", { type: "text", role: "combobox", "aria-expanded": "false", "aria-controls": listName, "aria-autocomplete": "list", "aria-required": fieldData.required ? "true" : null, autocomplete: "off", spellcheck: "false", placeholder: " " });
+	const crossNode = buttonNode("clear", null);
+	// the Tab key goes on to the next field, and the text is cleared by the keys as in any field
+	crossNode.tabIndex = -1;
 	// an empty text stands for no choice, as among the radios
 	const entryList = (isSeveral || fieldData.required ? fieldData.options : ["", ...fieldData.options]).map((optionData, optionIndex) => {
 		const isNone = !isSeveral && optionData === "";
@@ -54,7 +57,7 @@ function createSearchControl(fieldData, isSeveral) {
 	const listNode = el("option-list", { role: "listbox", id: listName, tabindex: "-1", "aria-multiselectable": isSeveral ? "true" : null, hidden: true }, entryList.map((optionEntry) => optionEntry.itemNode));
 	const noneNode = el("search-none", { hidden: true });
 	// a screen reader hears what comes into a place that it knows already
-	const searchNode = el("form-search", null, inputNode, listNode, el("search-state", { role: "status" }, noneNode));
+	const searchNode = el("form-search", null, inputNode, crossNode, listNode, el("search-state", { role: "status" }, noneNode));
 	// in the order of the presses, which the chosen buttons keep
 	const takenIds = new Set();
 	let activeEntry = null, isOpen = false;
@@ -91,7 +94,7 @@ function createSearchControl(fieldData, isSeveral) {
 		if (!isSeveral) {
 			return;
 		}
-		for (const chosenNode of searchNode.querySelectorAll(":scope > button")) {
+		for (const chosenNode of searchNode.querySelectorAll(":scope > .chosen-option")) {
 			chosenNode.remove();
 		}
 		for (const takenId of takenIds) {
@@ -200,7 +203,16 @@ function createSearchControl(fieldData, isSeveral) {
 			return;
 		}
 		const pressedNode = clickEvent.target.closest("list-option, button");
-		if (pressedNode) {
+		if (pressedNode === crossNode) {
+			inputNode.value = "";
+			inputNode.focus();
+			if (entryById.has(null) && readValue() !== null) {
+				takeEntry(entryById.get(null));
+			} else {
+				openList("");
+				markActive(null);
+			}
+		} else if (pressedNode) {
 			takeEntry(entryByNode.get(pressedNode));
 			inputNode.focus();
 		}

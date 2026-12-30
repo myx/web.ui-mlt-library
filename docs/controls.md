@@ -22,8 +22,11 @@ Buttons and menus are in [commands.md](commands.md), fields in [fields.md](field
 
 `itemNode({ icon, name, lines, state, count, progress, command, argument, group, isPressed })` draws an item. With a `command` it is a button of a list, `button.tile`. Without one it is a `pane-block`, to be read at the head of a menu or in a box. What stands inside is the same in both, so a thing looks the same wherever it is met.
 
-- `name` and each of `lines` is a text, an element or a list of these. An empty line is left out.
+- `name` and each of `lines` is a text, an element or a list of these. An empty line is left out. A line `{ icon, text }` has a small picture before it.
+- The library has the pictures `person`, `group` and `account`. A person, a group and an account are items as any other: in a list with a `command`, at the head of a menu or in a card without one.
 - Its layout comes with `mlt.css`, and that of `index-list`, the list of tiles, too.
+- A command of the whole list is a button in its `index-header`, after the name: `buttonNode("add", "add-lamp")`. It stands at the end as a picture, faint until the pointer or the focus comes to the head. Where nothing hovers it is always whole.
+- `<index-list data-none>` says "Nothing here yet." while it is empty. Set it once the application knows the list. `data-none="lamps"` leaves the words to the application: `index-list[data-none="lamps"]:empty::after { content: "No lamps."; }`.
 - `state` is written by the stylesheet of the language, from `data-state`. One that the language has no words for stands by its own name. `count` is a number or an element.
 - `progress` is `{ done, total }`, shown as a bar with its numbers under the lines. With no `total` the end is not known.
 - `openEntries({ argument, isOpenable, address })` gives the entries that open the item. The application answers their commands, and each gets the `argument`.
@@ -118,6 +121,8 @@ const houseFind = new FindBox(document.querySelector("search-field"), document.q
 	]
 });
 ```
+
+**Every search has a cross of its own**, inside it and only while there is a text: `FindBox`, the filters of `RecordTable`, the find inside a text and an output, and a searched choice in a form. For a plain `search-field`, append `clearNode(inputNode)`: it empties the field, raises its `input` event and gives it the focus.
 
 `FindBox` finds in several kinds of things at once, and shows what it found under a head for each kind. A find is an item as `itemNode` takes it, with an `id` that is its own in its kind.
 
@@ -280,7 +285,7 @@ syncList(document.querySelector("ol.steps"), steps, { build: stepNode });
 
 ## A page in a frame
 
-`frameNode(address, title)` shows the page of another address inside the application. It fills its place, and a picture stands there until the page has come. An address that `el` refuses loads nothing. Put it into a screen with `isKept`, and it does not load again when a person returns, see "Windows" in [page.md](page.md).
+`frameNode(address, title)` shows the page of another address inside the application. It fills its place, and a picture stands there until the page has come. An address that `el` refuses loads nothing. With `frameNode(address, title, { command: "menu" })` a half-round button stands at its edge on a plane narrower than 800 px, where the menus are behind the page, and raises that command. Put it into a screen with `isKept`, and it does not load again when a person returns, see "Windows" in [page.md](page.md).
 
 ## Small elements
 

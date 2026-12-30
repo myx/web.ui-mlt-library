@@ -59,6 +59,39 @@
 		grid-column: 1 / -1;
 	}
 
+	/* the way on lies over the end of the input, once there is something to go on with */
+	form-row:has(> .button-go) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	form-row:has(> .button-go) > :not(.button-go) {
+		grid-column: 1 / -1;
+	}
+
+	form-row:has(> .button-go) > :is(input, .button-go) {
+		grid-row: 2;
+	}
+
+	form-row:has(> .button-go) > input:not([type="checkbox"]) {
+		padding-inline-end: 3em;
+	}
+
+	form-row > .button-go {
+		display: grid;
+		grid-column: 2;
+		z-index: 1;
+		place-content: center;
+		min-inline-size: 2.5em;
+	}
+
+	form-row > .button-go::after {
+		font-size: 0;
+	}
+
+	form-row > input:is(:placeholder-shown, :read-only) ~ .button-go {
+		display: none;
+	}
+
 	form-unit {
 		overflow-wrap: anywhere;
 	}
@@ -179,6 +212,22 @@
 	/* empty it stays there for a screen reader, and takes no row */
 	search-state:has(> [hidden]) {
 		position: absolute;
+	}
+
+	/* the cross stands in the input before its arrow, and takes no room in the row */
+	form-search > .button-clear {
+		display: grid;
+		flex: none;
+		place-content: center;
+		align-self: center;
+		inline-size: 2em;
+		min-block-size: 2em;
+		margin-inline: calc(-3em - var(--lt-gap) * 3) calc(1em + var(--lt-gap) * 2);
+		cursor: pointer;
+	}
+
+	form-search > input:not([multiple]) {
+		padding-inline-end: calc(3em + var(--lt-gap) * 2);
 	}
 
 	form-search > .chosen-option {

@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>A menu and a box that open</title>
+<title>A menu, a search and a box that live</title>
 <link rel="stylesheet" href="../../src/mlt261/mlt.css">
+<link rel="stylesheet" href="../../src/mlt261-forms/mlt-forms.css">
 <link rel="stylesheet" href="../../src/mlt261/mlt-lang-en.css">
+<link rel="stylesheet" href="../../src/mlt261-forms/mlt-forms-lang-en.css">
 </head>
 <body>
-<plane><screen class="initial"></screen></plane>
-<template id="mlt-screen-lamps"><screen><screen-head><header-logo></header-logo><header-body>Lamps</header-body><header-side></header-side></screen-head><screen-body><p>Open the menu, and press beside it. Make the window wider, and the pane stands beside the page.</p></screen-body></screen></template>
+<plane><screen class="initial"></screen><noscript><link rel="stylesheet" href="../../src/mlt261-styles/mlt-style-baseline.css"><screen class="javascript"><screen-head><header-body>Lamps</header-body></screen-head><screen-body><view-image data-i="warn"></view-image><view-text class="javascript"></view-text></screen-body></screen></noscript></plane>
+<template id="mlt-screen-lamps"><screen><screen-head><header-logo></header-logo><header-body><search-field data-i="search"><input type="search" aria-label="Find a lamp" mlt-input="find"></search-field></header-body><header-side></header-side></screen-head><screen-body><p>Open the menu, and press beside it. Make the window wider, and the pane stands beside the page.</p><index-list></index-list></screen-body></screen></template>
 <script type="module" src="live.js"></script>
 </body>
 </html>

@@ -45,6 +45,7 @@ MLT knows no service, no storage and no address line. For these there is MPA, in
 		<screen-head><header-body>Lamps</header-body><header-side><button class="button-add" data-i="add" mlt-click="add"></button></header-side></screen-head>
 		<screen-body><index-list></index-list></screen-body>
 	</screen>
+	<noscript><screen class="javascript"><screen-head><header-body>Lamps</header-body></screen-head><screen-body><view-image data-i="warn"></view-image><view-text class="javascript"></view-text></screen-body></screen></noscript>
 </plane>
 <script type="module">
 import { Plane, TemplateSet, itemNode, syncList } from "./mlt261/index.js";
@@ -75,7 +76,7 @@ plane.onCommand(async ({ detail: { command, target } }) => {
 </html>
 ```
 
-Save it as a file in `src/`, and open it through the server of "Test" below: a browser loads no module from `file:`. `example/` of `ui-mpa-library` is a whole application on both libraries, with a sign-in and a service.
+Save it as a file in `src/`, and open it through the server of "Test" below: a browser loads no module from `file:`. `example/` of `ui-mpa-library` is a whole application on both libraries, with a sign-in and a service, and its `docs/application.md` goes from an empty folder to a built application.
 
 ## Take it into an application
 
@@ -96,6 +97,7 @@ One folder is one version, and its name is the version. A published version is n
 | [docs/forms.md](docs/forms.md), [docs/fields.md](docs/fields.md) | Forms, and every kind of field |
 | [docs/dialogs.md](docs/dialogs.md) | The dialogs, by their IDs |
 | [docs/blocks.md](docs/blocks.md), [docs/values.md](docs/values.md) | The blocks of an answer, and how a value is written |
+| [docs/elements.md](docs/elements.md) | An element of your own, its name, and the bus between the parts |
 | [docs/styles.md](docs/styles.md) | Styles, languages, brand, and a style of your own |
 | [docs/override.md](docs/override.md) | How an application replaces any of these by its ID |
 | [docs/planned.md](docs/planned.md) | What is to come |

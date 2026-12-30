@@ -1,6 +1,7 @@
 // A table for work over many records. See docs/controls.md, "A table of records".
 
 import { buttonNode } from "./buttons.js";
+import { clearNode } from "./clear.js";
 import { el, replaceChildren, setText } from "./markup.js";
 import { syncList } from "./sync-list.js";
 import { momentDate, optionId, optionName, valueNode } from "./values.js";
@@ -62,12 +63,15 @@ export class RecordTable {
 				}
 			};
 			// the choice of nothing has the name of the column, so the field says what it is about
-			return columnOptions ? el("record-filter", null, el("select", { "aria-label": columnLabel, onChange: ({ target: choiceNode }) => takeFilter(choiceNode.value, 0) },
-				el("option", { value: "" }, columnLabel), ...columnOptions.map((optionData) => el("option", { value: optionId(optionData) }, optionName(optionData)))))
-				: el("search-field", { "data-i": "search" }, el("input", { type: "search", "aria-label": columnLabel, placeholder: columnLabel, onInput: ({ target: textNode }) => {
-					const typedText = textNode.value.trim();
-					typedText !== (this.#filterValues.get(columnName) ?? "") && takeFilter(typedText, TYPING_REST);
-				} }));
+			if (columnOptions) {
+				return el("record-filter", null, el("select", { "aria-label": columnLabel, onChange: ({ target: choiceNode }) => takeFilter(choiceNode.value, 0) },
+					el("option", { value: "" }, columnLabel), ...columnOptions.map((optionData) => el("option", { value: optionId(optionData) }, optionName(optionData)))));
+			}
+			const filterNode = el("input", { type: "search", "aria-label": columnLabel, placeholder: columnLabel, onInput: () => {
+				const typedText = filterNode.value.trim();
+				typedText !== (this.#filterValues.get(columnName) ?? "") && takeFilter(typedText, TYPING_REST);
+			} });
+			return el("search-field", { "data-i": "search" }, filterNode, clearNode(filterNode));
 		});
 		this.#pickedBar.append(this.#pickedCount, this.#pickedActs, clearButton);
 		this.#tableNode.append(
