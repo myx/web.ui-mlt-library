@@ -34,7 +34,44 @@ const waitUntil = async (isTrue, checkedMatter) => { const lastMoment = Date.now
 /** A service with more rows than it sends at once. Each ask is kept, and answered where the case says so. */
 const slowService = () => { const askedPages = []; return { askedPages, readPage: (pageRequest) => new Promise((resolve, reject) => askedPages.push({ pageRequest, resolve, reject })) }; };
 
+const TREND_COLUMNS = [{ name: "who", label: "Who" }, { name: "used", kind: "line", label: "Used", measure: { kind: "number", unit: "h" }, canSort: true }];
+const trendCell = (hostNode, rowId) => hostNode.querySelector(`tr[data-row="${rowId}"] > [data-kind="line"]`);
+
 const testCases = {
+	"a cell of the kind line has a small line over time, its last amount, and its ends in words"() {
+		const { hostNode, recordTable } = drawTable({ columns: TREND_COLUMNS });
+		recordTable.show([
+			{ id: "a", cells: { who: "Ada", used: [{ moment: "2026-05-08", value: 6 }, { moment: "2026-05-04", value: 2 }, { moment: "2026-05-06", value: null }, { moment: "2026-05-05", value: 4 }] } },
+			{ id: "b", cells: { who: "Ben", used: [{ moment: "2026-05-04", value: 3 }] } },
+			{ id: "c", cells: { who: "Cid", used: [] } },
+			{ id: "d", cells: { who: "Dora", used: [{ moment: "2026-05-04", value: null }] } },
+			{ id: "e", cells: { who: "Eva", used: "not counted" } },
+			{ id: "f", cells: { who: "Finn", used: [{ moment: "some day", value: 9 }, { moment: "2026-05-04", value: 1 }] } }
+		]);
+		assertEqual(["a", "b", "c", "d", "e", "f"].map((rowId) => trendCell(hostNode, rowId).textContent), ["6 h", "3 h", "", "", "not counted", "1 h"], "the last amount that is known");
+		assertEqual(["a", "b", "f"].map((rowId) => trendCell(hostNode, rowId).querySelector("path").getAttribute("d")), ["M0 100L25 50M100 0Z", "M50 50Z", "M50 50Z"], "by time, with a gap where nothing is known");
+		const plotNode = trendCell(hostNode, "a").querySelector("line-plot"), dayText = (dayValue) => mlt.valueNode(dayValue, { kind: "day" }).textContent;
+		assertEqual([plotNode.getAttribute("role"), plotNode.getAttribute("aria-label"), plotNode.title], ["img", ...Array(2).fill(`${dayText("2026-05-04")} – ${dayText("2026-05-08")}: 2 h – 6 h`)], "for a screen reader and for the pointer");
+		assertEqual(trendCell(hostNode, "b").querySelector("line-plot").title, `${dayText("2026-05-04")}: 3 h`, "one day is said once");
+		assertEqual([plotNode.querySelector("i").style.insetInlineStart, plotNode.querySelector("i").style.insetBlockStart], ["100%", "0%"], "the mark stands at the last amount");
+	},
+
+	"a small line has a size of its own in a cell, and makes no row higher"() {
+		const { hostNode, recordTable } = drawTable({ columns: TREND_COLUMNS });
+		recordTable.show([{ id: "a", cells: { who: "Ada", used: [{ moment: "2026-05-04", value: 2 }, { moment: "2026-05-05", value: 4 }] } }, { id: "b", cells: { who: "Ben" } }]);
+		const { offsetWidth: plotWidth, offsetHeight: plotHeight } = trendCell(hostNode, "a").querySelector("line-plot"), rowHeights = ["a", "b"].map((rowId) => trendCell(hostNode, rowId).parentNode.offsetHeight);
+		assertEqual([plotWidth > 50, plotWidth < 160, plotHeight > 10, rowHeights[0] - rowHeights[1] < 2], [true, true, true, true], `${plotWidth} by ${plotHeight}, rows of ${rowHeights}`);
+	},
+
+	"rows are put in order by the last amount of their line, with those that have none at the end"() {
+		const { hostNode, recordTable } = drawTable({ columns: TREND_COLUMNS });
+		recordTable.show([["Ada", [[4, 9], [5, 2]]], ["Ben", []], ["Cid", [[5, 10], [4, 1]]], ["Dora", [[4, 5], [5, null]]]].map(([whoName, dayAmounts]) => ({ id: whoName, cells: { who: whoName, used: dayAmounts.map(([dayNumber, dayAmount]) => ({ moment: `2026-05-0${dayNumber}`, value: dayAmount })) } })));
+		headButton(hostNode, "Used").click();
+		assertEqual(shownWho(hostNode), ["Ada", "Dora", "Cid", "Ben"], "up");
+		headButton(hostNode, "Used").click();
+		assertEqual(shownWho(hostNode), ["Cid", "Dora", "Ada", "Ben"], "down");
+	},
+
 	"a table has its name, its heads, its rows, the count and the marked row"() {
 		const { hostNode, recordTable } = drawTable();
 		recordTable.show(LOG_ROWS);

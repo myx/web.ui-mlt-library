@@ -63,13 +63,16 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - A wait for the animations of a node leaves out those with no end. A turning picture inside would else hold the node for ever.
 - The page of the test runner has no window in front, so no `:focus` matches in it. A case on a look with the focus reads the rule, and the look itself is seen in a browser.
 - A search shows its cross by `:placeholder-shown`, so its input needs a placeholder, if only a space. `clearNode` and `hasGo` set it.
+- A `visibility` that takes time as a part opens leaves the part hidden at the first moment, and a hidden part takes no focus. Let it take time only as the part closes. A machine that asks for less motion does not show the fault, so a case about the focus turns the motion rules on, as in `pane.test.js`.
 
 ## Open
 
-- The export to the CDNs is declared in `project.inf`, one line for each folder of `src`, and no build has run with it. A new folder of `src` gets its line.
+- The folders of `src` stand in the CDN repository `myx/web-static-cdn.myx`, branch `master`, under `www-root`, byte for byte. They are laid there from `src`. `project.inf` declares the export, one line for each folder, and no build has run with it. A new folder of `src` gets its line.
+- After a publish, compare what the address serves with `library-files.txt`, file by file.
+- `raw.githubusercontent.com` serves a script as `text/plain` with `nosniff`, so a browser runs no module from it. It is an address for a host to download from. A page needs an address that serves a JavaScript type and `Access-Control-Allow-Origin`.
 - The source of an export line ends with a slash. Without it the build puts the folder inside itself.
 - The build that prepares the page of an application from its settings is planned. It will be a package of its own, not a part of this library.
-- The plan of the library is the epic `epic-blueprint-20261228T1820Z-mlt-library`: S106 for the controls, S117 for the floor that MLT and MPA are measured by, S118 for the split and the contracts.
+- The plan of the library is the epic `epic-blueprint-20261228T1820Z-mlt-library`: S102 for the way to the CDN, S106 for the controls, S117 for the floor that MLT and MPA are measured by, S118 for the split and the contracts.
 
 ## Rules of the source
 

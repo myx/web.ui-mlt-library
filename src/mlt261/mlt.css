@@ -141,6 +141,7 @@
 
 	plane {
 		container: plane / inline-size;
+		--lt-line-room: 0px;
 		--lt-line-way: 1;
 		--lt-safe-start: var(--lt-safe-left);
 		--lt-safe-end: var(--lt-safe-right);
@@ -172,7 +173,7 @@
 
 	screen, modal-screen {
 		position: absolute;
-		inset: 0;
+		inset: 0 0 var(--lt-line-room);
 		z-index: 2;
 
 		display: flex;
@@ -329,6 +330,168 @@
 
 	screen-body {
 		padding-inline: var(--lt-room-start) var(--lt-room-end);
+	}
+
+	/* a side at an edge of the content: both scroll each for itself */
+	side-split {
+		position: relative;
+		flex: 1 1 0;
+		display: flex;
+		inline-size: 100%;
+		min-block-size: 0;
+		overflow: clip;
+	}
+
+	side-split:is([data-edge="top"], [data-edge="bottom"]) {
+		flex-flow: column nowrap;
+	}
+
+	side-content {
+		flex: 1 1 0;
+		display: flex;
+		flex-flow: column nowrap;
+		min-inline-size: 0;
+		min-block-size: 0;
+		overflow: auto;
+		/* so that a head that stays in sight does not rise over the shade */
+		isolation: isolate;
+	}
+
+	side-content > * {
+		flex-shrink: 0;
+	}
+
+	side-pane:not([hidden]) {
+		position: relative;
+		flex: none;
+		display: flex;
+		flex-flow: column nowrap;
+		inline-size: var(--lt-side-size);
+	}
+
+	side-split:is([data-edge="top"], [data-edge="bottom"]) > side-pane {
+		inline-size: 100%;
+		block-size: var(--lt-side-size);
+	}
+
+	side-head {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: var(--lt-gap);
+		padding: var(--lt-gap) .6em;
+	}
+
+	side-head > b {
+		flex: 1;
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	side-body {
+		flex: 1 1 0;
+		display: block;
+		min-block-size: 0;
+		padding: 0 .6em .6em;
+		overflow: auto;
+	}
+
+	/* wider than it looks, so that it is easy to take */
+	side-edge {
+		position: absolute;
+		inset-block: 0;
+		z-index: 1;
+		display: grid;
+		place-items: center;
+		inline-size: 16px;
+		cursor: col-resize;
+		touch-action: none;
+	}
+
+	[data-edge="end"] > side-pane > side-edge {
+		inset-inline-start: -8px;
+	}
+
+	[data-edge="start"] > side-pane > side-edge {
+		inset-inline-end: -8px;
+	}
+
+	:is([data-edge="top"], [data-edge="bottom"]) > side-pane > side-edge {
+		inset-block: auto;
+		inset-inline: 0;
+		inline-size: auto;
+		block-size: 16px;
+		cursor: row-resize;
+	}
+
+	[data-edge="top"] > side-pane > side-edge {
+		inset-block-end: -8px;
+	}
+
+	[data-edge="bottom"] > side-pane > side-edge {
+		inset-block-start: -8px;
+	}
+
+	side-edge::before {
+		content: "";
+		inline-size: 4px;
+		block-size: 3em;
+		border-radius: 4px;
+	}
+
+	:is([data-edge="top"], [data-edge="bottom"]) > side-pane > side-edge::before {
+		inline-size: 3em;
+		block-size: 4px;
+	}
+
+	side-shade {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		display: none;
+		background-color: rgb(0 0 0 / 0.45);
+	}
+
+	/* with no room for both the side lies over the content */
+	@container plane (inline-size < 800px) {
+		side-pane:not([hidden]) {
+			position: absolute;
+			inset-block: 0;
+			z-index: 2;
+			inline-size: min(85%, 26rem);
+		}
+
+		[data-edge="start"] > side-pane {
+			inset-inline-start: 0;
+		}
+
+		[data-edge="end"] > side-pane {
+			inset-inline-end: 0;
+		}
+
+		side-split:is([data-edge="top"], [data-edge="bottom"]) > side-pane {
+			inset-block: auto;
+			inset-inline: 0;
+			block-size: 70%;
+		}
+
+		side-split[data-edge="top"] > side-pane {
+			inset-block-start: 0;
+		}
+
+		side-split[data-edge="bottom"] > side-pane {
+			inset-block-end: 0;
+		}
+
+		side-edge {
+			display: none;
+		}
+
+		side-pane:not([hidden]) ~ side-shade {
+			display: block;
+		}
 	}
 
 	view-image {
@@ -680,7 +843,7 @@
 		max-inline-size: 20em;
 	}
 
-	record-table :is(select, input[type="checkbox"]) {
+	:is(record-table, item-list) :is(select, input[type="checkbox"]) {
 		appearance: auto;
 	}
 
@@ -858,7 +1021,7 @@
 		display: flex;
 	}
 
-	calendar-views[hidden] {
+	calendar-views > [hidden], calendar-none[hidden] {
 		display: none;
 	}
 
@@ -879,7 +1042,7 @@
 		border-collapse: collapse;
 	}
 
-	calendar-sheet tr > :first-child {
+	calendar-sheet > table:not(.calendar-month) tr > :first-child {
 		inline-size: 5em;
 		font-size: .85em;
 		white-space: nowrap;
@@ -891,6 +1054,41 @@
 		vertical-align: top;
 		text-align: start;
 		font-weight: 400;
+	}
+
+	/* a list of a month has the days alone that hold something */
+	calendar-sheet[data-view="month"] > calendar-day:not(:has([data-minute])) {
+		display: none;
+	}
+
+	.calendar-month > thead th {
+		text-align: center;
+	}
+
+	.calendar-month > tbody td {
+		block-size: 6em;
+		border-inline: 1px solid var(--ui-line, currentColor);
+	}
+
+	.calendar-month [data-outside] {
+		background: color-mix(in srgb, currentColor 8%, transparent);
+	}
+
+	.calendar-date, .calendar-more {
+		min-block-size: max(1.8em, var(--lt-clickable-sz));
+		min-inline-size: max(1.8em, var(--lt-clickable-sz));
+		padding-inline: .3em;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.calendar-more {
+		inline-size: 100%;
+	}
+
+	calendar-none {
+		display: block;
+		padding: var(--lt-gap);
 	}
 
 	calendar-sheet th > button {
@@ -951,6 +1149,16 @@
 		white-space: nowrap;
 	}
 
+	/* the count goes below a name that needs the whole line */
+	calendar-sheet td summary {
+		flex-wrap: wrap;
+	}
+
+	calendar-sheet td summary > b {
+		flex: 1 1 auto;
+		max-inline-size: 100%;
+	}
+
 	/* a column of a week is small, so an entry there has its name, its state and its time alone */
 	calendar-sheet td :is(.tile, pane-block) {
 		grid-template-columns: minmax(0, 1fr);
@@ -1007,6 +1215,65 @@
 		inset-inline: 0;
 	}
 
+	item-list {
+		position: relative;
+		display: grid;
+		min-inline-size: 0;
+	}
+
+	/* one below another in every style, because the order is what it shows */
+	item-list > index-list {
+		display: flex;
+		flex-direction: column;
+	}
+
+	item-list > .pick-all {
+		padding: .6em .6em 0;
+	}
+
+	item-list > picked-bar {
+		padding-inline: .6em;
+	}
+
+	item-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+	}
+
+	/* where its buttons would press the name together they go below it */
+	item-row > :is(.tile, pane-block) {
+		flex: 1 1 16em;
+		min-inline-size: 0;
+	}
+
+	item-row > .row-pick {
+		display: grid;
+		place-content: center;
+		min-inline-size: 2.5em;
+		min-block-size: 2.5em;
+	}
+
+	item-bar {
+		display: flex;
+		margin-inline-start: auto;
+	}
+
+	/* the arrows back and on, turned the way the rows go */
+	item-bar > :is(.button-move-earlier, .button-move-later)::before {
+		rotate: 90deg;
+	}
+
+	item-row > item-refusal {
+		flex-basis: 100%;
+	}
+
+	/* the place is to hear */
+	item-place {
+		position: absolute;
+		font-size: 0;
+	}
+
 	stage-board, stage-column, stage-card {
 		display: block;
 		min-inline-size: 0;
@@ -1039,7 +1306,7 @@
 		inline-size: 100%;
 	}
 
-	stage-refusal {
+	:is(stage-refusal, item-refusal) {
 		display: block;
 		padding: 0 var(--lt-gap);
 	}
@@ -1179,6 +1446,155 @@
 		align-items: center;
 	}
 
+	empty-place {
+		grid-column: 1 / -1;
+		display: grid;
+		justify-items: center;
+		gap: calc(var(--lt-gap) / 2);
+		max-inline-size: 30em;
+		margin-inline: auto;
+		padding: 1.5em 1em;
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+
+	empty-place::before {
+		inline-size: 2.4em;
+		block-size: 2.4em;
+		opacity: .6;
+	}
+
+	empty-place > problem-acts {
+		justify-self: center;
+		justify-content: center;
+		margin-block-start: var(--lt-gap);
+	}
+
+	index-list:has(> :not(empty-place, wait-shape, index-header)) > :is(empty-place, wait-shape) {
+		display: none;
+	}
+
+	.path-line > ol {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.path-line > ol > li {
+		display: flex;
+		align-items: center;
+		min-inline-size: 0;
+	}
+
+	.path-line > ol > li:not(:last-child)::after {
+		content: "/";
+		content: "/" / "";
+		padding-inline: .2em;
+		opacity: .6;
+	}
+
+	.path-line :is(button, b) {
+		display: flex;
+		align-items: center;
+		gap: .4em;
+		min-inline-size: 0;
+		min-block-size: 2.4em;
+		padding: 0 .3em;
+		border: 0;
+		color: inherit;
+		background: none;
+		text-align: start;
+		overflow-wrap: anywhere;
+	}
+
+	.path-line button {
+		text-decoration: underline;
+		text-underline-offset: .2em;
+	}
+
+	/* it keeps its room before it is seen */
+	wait-shape {
+		grid-column: 1 / -1;
+		position: relative;
+		display: grid;
+		gap: .55em;
+	}
+
+	wait-shape:not(.shown) {
+		visibility: hidden;
+	}
+
+	wait-part, wait-part::before, wait-part::after {
+		border-radius: .4em;
+	}
+
+	wait-part::before, wait-part::after, wait-shape:is([data-shape="text"], [data-shape="table"]) > wait-part {
+		background-color: currentColor;
+		opacity: .16;
+	}
+
+	wait-shape:is([data-shape="text"], [data-shape="table"]) > wait-part {
+		block-size: 1em;
+	}
+
+	wait-shape[data-shape="text"] > wait-part:nth-last-of-type(1) {
+		inline-size: 60%;
+	}
+
+	wait-shape[data-shape="items"] {
+		grid-template-columns: repeat(auto-fill, minmax(min(16em, 100%), 1fr));
+	}
+
+	wait-shape[data-shape="figures"] {
+		grid-template-columns: repeat(auto-fit, minmax(7em, 1fr));
+	}
+
+	wait-shape[data-shape="items"] > wait-part {
+		display: grid;
+		grid-template-columns: 2em minmax(0, 1fr);
+		align-items: center;
+		column-gap: .6em;
+		min-block-size: 3.6em;
+		padding: .55em .7em;
+		border: 1px solid var(--ui-line, currentColor);
+	}
+
+	wait-shape[data-shape="items"] > wait-part::before {
+		content: "";
+		block-size: 2em;
+		border-radius: 50%;
+	}
+
+	wait-shape[data-shape="items"] > wait-part::after {
+		content: "";
+		inline-size: 60%;
+		block-size: 1em;
+	}
+
+	wait-shape[data-shape="figures"] > wait-part {
+		display: grid;
+		gap: .4em;
+	}
+
+	wait-shape[data-shape="figures"] > wait-part::before {
+		content: "";
+		inline-size: 50%;
+		block-size: 2em;
+	}
+
+	wait-shape[data-shape="figures"] > wait-part::after {
+		content: "";
+		inline-size: 80%;
+		block-size: .8em;
+	}
+
+	board-panel wait-word {
+		display: none;
+	}
+
 	value-week, form-week {
 		display: grid;
 		gap: calc(var(--lt-gap) / 2);
@@ -1232,6 +1648,58 @@
 		display: inline-flex;
 		gap: .5em;
 		align-items: center;
+	}
+
+	/* room for the mark at the ends and at the top. A line goes from left to right in every language, as its places are counted */
+	line-plot {
+		position: relative;
+		display: block;
+		block-size: 3em;
+		margin: .5em;
+		direction: ltr;
+		touch-action: pan-y;
+	}
+
+	line-plot > svg {
+		display: block;
+		inline-size: 100%;
+		block-size: 100%;
+		overflow: visible;
+	}
+
+	line-plot path {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2px;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		vector-effect: non-scaling-stroke;
+	}
+
+	line-plot > i {
+		position: absolute;
+		inline-size: 8px;
+		block-size: 8px;
+		margin: -4px;
+		border-radius: 50%;
+		pointer-events: none;
+	}
+
+	/* the amount stands on the line of the text beside it, as the first part that takes a baseline */
+	value-line {
+		display: inline-flex;
+		gap: .6em;
+		align-items: baseline;
+		white-space: nowrap;
+	}
+
+	value-line > line-plot {
+		flex: none;
+		align-self: center;
+		inline-size: 5em;
+		block-size: 1em;
+		margin: 0 4px;
+		touch-action: auto;
 	}
 
 	progress-line {
@@ -1376,7 +1844,7 @@
 		display: none;
 	}
 
-	panel-bar > button {
+	:is(panel-bar, item-bar, side-head) > button {
 		display: grid;
 		place-content: center;
 		min-inline-size: 2.5em;
@@ -1384,7 +1852,7 @@
 		padding: 0;
 	}
 
-	panel-bar > button::after {
+	:is(panel-bar, item-bar, side-head) > button::after {
 		font-size: 0;
 	}
 
@@ -1763,7 +2231,60 @@
 	}
 
 	/* the picture is to see, the word is to hear */
-	step-state, problem-level {
+	.picture-open {
+		position: relative;
+		display: inline-block;
+		max-inline-size: 100%;
+		min-block-size: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+	}
+
+	.picture-open > img {
+		display: block;
+	}
+
+	/* the browser lays it over everything, boxes and panes too */
+	.picture-box {
+		margin: auto;
+		max-inline-size: 100vw;
+		max-block-size: 100dvh;
+		padding: 0;
+		border: 0;
+		color: #fff;
+		background: none;
+		text-align: center;
+	}
+
+	.picture-box::backdrop {
+		background-color: rgb(0 0 0 / .85);
+	}
+
+	.picture-box > img {
+		max-inline-size: 96vw;
+		max-block-size: calc(100dvh - 7em);
+		margin-inline: auto;
+		display: block;
+	}
+
+	.picture-box > .button-close {
+		display: flex;
+		align-items: center;
+		gap: .5em;
+		margin: .4em 0 .4em auto;
+		color: inherit;
+	}
+
+	picture-text {
+		display: block;
+		max-inline-size: 96vw;
+		padding: .5em;
+		overflow-wrap: anywhere;
+	}
+
+	step-state, problem-level, wait-word, .picture-open::after {
 		position: absolute;
 		inline-size: 1px;
 		block-size: 1px;
@@ -1777,24 +2298,38 @@
 		opacity: .55;
 	}
 
-	/* the lost connection, over the head of the screen and nothing below it */
+	/* the lost connection, at the foot: the screen ends above it, so it covers nothing */
 	net-line {
 		position: absolute;
-		inset: 0 0 auto;
+		inset-block: auto 0;
+		inset-inline: calc(var(--lt-right-context-sz) * var(--lt-pane-start)) calc(var(--lt-right-context-sz) * (1 - var(--lt-pane-start)));
 		z-index: 900;
 		display: none;
 		align-items: center;
 		justify-content: center;
 		gap: .8em;
-		block-size: calc(var(--lt-head-height) + var(--lt-safe-top));
-		padding: var(--lt-safe-top) .8em 0;
+		block-size: var(--lt-line-room);
+		padding: 0 .8em var(--lt-safe-bottom);
 		font-size: 0.5rem;
 		line-height: 1.1;
 		text-align: center;
 	}
 
-	plane:is([data-net="offline"], [data-net="connecting"]):not(:has(> screen:is(.offline, .connecting):not(.ui-disappear, .ui-hide))) > net-line.connection {
-		display: flex;
+	plane:is([data-net="offline"], [data-net="connecting"]):not(:has(> screen:is(.offline, .connecting):not(.ui-disappear, .ui-hide))) {
+		--lt-line-room: calc(1.4rem + var(--lt-safe-bottom));
+
+		> net-line.connection {
+			display: flex;
+		}
+
+		> screen {
+			--lt-safe-bottom: 0px;
+		}
+	}
+
+	/* an open pane that lies over the page lies over the line too */
+	context-screen.-lt-open ~ net-line {
+		z-index: 680;
 	}
 
 	net-line > button {
@@ -1810,7 +2345,7 @@
 
 	plane-note {
 		position: absolute;
-		inset: auto 0 1.5em;
+		inset: auto 0 calc(1.5em + var(--lt-line-room));
 		z-index: 900;
 		display: flex;
 		gap: .5em;
@@ -1849,6 +2384,22 @@
 		box-shadow: 0 .3em 1em rgb(0 0 0 / .35);
 	}
 
+	hint-note {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		padding: .35em .6em;
+		inline-size: max-content;
+		max-inline-size: min(24em, 100vw);
+		overflow: hidden auto;
+		overflow-wrap: anywhere;
+		border: 1px solid;
+		border-radius: var(--lt-radius);
+		font-size: .9em;
+		text-align: start;
+		box-shadow: 0 .2em .6em rgb(0 0 0 / .3);
+	}
+
 	context-screen {
 		position: absolute;
 		inset-block: 0;
@@ -1866,7 +2417,7 @@
 	}
 
 	/* A pane that may lie over the page: it keeps its width while it moves, and the page keeps its place. */
-	plane[data-context-over] > screen {
+	plane[data-context-over] > :is(screen, net-line) {
 		--lt-right-context-sz: 0px;
 		--lt-pane-open: 0;
 	}
@@ -1896,7 +2447,7 @@
 
 	/* where there is room for both, the pane always stands beside the page */
 	@container plane (inline-size >= 800px) {
-		plane[data-context-over="narrow"] > screen {
+		plane[data-context-over="narrow"] > :is(screen, net-line) {
 			--lt-right-context-sz: var(--lt-pane-size);
 			--lt-pane-open: 1;
 		}
@@ -2057,19 +2608,18 @@
 	}
 
 	/* the value stands right after the word, and the arrow at the end */
-	menu-section button::after, menu-label, menu-value {
+	menu-section button::after, menu-label, menu-words, menu-value {
 		flex: 0 1 auto;
 		overflow-wrap: break-word;
 	}
 
-	menu-asks, menu-value {
+	menu-value {
 		order: 1;
 	}
 
-	/* the word of an entry may stand in ::after, so its dots come after it by order and close up the gap */
-	menu-asks {
-		flex: none;
-		margin-inline-start: calc(var(--lt-gap) * -1.5);
+	/* the word stands in menu-words there, so that the dots run on after its last letter */
+	button:has(> menu-words)::after, menu-words > .menu-word::before {
+		display: none;
 	}
 
 	/* the reason stands under the word, over the whole width */
@@ -2253,8 +2803,16 @@
 			transition: transform 155ms ease-out, opacity 155ms;
 		}
 
+		hint-note, .picture-box {
+			transition: opacity 120ms ease-out;
+		}
+
+		wait-shape.shown {
+			animation: mlt-wait 900ms ease-in-out infinite alternate;
+		}
+
 		@starting-style {
-			menu-section, menu-entries, .card {
+			menu-section, menu-entries, .card, hint-note, .picture-box {
 				opacity: 0;
 			}
 
@@ -2284,8 +2842,9 @@
 			transition: padding-inline 165ms ease-out;
 		}
 
+		/* no time for `visibility` as it opens: a pane that is still hidden takes no focus */
 		context-screen.-lt-open {
-			transition: inline-size 165ms ease-out, transform 165ms ease-out, visibility 165ms ease-out;
+			transition: inline-size 165ms ease-out, transform 165ms ease-out;
 		}
 
 		plane[data-context-over] > context-screen:not(.-lt-open) {
@@ -2307,13 +2866,37 @@
 			transition: opacity 175ms ease-in, visibility 175ms ease-in;
 		}
 
+		/* a side comes from its own edge where it lies over the content */
+		@container plane (inline-size < 800px) {
+			[data-edge="start"] > side-pane { --lt-side-away: calc(-100% * var(--lt-line-way)) 0; }
+			[data-edge="end"] > side-pane { --lt-side-away: calc(100% * var(--lt-line-way)) 0; }
+			[data-edge="top"] > side-pane { --lt-side-away: 0 -100%; }
+			[data-edge="bottom"] > side-pane { --lt-side-away: 0 100%; }
+
+			side-split > side-pane {
+				transition: translate 165ms ease-out;
+
+				@starting-style {
+					translate: var(--lt-side-away);
+				}
+			}
+
+			side-shade {
+				animation: mlt-appear 155ms ease-out;
+			}
+		}
+
 		context-screen.-lt-open ~ pane-shade {
-			transition: opacity 155ms ease-out, visibility 155ms ease-out;
+			transition: opacity 155ms ease-out;
 		}
 
 		button[aria-busy="true"] {
 			transition: opacity 150ms ease 250ms;
 		}
+	}
+
+	@keyframes mlt-wait {
+		to { opacity: .45; }
 	}
 
 	@keyframes mlt-appear {

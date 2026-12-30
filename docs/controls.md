@@ -13,11 +13,18 @@ Buttons and menus are in [commands.md](commands.md), fields in [fields.md](field
 | `syncList` | A list that follows its data |
 | `TreeList` | Things inside one another |
 | `StageBoard` | Cards that move from stage to stage |
-| `ItemCalendar` | Things at a time, by day, by week or as a list |
+| `ItemCalendar` | Things at a time, by day, by week, by month or as a list |
 | `FindBox` | A search in several kinds of things |
 | `TalkView` | A conversation |
 | `OutputView` | The lines a task writes |
 | `stepNode` | A step with its state |
+| `pathNode` | The way from the outermost place to the one that is shown |
+| `ItemList` | Rows that a person chooses and puts in order |
+| `SidePane` | A side beside the content of a screen, at any edge, with an edge to pull |
+| `emptyNode` | A place with nothing in it yet |
+| `shapeNode` | A place whose content is still being read |
+| `pictureNode` | A picture that a press opens large |
+| `data-hint` | A few words at a thing, for who asks |
 | `frameNode` | The page of another address |
 
 ## An item
@@ -54,6 +61,84 @@ listNode.append(problemNode({ level: "error", name: "The hall is dark", cause: "
 - `cause`, `next` and `moment` may be left out, and take no place then.
 - With a `command` a press anywhere on the row raises it. The `actNodes`, the buttons of the next act, keep their own press.
 
+## The way back through nested places
+
+`pathNode(label, places)` is a line of the places above the one that is shown. A press on one opens it.
+
+```js
+screenBody.prepend(pathNode("Where you are", [
+	{ name: "Houses", icon: "group", command: "open-houses" },
+	{ name: "Hall", command: "open-house", argument: "h1" },
+	{ name: "Lamp" }
+]));
+```
+
+- A place is `{ name, icon, command, argument }`, as those of an item. The outermost comes first.
+- The last is the place that is shown. It cannot be pressed, and a screen reader calls it the current page.
+- `label` is the name of the line for a screen reader, in the language of the page.
+- In a narrow place the line goes on in the next row. No step is hidden.
+- It shows where a thing belongs. The way that a person came is for the Back of the browser, see [page.md](page.md#steps-back).
+
+## An empty place
+
+`emptyNode({ icon, name, text }, ...actNodes)` says what comes to a place that has nothing yet, and offers the first step.
+
+```js
+listNode.append(emptyNode({ icon: "group", name: "No scenes yet", text: "A scene sets many lamps with one press." },
+	buttonNode("add", "add-scene", { look: "command" })));
+```
+
+- Put it into the `index-list` once, after the head. The list hides it while it has a row, and shows it again with the last one gone. `syncList` leaves it where it is.
+- `icon`, `text` and the buttons may be left out, and take no place then.
+- Append it once the application knows that the list is empty, or has its rows. Before that the list is still being read, and not empty.
+- `data-none` is the short form, for a list where nobody adds a thing.
+
+## What is still being read
+
+`shapeNode(shape, { count, columns })` stands in the place of a content that is on its way, in the shape that it will have.
+
+```js
+listNode.append(shapeNode("items", { count: 4 }));
+```
+
+| Shape | For |
+|---|---|
+| `items` | A list of items |
+| `table` | A table, with `count` rows and `columns` columns |
+| `figures` | A few numbers with their names |
+| `text` | Lines of a text. A name that is not here is shown so too |
+
+- `count` and `columns` are 3 where nothing is said. Take the number that the content had last time, where it is known.
+- It keeps its room from the start and shows after a third of a second. So a quick answer shows no shape, and nothing moves when it comes.
+- An `index-list` hides it while it has a row. In any other place, put the content in its stead. Remove it too where the answer is empty, and append an `emptyNode`.
+- A screen reader hears "Loading…" once it shows. In a panel the state says it.
+- The kind of block `tabs` shows it by itself for a page that is read when it is opened.
+
+## A picture that opens large
+
+`pictureNode(address, text)` shows a picture in its place, and a press shows it as large as the window allows, with its `text` under it.
+
+- Every value of the kind `image` is drawn by it, so a view, a table and a form have it with nothing to do.
+- Its close button, a press beside the picture and Escape close it. The focus goes back to the picture.
+- It lies over a box and closes nothing under it, so a text that somebody types there is kept.
+- Only an address that [values.md](values.md) names is loaded. For any other the answer is `null`.
+- A manual loads no picture. An application that may fetch one puts it in the place of the `span.picture-name`, see [blocks.md](blocks.md).
+
+## A hint
+
+`data-hint="<text>"` gives a thing a few words that show at it when a person asks for them. The plane shows them, and an application calls nothing.
+
+```js
+el("button", { "mlt-click": "restart", "data-hint": "The lamps go out for a minute" }, "Restart");
+```
+
+- It comes to a pointer that rests on the thing for half a second, at once to the focus that a key brings, and to a finger that presses for half a second. That long press raises no command.
+- It goes with the pointer, with the focus, with the next press and by Escape, which closes nothing else then. The pointer may go onto the hint to read it.
+- A button that shows its picture alone, as in a head, has its word for a hint with no attribute.
+- Words that the thing shows itself are not shown again.
+- A hint is an addition. What a person must know to go on stands in the page.
+- A screen reader reads it as the description of the thing.
+
 ## A link, and a text to copy
 
 `linkNode(address, ...content)` is the one link. An address of `https`, or of `http` at the page's own origin, opens in a tab beside the page. A mail address and a phone number go to their application. Any other address is shown as a text, with the address on hover.
@@ -75,6 +160,66 @@ model.addEventListener("change", () => syncList(document.querySelector("index-li
 - Two items with one key are an error, because one of them would vanish.
 - A row that changes its place keeps its scroll where the browser has `moveBefore`. Elsewhere the focus and the selection return, and the scroll of that row starts again.
 - `key(item)` names a row, and is `item.id` where it is left out. `stamp(item)` is what a row is drawn from, and is the item itself where it is left out. So a changed item is a new object, as the `Model` of MPA gives it.
+
+## Rows chosen and put in order
+
+`ItemList` is a list of items, one below another, for work that a person puts in order, or does to several at once.
+
+```js
+const workList = new ItemList(document.querySelector("work-place"), {
+	label: "Open work",
+	actNodes: (chosenItems) => [el("button", { type: "button", onClick: () => closeAll(chosenItems) }, "Close")],
+	moveItem: ({ id }, beforeId) => transport.ask("order-work", { id, before: beforeId })
+});
+workList.show([
+	{ id: "hall", name: "Hang the lamp of the hall", command: "open-work", argument: "hall" },
+	{ id: "gate", name: "Wire the gate", command: "open-work", argument: "gate" }
+]);
+```
+
+| Option | Meaning |
+|---|---|
+| `label` | The name of the list for a screen reader |
+| `actNodes(items)` | The buttons for the chosen items, in the order they stand. Without it nothing can be chosen |
+| `moveItem(item, beforeId)` | Moves an item before another one, or to the end where `beforeId` is null. It gives a promise. Without it nothing can be moved |
+| `menuNode(item)` | A button for the menu of one item |
+
+- An item is that of `itemNode`, and its `id` is a text.
+- **A row is moved in three ways**: by its two buttons, by dragging its handle with the mouse or a finger, and by keys. Shift with an arrow up or down moves it by one, and Shift with Home or End to an end. Escape gives a drag up.
+- A row goes at once, and is marked as busy until the answer. Where the promise fails, the row goes back and says why. Where it gives `false`, the row goes back and says nothing.
+- A row that is moved again before the answer goes on. The service then gets the last place, after its first answer.
+- `show(items)` gives the list anew, in the order of the service. A row whose move is not answered stays where it goes.
+- `pickedItems` are the chosen ones, and `unpick()` chooses none. An item that is gone is chosen no more.
+- After a move a screen reader hears the place, such as "2 / 8".
+
+## A side beside the content
+
+`SidePane` puts a side at an edge of a screen, for notes, a preview or a log beside the work.
+
+```js
+const notesSide = new SidePane(noteScreen.screen.querySelector("screen-body"), {
+	label: "Notes", edge: "end", size: keptSize,
+	onSize: (newSize) => keepSize(newSize),
+	onToggle: (isOpen) => notesButton.setAttribute("aria-pressed", String(isOpen))
+});
+notesSide.bodyNode.append(notesNode);
+notesButton.addEventListener("click", () => notesSide.isOpen ? notesSide.close() : notesSide.open());
+```
+
+| Option | Meaning |
+|---|---|
+| `label` | Its title, and its name for a screen reader |
+| `edge` | `start`, `end`, `top` or `bottom`. `end` where it is left out |
+| `size` | Its part of the whole in percent, from 15 to 70. 30 where it is left out |
+| `onSize(size)` | Hears the new size once a pull ends, and after each key. The application keeps it |
+| `onToggle(isOpen)` | Hears each opening and closing, whoever did it |
+
+- What stood in the host goes into `contentNode`. The application fills `bodyNode`. Both scroll each for itself.
+- The host needs a height of its own, as a `screen-body` has it.
+- **The edge is pulled** by the mouse or by a finger, and Escape gives the pull up. The arrow keys move it by 5 percent the way they point. Home and End give the least and the greatest size.
+- **In a plane under 800 pixels wide the side lies over the content**, behind a shade. It takes the focus, and the content takes no press. The shade, the close button and Escape close it, and the focus goes back. It has a size of its own there.
+- A side that stood beside the content closes as the window gets narrow. So on a phone open it only after a press.
+- One host takes one side. For two, the second one gets the `contentNode` of the first as its host.
 
 ## Sections that fold
 
@@ -290,7 +435,7 @@ const runCalendar = new ItemCalendar(document.querySelector("screen-body"), {
 runCalendar.open();
 ```
 
-`ItemCalendar` shows things at a time: as a day, a week or a plain list. `readEntries` gives a promise of these entries:
+`ItemCalendar` shows things at a time: as a day, a week, a month or a plain list. The block `calendar` puts one into the answer of a service, see [blocks.md](blocks.md). `readEntries` gives a promise of these entries:
 
 ```js
 { id: "n4", kind: "night", moment: "2026-05-04T02:00:00+03:00", until: "2026-05-04T03:30:00+03:00", name: "Nightly copy", state: "failed", command: "open", argument: "n4" }
@@ -299,12 +444,13 @@ runCalendar.open();
 - An entry is `{ id, kind, moment, until }` with the fields of [an item](#an-item). `moment` and `until` take each form that `momentNode` takes. `until` may be left out.
 - `readEntries({ from, until })` is asked for a span when that span is opened, and never for more. Both are texts in UTC. An answer to a span that was left meanwhile is dropped. Where the call fails, its message stands there with a button to try again.
 - `refresh()` asks for the shown span again, as when the service says that something changed. What is shown stays until the answer, and an open fold and the focus stay as well.
-- `open({ view, day })` shows another view, `day`, `week` or `list`, and the span that holds the day, a text such as `2026-05-04`. A week begins on Monday.
+- `open({ view, day })` shows another view, `day`, `week`, `month` or `list`, and the span that holds the day, a text such as `2026-05-04`. A week begins on Monday.
 - **Entries of one `kind` and `state` in one hour are one row with their count**, which opens. So one that failed never hides among those that did not. An entry with no `kind` stands alone.
+- **A month shows whole weeks**, so it asks for the days of the months beside it too. Those have another ground, and the first day of each month is named with it. There a day has one row for each `kind` and `state`, and four rows at most. The last one then counts the others, and says `failed` where one of them failed. A press on it, or on a date, opens that day.
 - A line marks now. A past entry has a whole line at its side, one that runs a double line, and one to come a broken line. The list says it in a word too, and a screen reader hears that word in every view.
-- With less than 600 px of room the list is the only view. The view that was chosen comes back with the room.
+- With less than 600 px of room a day, a week and a month are lists by day. The table comes back with the room. The list of a month has the days alone that hold something.
 - All times are those of `zone`, by default the zone of the browser. Its name stands above only where the two differ. A day on which the clock changes has its true length.
-- The Tab key stops once in the entries. The up and down arrows go by time, and the left and right ones to the nearest entry of another day.
+- The Tab key stops once in the entries. The up and down arrows go by time, and the left and right ones to the nearest entry of another day. In a month the up and down arrows go through a day, then to the week beside it, and the left and right ones to the date beside.
 - `menuNode(entry)` gives an entry its own menu.
 - An entry that began before the span and still goes on stands at the start of the span.
 

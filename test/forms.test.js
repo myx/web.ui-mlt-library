@@ -1017,7 +1017,7 @@ testCases["the kind icon is picked among radios, each with its icon, sends its n
 testCases["the kind image is shown as a view shows it, sent as it came, and is null where empty"] = async () => {
 	const lampPicture = { address: "data:image/png;base64,iVBORw0KGgo=", text: "A lamp" };
 	const { form, sent } = createForm([{ name: "one", kind: "image", label: "One", value: lampPicture }, { name: "none", kind: "image", label: "None" }, { name: "kept", kind: "image", label: "Kept", value: lampPicture.address, readOnly: true }]);
-	assertEqual(["One", "None", "Kept"].map((labelText) => rowOf(form, labelText).querySelector("form-value > img")?.alt ?? null), ["A lamp", null, ""], "shown");
+	assertEqual(["One", "None", "Kept"].map((labelText) => rowOf(form, labelText).querySelector("form-value > .picture-open > img")?.alt ?? null), ["A lamp", null, ""], "shown");
 	assertEqual([form.node.querySelector("input, textarea, select"), rowOf(form, "One").querySelector("form-value").getAttribute("aria-labelledby") === rowOf(form, "One").querySelector("label").id], [null, true], "nobody types it");
 	await form.submit("confirm");
 	assertEqual(sent, [["confirm", { one: lampPicture, none: null, kept: lampPicture.address }]], "sent");
@@ -1522,11 +1522,15 @@ testCases["a press opens with all options, takes one, and leaving puts the text 
 
 /** A service that finds: `askedTexts` is what it was asked, and `answerNext` answers the oldest question. */
 function createFinder() {
-	const askedTexts = [], openAnswers = [];
+	const askedTexts = [], askedFrom = [], openAnswers = [];
 	let tellAsked = () => {};
+	const askNext = (fieldData, askedMatter) => new Promise((resolveFind, rejectFind) => { askedTexts.push([fieldData.collection, askedMatter]); openAnswers.push({ resolveFind, rejectFind }); tellAsked(); });
 	return {
 		askedTexts,
-		find: (fieldData, findText) => new Promise((resolveFind, rejectFind) => { askedTexts.push([fieldData.collection, findText]); openAnswers.push({ resolveFind, rejectFind }); tellAsked(); }),
+		askedFrom,
+		openAnswers,
+		find: (fieldData, findText, { from: firstIndex }) => { askedFrom.push(firstIndex); return askNext(fieldData, findText); },
+		findChosen: askNext,
 		untilAsked: (wantedCount) => new Promise((askedEnough) => { tellAsked = () => askedTexts.length >= wantedCount && askedEnough(); tellAsked(); }),
 		answerNext: async (foundPage) => { const { resolveFind, rejectFind } = openAnswers.shift(); foundPage instanceof Error ? rejectFind(foundPage) : resolveFind(foundPage); await nextTurn(); }
 	};
@@ -1583,6 +1587,128 @@ testCases["an answer to older words, or to a list that was left, is dropped, and
 	await personFinder.answerNext([{ id: "roof", name: "Roof" }]);
 	assertEqual([isOpenOf(form, "Lead"), shownOptions(form, "Lead").length, form.values().lead, searchOf(form, "Lead").getAttribute("aria-busy")], [false, 0, null, null], "left");
 	assertThrows(() => createForm([{ name: "lead", kind: "person", label: "Lead", isRemote: true }]), /'lead'.*find/, "a form that cannot ask");
+};
+
+const projectRows = (...rowNames) => rowNames.map((rowName) => ({ id: rowName.toLowerCase(), name: rowName }));
+const createProjects = (fieldParts = {}) => {
+	const projectFinder = createFinder();
+	return { projectFinder, ...createForm([{ name: "project", kind: "record", collection: "projects", label: "Project", isRemote: true, ...fieldParts }, ...TWO_FIELDS], { find: projectFinder.find, findChosen: projectFinder.findChosen }) };
+};
+
+testCases["a list that the service gives in pages opens with the first one, and reads on by a press, which keeps the focus"] = async () => {
+	const { form, projectFinder } = createProjects({ isPaged: true });
+	comboOf(form, "Project").focus();
+	comboOf(form, "Project").click();
+	assertEqual(stateOf(form, "Project"), "busy", "no letter is needed");
+	await projectFinder.untilAsked(1);
+	await projectFinder.answerNext({ rows: projectRows("Alfa", "Bravo"), hasMore: true });
+	const moreNode = searchOf(form, "Project").querySelector("search-none > .button-show-more");
+	assertEqual([shownOptions(form, "Project").map(nameOf), stateOf(form, "Project")], [["", "Alfa", "Bravo"], "more"], "the first page");
+	assertEqual(moreNode.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })), false, "a press takes no focus from the input, in a browser that gives a button none");
+	moreNode.click();
+	assertEqual(document.activeElement === comboOf(form, "Project"), true, "the pressed button goes away");
+	await projectFinder.untilAsked(2);
+	await projectFinder.answerNext(new Error("The register rests"));
+	assertEqual([shownOptions(form, "Project").length, stateOf(form, "Project")], [3, "fault"], "what was read stays");
+	searchOf(form, "Project").querySelector("search-none button").click();
+	await projectFinder.untilAsked(3);
+	await projectFinder.answerNext({ rows: projectRows("Bravo", "Charlie"), hasMore: false });
+	assertEqual([shownOptions(form, "Project").map(nameOf), stateOf(form, "Project"), activeName(form, "Project")], [["", "Alfa", "Bravo", "Charlie"], "", "Bravo"], "the next page, none twice, and the keys go on there");
+	typeText(form, "Project", "c");
+	await projectFinder.untilAsked(4);
+	await projectFinder.answerNext({ rows: projectRows("Charlie") });
+	pressKey(form, "Project", "Enter");
+	assertEqual([form.values().project, projectFinder.askedTexts.map(([, askedText]) => askedText), projectFinder.askedFrom], ["charlie", ["", "", "", "c"], [0, 2, 2, 0]], "asked from the first letter, and other words begin anew");
+};
+
+testCases["of 150 people two letters find the right ones, whichever answer comes first, and a refusal of the service is said in the field"] = async () => {
+	const personFinder = createFinder(), { form } = createForm([{ name: "lead", kind: "person", label: "Lead", isRemote: true, isPaged: true, required: true }], { find: personFinder.find });
+	const peoplePage = (findText) => ({ rows: Array.from({ length: 150 }, (emptySlot, personIndex) => ({ id: `p${personIndex}`, name: `${["Ada", "Ann", "Dan"][personIndex % 3]} ${personIndex}` })).filter(({ name: personName }) => personName.toLowerCase().includes(findText)).slice(0, 20), hasMore: true });
+	typeText(form, "Lead", "a");
+	await personFinder.untilAsked(1);
+	typeText(form, "Lead", "an");
+	await personFinder.untilAsked(2);
+	personFinder.openAnswers.reverse();
+	const seenLists = [];
+	for (const answeredText of ["an", "a"]) {
+		await personFinder.answerNext(peoplePage(answeredText));
+		seenLists.push([shownOptions(form, "Lead").map(nameOf), stateOf(form, "Lead")]);
+	}
+	assertEqual(seenLists, Array(2).fill([peoplePage("an").rows.map(({ name: personName }) => personName), "more"]), "the answer to the last words, and the late one changes nothing");
+	typeText(form, "Lead", "dan");
+	await personFinder.untilAsked(3);
+	await personFinder.answerNext(new Error("The register rests"));
+	assertEqual([stateOf(form, "Lead"), searchOf(form, "Lead").querySelector("search-none").firstChild.textContent], ["fault", "The register rests"], "refused");
+};
+
+testCases["Enter in a paged list that was only opened takes nothing, and so loses no choice"] = async () => {
+	const { form, projectFinder } = createProjects({ isPaged: true, value: "alfa", options: projectRows("Alfa") });
+	comboOf(form, "Project").click();
+	await projectFinder.untilAsked(1);
+	await projectFinder.answerNext({ rows: projectRows("Bravo", "Charlie") });
+	assertEqual(activeName(form, "Project"), null, "nothing is marked");
+	pressKey(form, "Project", "Enter");
+	assertEqual(form.values().project, "alfa", "the choice stays");
+};
+
+testCases["several taken from the pages of one list leave the list where it is"] = async () => {
+	const { form, projectFinder } = createProjects({ kind: "several", isPaged: true });
+	comboOf(form, "Project").click();
+	await projectFinder.untilAsked(1);
+	await projectFinder.answerNext({ rows: projectRows("Alfa", "Bravo"), hasMore: true });
+	searchOf(form, "Project").querySelector("search-none > .button-show-more").click();
+	await projectFinder.untilAsked(2);
+	await projectFinder.answerNext({ rows: projectRows("Charlie") });
+	shownOptions(form, "Project")[2].click();
+	assertEqual([form.values().project, shownOptions(form, "Project").map(nameOf), stateOf(form, "Project")], [["charlie"], ["Alfa", "Bravo", "Charlie"], ""], "taken");
+};
+
+testCases["a chosen ID that came with no name gets it from the service, and one that is there no more is refused"] = async () => {
+	const { form, projectFinder } = createProjects({ value: "p7", options: projectRows("Alfa") });
+	assertEqual([comboOf(form, "Project").value, searchOf(form, "Project").getAttribute("aria-busy"), projectFinder.askedTexts], ["p7", "true", [["projects", ["p7"]]]], "the ID meanwhile, asked once");
+	await projectFinder.answerNext([{ id: "p7", name: "Seventh" }]);
+	assertEqual([comboOf(form, "Project").value, form.values().project, faultOf(form, "Project"), searchOf(form, "Project").getAttribute("aria-busy")], ["Seventh", "p7", "", null], "named");
+	const { form: goneForm, projectFinder: goneFinder } = createProjects({ value: "p8" });
+	await goneFinder.answerNext([]);
+	assertEqual([comboOf(goneForm, "Project").value, goneForm.values().project, faultOf(goneForm, "Project")], ["p8", "p8", "gone"], "said at once, and nothing is lost");
+	assertEqual(getComputedStyle(rowOf(goneForm, "Project").querySelector("form-error"), "::after").content, "\"This is not there any more.\"", "the word on screen");
+	await goneForm.submit("confirm");
+	assertEqual([goneForm.state, faultOf(goneForm, "Project")], ["open", "gone"], "never sent");
+	searchOf(goneForm, "Project").querySelector(".button-clear").click();
+	assertEqual([goneForm.values().project, faultOf(goneForm, "Project")], [null, ""], "taken out");
+	const { projectFinder: knownFinder } = createProjects({ value: "alfa", options: projectRows("Alfa") });
+	assertEqual(knownFinder.askedTexts, [], "a name that came with the form is not asked for");
+};
+
+testCases["a name that cannot be read now says why, is asked for again by a press, and refuses nothing"] = async () => {
+	const { form, projectFinder } = createProjects({ value: "p7" });
+	await projectFinder.answerNext(new Error("The register rests"));
+	assertEqual([comboOf(form, "Project").value, stateOf(form, "Project"), faultOf(form, "Project")], ["p7", "fault", ""], "failed");
+	comboOf(form, "Project").focus();
+	inputOf(form, "First").focus();
+	assertEqual(stateOf(form, "Project"), "fault", "it stays through a visit");
+	searchOf(form, "Project").querySelector("search-none button").click();
+	assertEqual(projectFinder.askedTexts.at(-1), ["projects", ["p7"]], "the name again, and no search");
+	await projectFinder.answerNext([{ id: "p7", name: "Seventh" }]);
+	assertEqual([comboOf(form, "Project").value, stateOf(form, "Project")], ["Seventh", ""], "named");
+};
+
+testCases["a name that comes while the list is open leaves the typed words, and a find names a chosen ID too"] = async () => {
+	const { form, projectFinder } = createProjects({ value: "p7" });
+	typeText(form, "Project", "sev");
+	await projectFinder.untilAsked(2);
+	await projectFinder.answerNext([{ id: "p7", name: "Seventh" }]);
+	assertEqual([comboOf(form, "Project").value, isOpenOf(form, "Project")], ["sev", true], "typed on");
+	await projectFinder.answerNext([{ id: "p7", name: "Seventh" }]);
+	assertEqual(shownOptions(form, "Project").map(nameOf), ["Seventh"], "once in the list");
+	pressKey(form, "Project", "Escape");
+	assertEqual(comboOf(form, "Project").value, "Seventh", "back");
+	const lateFinder = createFinder(), { form: lateForm } = createForm([{ name: "project", kind: "record", collection: "projects", label: "Project", isRemote: true, value: "p7" }], { find: lateFinder.find });
+	typeText(lateForm, "Project", "sev");
+	await lateFinder.untilAsked(1);
+	await lateFinder.answerNext([{ id: "p7", name: "Seventh" }]);
+	pressKey(lateForm, "Project", "Escape");
+	assertEqual([comboOf(lateForm, "Project").value, lateForm.values().project], ["Seventh", "p7"], "named by the find alone");
 };
 
 testCases["Escape in an open list goes no further, and in a closed one it does"] = () => {
@@ -1688,7 +1814,7 @@ testCases["200 searched options have no listener each, stand within 320 px, and 
 		typeText(form, "Places", "");
 		pressKey(form, "Places", "ArrowDown");
 		const searchNode = searchOf(form, "Places"), listNode = searchNode.querySelector("option-list"), inputNode = comboOf(form, "Places");
-		assertEqual([...new Set(listenedNodes.filter((heardNode) => heardNode instanceof Element && heardNode.closest("form-search")).map((heardNode) => heardNode.localName))], ["form-search", "option-list"], "the listeners");
+		assertEqual([...new Set(listenedNodes.filter((heardNode) => heardNode instanceof Element && heardNode.closest("form-search")).map((heardNode) => heardNode.localName))], ["form-search"], "the listeners");
 		assertEqual([form.node.scrollWidth <= 320, listNode.scrollWidth <= listNode.clientWidth, searchNode.querySelector("button").offsetWidth <= 320], [true, true, true], "nothing over the side");
 		assertEqual([listNode.offsetHeight <= 14 * parseFloat(getComputedStyle(listNode).fontSize) + 1, listNode.scrollHeight > listNode.clientHeight, listNode.offsetTop >= inputNode.offsetTop + inputNode.offsetHeight], [true, true, true], "at most 14em, under the input");
 		assertEqual([searchNode.querySelector("button"), inputNode, ...shownOptions(form, "Places").slice(0, 3)].map((pressedNode) => pressedNode.offsetHeight >= pressHeight(pressedNode) - 1), [true, true, true, true, true], "high enough to press");

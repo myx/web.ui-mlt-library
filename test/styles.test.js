@@ -346,6 +346,27 @@ const testCases = {
 		}
 	},
 
+	async "in every style a week and a month show the name of a fold whole, and a date is large enough to press"() {
+		const monthNode = document.getElementById("testStage").appendChild(document.createElement("div"));
+		monthNode.style.inlineSize = "770px";
+		monthNode.innerHTML = `<calendar-sheet><table class='calendar-month'><tbody><tr>${"<td><button class='calendar-date'>3</button><calendar-entries data-day='2026-05-03'><details data-minute='0' data-when='past'><summary><b>Evenings</b><span>00:00</span><i class='count'>48</i></summary></details></calendar-entries></td>".repeat(7)}</tr></tbody></table><table><tbody><tr><th></th>${"<td><calendar-entries data-day='2026-05-03'><details data-minute='0' data-when='past'><summary><b>Evening</b><span>00:00</span><i class='count'>48</i></summary></details></calendar-entries></td>".repeat(7)}</tr></tbody></table></calendar-sheet>`;
+		const failedStyles = [], layoutSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261/mlt.css"));
+		try {
+			for (const [styleName] of styleRows) {
+				document.adoptedStyleSheets = [layoutSheet, await readSheet(styleName)];
+				const { width: dateWidth, height: dateHeight } = monthNode.querySelector(".calendar-date").getBoundingClientRect();
+				for (const nameNode of [monthNode.querySelector("b"), monthNode.querySelector("th ~ td b")]) {
+					nameNode.scrollWidth <= nameNode.clientWidth || failedStyles.push(`${styleName}: a name of ${nameNode.scrollWidth} in ${nameNode.clientWidth}`);
+				}
+				Math.min(dateWidth, dateHeight) >= 24 || failedStyles.push(`${styleName}: a date of ${dateWidth} by ${dateHeight}`);
+			}
+			assertEqual(failedStyles.join(), "", "failed");
+		} finally {
+			document.adoptedStyleSheets = [];
+			monthNode.remove();
+		}
+	},
+
 	async "in every style the button beside a text to copy is a small square, and an entry in a table of hours has one column"() {
 		const blockNode = document.getElementById("testStage").appendChild(document.createElement("div"));
 		blockNode.innerHTML = "<value-copy><span>text</span><button class='command button-copy' data-i='copy'></button></value-copy><calendar-sheet><table><tbody><tr><td data-day='2026-05-04'><calendar-entry><button class='tile'><b>name</b><span>02:00</span><i class='state' data-state='failed'></i></button></calendar-entry></td></tr></tbody></table></calendar-sheet>";

@@ -46,7 +46,8 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `values` | What the fields start with, before their own `value` |
 | `templates` | The `TemplateSet` of the page, for a layout of your own |
 | `records(collectionName)` | The options of a `record`, a `person` and a `team` |
-| `find(fieldData, findText)` | Asks the service for the options of a field with `isRemote`, see "Options found at the service" in [fields.md](fields.md) |
+| `find(fieldData, findText, { from })` | Asks the service for the options of a field with `isRemote`, see "Options found at the service" in [fields.md](fields.md) |
+| `findChosen(fieldData, chosenIds)` | Asks the service for the names of chosen options that came by their `id` alone. One that it leaves out is refused |
 | `blocks(fieldData)` | What a field of the kind `block` shows |
 | `plan(planName, formValues)` | What stands before a command that asks first |
 | `controls` | Controls for this form alone, see [fields.md](fields.md) |

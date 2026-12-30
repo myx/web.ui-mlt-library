@@ -35,13 +35,14 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 | `code` | A text | Code, with the `language` of the field as `data-language` |
 | `person`, `team` | An `id`, or `{ id, name }` | The name, in a `value-name` with `data-icon` `person` or `group`. The name is that of the option of the field, else the `name` of the value, else the text of the value |
 | `icon` | The name of an icon | A `value-icon` with `data-icon`, and the name as its `title` and its accessible name. An option of the field gives its own `icon` and `name` |
-| `image` | `{ address, text }`, or an address | An `img` with the `text` as `alt`, loaded late, with no referrer, never wider than its place. Only an `https:`, a `blob:` or a `data:image/` address that is not SVG is loaded. Any other is written as the `text`, or else as the address, and nothing is loaded |
+| `image` | `{ address, text }`, or an address | An `img` with the `text` as `alt`, loaded late, with no referrer, never wider than its place. It stands in a button that [opens it large](controls.md#a-picture-that-opens-large). Only an `https:`, a `blob:` or a `data:image/` address that is not SVG is loaded. Any other is written as the `text`, or else as the address, and nothing is loaded |
 | `bytes` | A number of bytes | In the unit that fits, a thousand to each step |
 | `period` | A number of seconds | In the greatest unit that fits and the one after it |
 | `elapsed` | A moment, as of `moment` | How long ago it was, or "in" how long it comes, as a `period` that counts on by itself. The moment stands in its hint |
 | `state` | The name of a state | The mark of an item's state, with its words from the stylesheet of the language |
 | `password` | A text | Six dots, whatever it is |
 | `progress` | `{ done, total }`, or `{ done }` where the end is not known | A bar with its numbers |
+| `line` | A list of `{ moment, value }` | A small line over time with its last known amount, see [A small line](#a-small-line) |
 | `rows` | A list of records | In a block, a table by the `fields` of the field. `valueNode` draws none |
 
 Any other kind is a plain text, and so is a value that is not what its kind takes. Only `flag` and `icon` draw their element for any value. `null` is written as nothing, but for an open `flag`.
@@ -53,3 +54,26 @@ Any other kind is a plain text, and so is a value that is not what its kind take
 | `textNodes(text)` | The text, with each full timestamp in it as such a moment |
 | `linkNode(address, ...content)` | See [controls.md](controls.md) |
 | `optionId(option)`, `optionName(option)` | The ID and the name of an option, which is a text or a record |
+
+## A small line
+
+The kind `line` shows how an amount went, in a cell of a table or beside a name.
+
+```js
+new RecordTable(hostNode, { label: "Members", columns: [
+	{ name: "who", label: "Who" },
+	{ name: "used", kind: "line", label: "Tokens by day", measure: { kind: "number" }, canSort: true }
+] }).show([{ id: "ada", cells: { who: "Ada", used: [{ moment: "2026-05-04", value: 1200 }, { moment: "2026-05-05", value: 900 }] } }]);
+```
+
+| Field | Meaning |
+|---|---|
+| `of` | The kind of each `moment`: `day`, or `moment` for a date with a time. `day` where it is left out |
+| `measure` | The declaration by which the amounts are written, such as `{ kind: "number", unit: "h" }` |
+
+- The points may come in any order. One whose `moment` is no date is left out.
+- A `value` of `null` is not known, and leaves a gap. With no known value nothing is written.
+- **Each line has its own height**, from its least amount to its greatest. So two rows are compared by their numbers, and not by the height of their lines.
+- The hint and the name for a screen reader give the first and the last day, the least and the greatest amount.
+- A `RecordTable` puts its rows in order by the last known amount.
+- The [block `line`](blocks.md) takes the same points. It is larger, and gives the amount of each day.

@@ -1,12 +1,12 @@
 // How a value is written for a person, by the kind of its field. Views, tables and forms write it here.
 
+import { isKnownPoint, linePlot, linePoints } from "./line-plot.js";
 import { el, safeUrl } from "./markup.js";
+import { pictureNode } from "./picture.js";
 
 const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte", "petabyte"];
 export const PERIOD_UNITS = [["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
 const STAMP_PATTERN = /(\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z| ?[+-]\d\d:?\d\d))/;
-// the addresses a picture is loaded from: an SVG in a `data:` address is none of them
-const IMAGE_SHAPE = /^(?:https:\/\/|blob:|data:image\/(?!svg)[a-z0-9.+-]+[;,])/i;
 
 export const pageLanguage = () => document.documentElement.lang || undefined;
 const unitText = (unitName, unitCount) => unitCount.toLocaleString(pageLanguage(), { style: "unit", unit: unitName, unitDisplay: "short", maximumFractionDigits: 1 });
@@ -225,6 +225,23 @@ const VALUE_WRITERS = {
 			el("week-bar", { "aria-hidden": "true" }, ...barNodes(dayBars[dayIndex])),
 			el("week-hours", null, ...dayHours))));
 	},
+	/** A small line with its last amount. Its ends in time and in amount are said to a screen reader and in the hint. */
+	line(givenPoints, { of: momentKind = "day", measure: amountField }) {
+		if (!Array.isArray(givenPoints)) {
+			return plainText(givenPoints);
+		}
+		const pointList = linePoints(givenPoints, momentKind), lastPoint = pointList.filter(isKnownPoint).at(-1);
+		if (!lastPoint) {
+			return "";
+		}
+		const { plotNode, leastValue, greatestValue, markPoint } = linePlot(pointList);
+		const endsText = (endValues, fieldData) => [...new Set(endValues)].map((endValue) => el("span", null, valueNode(endValue, fieldData)).textContent).join(" – ");
+		markPoint(lastPoint);
+		plotNode.title = `${endsText([pointList[0].pointMoment, pointList.at(-1).pointMoment], { kind: momentKind })}: ${endsText([leastValue, greatestValue], amountField)}`;
+		plotNode.setAttribute("role", "img");
+		plotNode.setAttribute("aria-label", plotNode.title);
+		return el("value-line", null, plotNode, el("span", null, valueNode(lastPoint.pointValue, amountField)));
+	},
 	flag: (isSet, fieldData) => isSet.until ? el("value-flag", null, valueNode(momentDate(isSet.until) > Date.now(), { ...fieldData, hasEnd: false }), momentNode(isSet.until)) : el("input", { type: "checkbox", disabled: true, checked: isSet === true, "aria-label": fieldData.label ?? fieldData.name }),
 	choice: choiceText,
 	record: choiceText,
@@ -239,11 +256,7 @@ const VALUE_WRITERS = {
 	},
 	image(imageValue, fieldData) {
 		const imageAddress = String(imageValue.address ?? imageValue);
-		if (!IMAGE_SHAPE.test(imageAddress)) {
-			return String(imageValue.text || imageAddress);
-		}
-		// the address is set here, since `el` keeps no `data:` or `blob:` address, and after `loading`, which holds only so
-		return Object.assign(el("img", { alt: imageValue.text ?? "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" }), { src: imageAddress });
+		return pictureNode(imageAddress, imageValue.text ?? "") ?? String(imageValue.text || imageAddress);
 	},
 	link(linkValue) {
 		const madeNode = linkNode(linkValue.address ?? linkValue, linkValue.name ?? linkValue.address ?? linkValue);

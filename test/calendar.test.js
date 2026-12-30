@@ -1,6 +1,7 @@
 // Runs in calendar.html. A test passes when its function returns, and fails when it throws.
 
-import * as mlt from "../src/mlt261/index.js";
+/** `?library=<folder>` runs the cases on another copy. */
+const mlt = await import(`${new URLSearchParams(location.search).get("library") || "../src/mlt261"}/index.js`);
 
 const { el } = mlt, testReport = document.getElementById("testReport"), testStage = document.getElementById("testStage");
 let failedCount = 0;
@@ -33,6 +34,7 @@ const drawCalendar = async (calendarTools = {}, hostWidth = 1000) => {
 };
 const cellOf = (hostNode, dayText, hourNumber) => hostNode.querySelector(`td[data-day="${dayText}"][data-hour="${hourNumber}"]`);
 const namesIn = (placeNode) => [...placeNode.querySelectorAll("b")].map((nameNode) => nameNode.textContent);
+const dateOf = (hostNode, dayText) => hostNode.querySelector(`calendar-entries[data-day="${dayText}"]`).parentNode.querySelector(".calendar-date");
 const viewButton = (hostNode, viewName) => hostNode.querySelector(`calendar-views > .view-${viewName}`);
 const pressKey = (targetNode, keyName) => targetNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
 
@@ -99,12 +101,67 @@ const testCases = {
 		assertEqual([spanDays().at(-1), viewButton(hostNode, "day").getAttribute("aria-pressed")], [["2026-05-07T21:00:00.000Z", 1], "true"], "a press on the head of a day opens it");
 	},
 
-	async "on a phone there is the list alone, and the week comes back with the room"() {
+	async "on a phone a day, a week and a month are lists, and the table comes back with the room"() {
 		const { hostNode } = await drawCalendar({}, 360);
-		assertEqual([hostNode.querySelectorAll("table").length, hostNode.querySelectorAll("calendar-day").length, viewButton(hostNode, "week").checkVisibility(), hostNode.scrollWidth <= 360], [0, 7, false, true], "narrow");
+		assertEqual([hostNode.querySelectorAll("table").length, hostNode.querySelectorAll("calendar-day").length, ["day", "week", "month", "list"].map((viewName) => viewButton(hostNode, viewName).checkVisibility()), viewButton(hostNode, "week").getAttribute("aria-pressed"), hostNode.scrollWidth <= 360], [0, 7, [true, true, true, false], "true", true], "narrow");
 		hostNode.style.inlineSize = "1000px";
 		await new Promise((sizeTold) => new ResizeObserver((sizeEntries, sizeObserver) => { sizeObserver.disconnect(); setTimeout(sizeTold); }).observe(hostNode));
-		assertEqual([hostNode.querySelectorAll("table").length, viewButton(hostNode, "week").checkVisibility()], [1, true], "wide");
+		assertEqual([hostNode.querySelectorAll("table").length, viewButton(hostNode, "list").checkVisibility()], [1, true], "wide");
+	},
+
+	async "a list keeps its name pressed when the room for a table comes"() {
+		const { hostNode } = await drawCalendar({ view: "list" }, 360);
+		hostNode.style.inlineSize = "1000px";
+		await new Promise((sizeTold) => new ResizeObserver((sizeEntries, sizeObserver) => { sizeObserver.disconnect(); setTimeout(sizeTold); }).observe(hostNode));
+		assertEqual([...hostNode.querySelectorAll("calendar-views > [aria-pressed=true]")].map((viewNode) => viewNode.className), ["view-list"], "pressed");
+	},
+
+	async "a month on a phone lists its own days that have something, and says where there is nothing"() {
+		const { askedSpans, hostNode } = await drawCalendar({ view: "month" }, 360), shownDays = () => [...hostNode.querySelectorAll("calendar-day")].filter((dayNode) => dayNode.checkVisibility()).length;
+		assertEqual([askedSpans.at(-1), shownDays(), hostNode.querySelector("calendar-none").checkVisibility()], [{ from: "2026-04-30T21:00:00.000Z", until: "2026-05-31T21:00:00.000Z" }, 7, false], "May");
+		hostNode.querySelector(".button-calendar-on").click();
+		const waitingNone = hostNode.querySelector("calendar-none").checkVisibility();
+		await nextTurn();
+		assertEqual([waitingNone, shownDays(), hostNode.querySelector("calendar-none").checkVisibility(), getComputedStyle(hostNode.querySelector("calendar-none"), "::before").content], [false, 0, true, "\"Nothing here\""], "June");
+	},
+
+	async "a month shows whole weeks from Monday, asks once for them, and says which days are of another month"() {
+		const { askedSpans, hostNode } = await drawCalendar({ view: "month" }), monthDates = [...hostNode.querySelectorAll(".calendar-date")];
+		assertEqual([askedSpans, monthDates.length, hostNode.querySelectorAll("tbody tr").length, hostNode.querySelectorAll("thead th[scope=col]").length], [[{ from: "2026-04-26T21:00:00.000Z", until: "2026-05-31T21:00:00.000Z" }], 35, 5, 7], "asked, and drawn");
+		assertEqual([hostNode.querySelector("calendar-title").textContent, monthDates.slice(3, 6).map((dateNode) => dateNode.textContent), hostNode.querySelectorAll("td[data-outside]").length, dateOf(hostNode, "2026-05-06").getAttribute("aria-label"), dateOf(hostNode, "2026-05-06").closest("[aria-current=date]") !== null], ["May 2026", ["30", "May 1", "2"], 4, "Wednesday, May 6, 2026", true], "its words");
+		assertEqual(new Set([...hostNode.querySelectorAll("tbody tr:first-child td")].map((dayNode) => Math.round(dayNode.getBoundingClientRect().width))).size, 1, "days of one width");
+	},
+
+	async "a month goes back and on by whole months, and a press on a date opens that day with the focus kept"() {
+		const { hostNode, itemCalendar } = await drawCalendar({ view: "month" }), titleNode = hostNode.querySelector("calendar-title");
+		itemCalendar.open({ day: "2026-05-31" });
+		const seenTitles = ["on", "on", "back", "back", "back"].map((wayName) => { hostNode.querySelector(`.button-calendar-${wayName}`).click(); return titleNode.textContent; });
+		assertEqual(seenTitles, ["June 2026", "July 2026", "June 2026", "May 2026", "April 2026"], "by months");
+		hostNode.querySelector(".button-calendar-today").click();
+		dateOf(hostNode, "2026-05-08").focus();
+		dateOf(hostNode, "2026-05-08").click();
+		assertEqual([titleNode.textContent, hostNode.querySelectorAll("thead th[scope=col]").length, document.activeElement.className], ["May 8, 2026", 1, "view-day"], "the day");
+	},
+
+	async "in a month one kind of a day is one row, and what finds no place is counted, with its failure"() {
+		const extraEntries = ["a", "b", "c"].map((entryId, entryIndex) => ({ id: entryId, moment: utcOf(6, `2${entryIndex}:15`), name: `Extra ${entryId}`, state: entryId === "c" ? "failed" : undefined })), rowsOf = (hostNode, dayText) => [...hostNode.querySelector(`calendar-entries[data-day="${dayText}"]`).children];
+		const { hostNode } = await drawCalendar({ view: "month" }), plainRows = rowsOf(hostNode, "2026-05-06");
+		assertEqual([plainRows.map((rowNode) => [rowNode.localName, rowNode.querySelector("b").textContent, rowNode.querySelector("summary .count")?.textContent ?? null]), hostNode.querySelectorAll(".calendar-more").length], [[["details", "Sync", "48"], ["calendar-entry", "Nightly copy", null], ["calendar-entry", "Sync by hand", null]], 0], "three rows");
+		const { hostNode: fullNode } = await drawCalendar({ view: "month", readEntries: async () => [...caseEntries(), ...extraEntries, ...["23:00", "23:30"].map((clockText) => ({ id: clockText, kind: "late", moment: utcOf(6, clockText), name: "Late" }))] }), moreNode = fullNode.querySelector(".calendar-more");
+		assertEqual([rowsOf(fullNode, "2026-05-06").length, moreNode.firstChild.textContent, getComputedStyle(moreNode.firstChild, "::after").content, moreNode.querySelector(".state").dataset.state], [4, "+5", "\" more\"", "failed"], "the rest");
+		moreNode.click();
+		await nextTurn();
+		assertEqual([viewButton(fullNode, "day").getAttribute("aria-pressed"), namesIn(cellOf(fullNode, "2026-05-06", 22)).at(-1)], ["true", "Extra c"], "a press opens the day");
+	},
+
+	async "in a month the arrows go through a day, then by weeks, and to the date beside, with one stop of the Tab key"() {
+		const { hostNode } = await drawCalendar({ view: "month" }), stopNodes = () => [...hostNode.querySelectorAll("calendar-sheet :is(button, summary)")].filter((stopNode) => stopNode.tabIndex === 0 && !stopNode.closest("details:not([open]) > calendar-entries"));
+		const focusedPlace = () => [document.activeElement.closest("td").querySelector("calendar-entries").dataset.day.slice(5), document.activeElement.dataset.arg ?? document.activeElement.className];
+		assertEqual([stopNodes().length, stopNodes()[0] === dateOf(hostNode, "2026-05-06")], [1, true], "it begins today");
+		stopNodes()[0].focus();
+		const walkedPlaces = ["ArrowRight", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowUp", "ArrowUp"].map((keyName) => { pressKey(document.activeElement, keyName); return focusedPlace(); });
+		assertEqual(walkedPlaces, [["05-07", "calendar-date"], ["05-07", "night-7"], ["05-14", "calendar-date"], ["05-07", "calendar-date"], ["05-06", "calendar-date"], ["04-29", "calendar-date"], ["04-29", "calendar-date"]], "walked");
+		assertEqual([stopNodes().length, stopNodes()[0] === document.activeElement], [1, true], "one stop still");
 	},
 
 	async "one stop of the Tab key, and the arrows go by time and by day"() {
@@ -157,6 +214,11 @@ const testCases = {
 	async "each entry may have its own menu, and an entry raises its command as any item"() {
 		const { hostNode } = await drawCalendar({ menuNode: ({ id: entryId }) => el("button", { type: "button", "mlt-click": "menu", "data-arg": entryId }) }), entryNode = cellOf(hostNode, "2026-05-04", 2).querySelector("calendar-entry");
 		assertEqual([...entryNode.querySelectorAll("button")].map((buttonNode) => [buttonNode.getAttribute("mlt-click"), buttonNode.dataset.arg]), [["open", "night-4"], ["menu", "night-4"]], "its two buttons");
+	},
+
+	async "an entry of a month raises its command, and has its menu"() {
+		const { hostNode } = await drawCalendar({ view: "month", menuNode: ({ id: entryId }) => el("button", { type: "button", "mlt-click": "menu", "data-arg": entryId }) });
+		assertEqual([...hostNode.querySelectorAll('calendar-entries[data-day="2026-05-04"] button')].map((buttonNode) => [buttonNode.getAttribute("mlt-click"), buttonNode.dataset.arg]), [["open", "night-4"], ["menu", "night-4"]], "its two buttons");
 	}
 };
 

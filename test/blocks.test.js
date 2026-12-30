@@ -87,10 +87,20 @@ const testCases = {
 		const fieldList = [{ name: "owner", kind: "person" }, { name: "crew", kind: "team", options: [{ id: "g", name: "Night" }] }, { name: "mark", kind: "icon" }, { name: "photo", kind: "image" }, { name: "plan", kind: "image" }, { name: "run", kind: "code", language: "sh" }];
 		const shownValues = { owner: { id: "a", name: "Ada" }, crew: "g", mark: "disk", photo: { address: "data:image/png;base64,iVBORw0KGgo=", text: "A lamp" }, plan: { address: "data:image/svg+xml,x", text: "No plan" }, run: "ls" };
 		const expectedMarkup = ['<value-name data-icon="person">Ada</value-name>', '<value-name data-icon="group">Night</value-name>', '<value-icon data-icon="disk" role="img" title="disk" aria-label="disk"></value-icon>',
-			'<img alt="A lamp" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="data:image/png;base64,iVBORw0KGgo=">', "No plan", '<code data-language="sh">ls</code>'];
+			'<button type="button" class="picture-open" aria-haspopup="dialog"><img alt="A lamp" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="data:image/png;base64,iVBORw0KGgo="></button>', "No plan", '<code data-language="sh">ls</code>'];
 		for (const [drawnNode, cellSelector] of [[drawBlock({ kind: "record", fields: fieldList, values: shownValues }), "dd"], [drawBlock({ kind: "table", columns: fieldList, rows: [{ cells: shownValues }] }), "td"]]) {
 			assertEqual([...drawnNode.querySelectorAll(cellSelector)].map((cellNode) => cellNode.innerHTML), expectedMarkup, cellSelector);
 		}
+	},
+
+	async "on a phone a picture in a table gives way to the name of its column"() {
+		const planeNode = testStage.appendChild(el("plane", { style: { "inline-size": "300px" } }));
+		planeNode.append(drawBlock({ kind: "table", columns: [{ name: "photo", label: "Photograph", kind: "image" }], rows: [{ photo: el("canvas", { width: 1000, height: 10 }).toDataURL() }] }));
+		const imageNode = planeNode.querySelector("img");
+		imageNode.loading = "eager";
+		await imageNode.decode();
+		const cellNode = imageNode.closest("td"), cellBox = cellNode.getBoundingClientRect(), imageBox = imageNode.getBoundingClientRect();
+		assertEqual([getComputedStyle(cellNode).display, cellNode.scrollWidth <= cellNode.clientWidth, imageBox.width > 100, imageBox.left > cellBox.left + 50, imageBox.right <= cellBox.right + 1], ["flex", true, true, true, true], "the name before it, and nothing over the side");
 	},
 
 	async "an image is never wider than its place"() {
@@ -148,11 +158,12 @@ const testCases = {
 		const [factsTab, logTab] = tabsNode.querySelectorAll("[role=tab]"), logPage = document.getElementById(logTab.getAttribute("aria-controls"));
 		assertEqual(readAsked, [], "nothing is read before");
 		logTab.click();
-		assertEqual([readAsked, logPage.ariaBusy], [[["log", { lamp: "hall" }]], "true"], "while it is read");
+		assertEqual([readAsked, logPage.ariaBusy, [...logPage.children].map((partNode) => partNode.localName)], [[["log", { lamp: "hall" }]], "true", ["wait-shape"]], "while it is read");
 		await new Promise((resolveWait) => setTimeout(resolveWait));
 		assertEqual([logPage.querySelector("[role=alert]")?.textContent, logPage.ariaBusy], ["The rig is away", null], "a failure is said");
 		factsTab.click();
 		logTab.click();
+		assertEqual(logPage.querySelector("[role=alert]"), null, "the failure is gone while it is read again");
 		await new Promise((resolveWait) => setTimeout(resolveWait));
 		factsTab.click();
 		logTab.click();
@@ -625,6 +636,23 @@ const testCases = {
 		assertEqual(shownNow()[0], "May 8, 2026", "left by keys");
 		const tableNode = drawnNode.querySelector("line-table > table");
 		assertEqual([tableNode.getAttribute("aria-label"), [...tableNode.rows].map((rowNode) => [...rowNode.cells].map((cellNode) => cellNode.textContent)), tableNode.getBoundingClientRect().height > 20, tableNode.parentNode.getBoundingClientRect().height <= 1], ["Lamp hours", [["May 4, 2026", "2 h"], ["May 5, 2026", "4 h"], ["May 8, 2026", "6 h"]], true, true], "the same for a screen reader");
+	},
+
+	async "a calendar of an answer shows its entries, and a press raises the command that the application names, never one of the answer"() {
+		const calendarData = { kind: "calendar", label: "Routines", zone: "UTC", view: "month", day: "2026-05-06", entries: [{ id: "n4", moment: "2026-05-04T02:00:00Z", name: "Nightly copy", state: "failed", command: "remove-all", menu: [{ name: "Stop" }] }, { id: "n5", argument: "night/5", moment: "2026-05-05T02:00:00Z", name: "Nightly copy" }] };
+		const entriesOf = async (blockTools) => { const drawnNode = drawBlock(calendarData, blockTools); await new Promise((resolve) => setTimeout(resolve)); return [...drawnNode.querySelectorAll("calendar-entry")].map((entryNode) => [...entryNode.children].map((partNode) => [partNode.localName, partNode.getAttribute("mlt-click"), partNode.dataset.arg ?? partNode.dataset.row ?? null])); };
+		assertEqual(await entriesOf({ ...testTools, entryCommand: "open-run" }), [[["button", "open-run", "n4"], ["button", null, "4/n4"]], [["button", "open-run", "night/5"]]], "pressed, and with a menu");
+		assertEqual(await entriesOf(testTools), [[["pane-block", null, null], ["button", null, "4/n4"]], [["pane-block", null, null]]], "to read alone");
+	},
+
+	async "a calendar with an address asks for each span it shows, again on the command of the application, and is left out where nobody reads"() {
+		const askedReads = [], calendarData = { kind: "calendar", label: "Routines", zone: "UTC", view: "day", day: "2026-05-06", address: "runs", values: { team: "a" } };
+		const drawnNode = drawBlock(calendarData, { ...testTools, entriesCommand: "runs-changed", readEntries: async (...readArguments) => { askedReads.push(readArguments); return []; } });
+		const askedSpan = ["runs", { team: "a", from: "2026-05-06T00:00:00.000Z", until: "2026-05-07T00:00:00.000Z" }];
+		assertEqual(askedReads, [askedSpan], "once");
+		drawnNode.querySelector("[mlt-input=runs-changed]").mltInput({});
+		assertEqual(askedReads, [askedSpan, askedSpan], "again");
+		assertEqual(blockNode(calendarData, 4, testTools), null, "nobody reads");
 	},
 
 	"a line is broken where nothing was measured, and stands in the middle where nothing changes"() {

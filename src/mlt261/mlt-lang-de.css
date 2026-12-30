@@ -21,7 +21,7 @@
 	p.find-none::after { content: "Nichts gefunden."; }
 	output-list.cut::before { content: "Ältere Zeilen werden nicht aufbewahrt."; }
 	text-parts > nav::before { content: "Inhalt"; }
-	view-text.loading::after { content: "Wird geladen…"; }
+	view-text.loading::after, wait-word::after { content: "Wird geladen…"; }
 	view-text.javascript::after { content: "Diese Anwendung braucht JavaScript."; }
 	view-text.unsupported::after { content: "Dieser Browser wird nicht unterstützt."; }
 
@@ -66,6 +66,7 @@
 	/* commands: the words stand in ::after, because ::before holds the picture */
 	button.button-copy::after { content: "Kopieren"; }
 	button.button-close::after { content: "Schließen"; }
+	button.picture-open::after { content: "Groß zeigen"; }
 	button.button-cancel::after { content: "Abbrechen"; }
 	button.button-confirm::after { content: "OK"; }
 	button.button-retry::after { content: "Erneut versuchen"; }
@@ -101,6 +102,9 @@
 	button.button-calendar-on::after { content: "Später"; }
 	calendar-views > .view-day::after { content: "Tag"; }
 	calendar-views > .view-week::after { content: "Woche"; }
+	calendar-views > .view-month::after { content: "Monat"; }
+	calendar-none::before { content: "Hier ist nichts"; }
+	.calendar-more > span::after { content: " weitere"; }
 	calendar-views > .view-list::after { content: "Liste"; }
 	[data-when="past"] entry-when::before { content: "Vorbei"; }
 	[data-when="now"] entry-when::before { content: "Jetzt"; }

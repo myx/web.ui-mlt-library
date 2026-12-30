@@ -49,6 +49,7 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `day-bars` | `rows`, `groupings`, `measure`, `label` | Amounts by day as stacked bars, see below |
 | `line` | `points`, `measure`, `of`, `label` | One measure over time as a small line, see below |
 | `settings` | `items` | Settings with their source and the way back, see below |
+| `calendar` | `label`, `zone`, `view`, `day`, and `entries`, or `address` with `values` | Things at a time, such as schedules and routines, see below |
 | `steps` | `items` of `name`, `state`, `hint`, `moment` | Steps in their order. `state` is `done`, `now` or `failed`, and any other is still to do |
 | `figures` | `items` of `name`, `value`, `note`, `state` | Single numbers, large |
 | `chart` | `items` of `name`, `value`, `label` | One bar a name, from zero up, with its value beside it. It takes no value below zero |
@@ -73,10 +74,13 @@ The library knows no command. The application makes what a person presses:
 | Tool | Called for | Gets |
 |---|---|---|
 | `itemNode` | An item of a `menu`, of `commands`, or of the `menu` of a `card` or a setting | The item, and its path `<block>/<item>`, `<block>/commands/<item>` or `<block>/menu/<item>`. In `settings` it is `<block>/<setting>/<item>` |
-| `menuNode` | A row of a `table` that has a `menu` | The path `<block>/<row>`, and the row |
+| `menuNode` | A row of a `table`, or an entry of a `calendar`, that has a `menu` | The path `<block>/<row>`, and the row. For an entry it is `<block>/<id>`, and the entry |
 | `formNode` | A `form` | The block, and its path |
 | `readBlocks` | Optional. A page of `tabs` with an `address`, at its first opening | The address and the `values`. It gives a promise of the elements to show. The message of a failure is shown in their place. With no such tool the page has no tab |
 | `pageCommand` | Optional, a name and no function. The command that `tabs` raise with `{ page }`, the path of the page a person opened, and follow from outside | |
+| `entryCommand` | Optional, a name and no function. The command that a press on an entry of a `calendar` raises, with the `argument` of the entry, or its `id`. With none the entries are there to be read alone | |
+| `readEntries` | Optional. A `calendar` with an `address`, for each span it shows | The address, and the `values` with `from` and `until`. It gives a promise of the entries. With no such tool the block is left out |
+| `entriesCommand` | Optional, a name and no function. `plane.command(name, null, {})` with it makes each `calendar` ask again, as when the service says that something changed | |
 | `partAddress` | Optional. A heading of a `markdown` with `hasContents` | The key of the heading. It gives the address that opens the text there |
 | `drawings` | Optional. `{ byId, byKind }`: the application's own drawings, by the `id` of a block or by a kind | The block, its path and the tools. An `id` goes before a kind, and both before the library's own |
 
@@ -126,6 +130,20 @@ blockNode({ kind: "settings", items: [
 - A value that differs from its `default` is marked, and the default stands beside it. An item of the `menu` with `isReset` is offered only there.
 - A `secret` is shown as set or not set, and has no default. Send `true` or `false`, never the secret.
 
+## A calendar
+
+```js
+blockNode({
+	kind: "calendar", label: "Routines", zone: "Europe/Riga", view: "month",
+	entries: [{ id: "n4", kind: "night", moment: "2026-05-04T02:00:00+03:00", until: "2026-05-04T03:30:00+03:00", name: "Nightly copy", state: "failed", menu: [{ name: "Run again" }] }]
+}, "0", { ...blockTools, entryCommand: "open-run" });
+```
+
+- It is the `ItemCalendar` of [controls.md](controls.md), "A calendar". There the fields of an entry are listed, and how the views, the keys and a phone work.
+- `view` is `week` where nothing is said, or `day`, `month` or `list`. `day` is a day of the span to begin with, and today where nothing is said.
+- **Give the `entries` where they are few and stand still.** For schedules that go on, give an `address`: the block then asks for each span that a person opens, and never for more.
+- **An answer never says which command an entry raises.** The application does, with `entryCommand`.
+
 ## A line over time
 
 ```js
@@ -166,7 +184,7 @@ Headings, paragraphs, lists one inside another, lists of tasks, quotes, code, ta
 - With `findLabel`, the name of the field for a screen reader, a find stands over the text. It marks each paragraph, item, cell, heading or code that has the words, and Enter and Shift+Enter step through them.
 - Code has the button that copies it.
 - A heading starts at the third level, because the block has its title at the second.
-- **Only a full address becomes a link**: one of `https`, `mailto` or `tel`, or of `http` at the page's own origin. Of any other address the name is shown, with the address beside it as a hint. A picture is shown by its name and never loaded. Its name is a `span.picture-name` with the address in its `title`, so an application that may fetch the picture puts it there itself.
+- **Only a full address becomes a link**: one of `https`, `mailto` or `tel`, or of `http` at the page's own origin. Of any other address the name is shown, with the address beside it as a hint. A picture is shown by its name and never loaded. Its name is a `span.picture-name` with the address in its `title`, so an application that may fetch the picture puts it there itself, with `pictureNode`.
 - HTML in the text is shown as it was written.
 
 ## On a narrow plane

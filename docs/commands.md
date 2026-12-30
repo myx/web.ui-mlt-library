@@ -79,7 +79,7 @@ headSide.append(...commandButtons(subject));
 
 - Every function gets the subject whole, so put there what they ask for. Its `argument` is what the command is raised with.
 - The commands stand in the order they were declared. A later declaration of an ID takes the place of the first.
-- A refused command raises nothing. A menu and a box show the reason under the word, and a head shows it on hover.
+- A refused command raises nothing. A menu and a box show the reason under the word, and a head shows it as a [hint](controls.md#a-hint).
 - The word of a command stands in the stylesheet of the language twice: `menu-<id>` for a menu, and `button-<id>` for a button.
 - `isAsking` marks a command that opens a box. The box itself is opened by the application, where it answers the command.
 

@@ -43,6 +43,26 @@ const endMotion = () => document.getAnimations().forEach((nodeAnimation) => node
 const pressKey = (targetNode, keyName) => { const keyEvent = new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }); targetNode.dispatchEvent(keyEvent); return keyEvent; };
 
 const testCases = {
+	"while the line for a lost connection shows, the head can be used and nothing of the page is covered"() {
+		for (const [contextOver, planeWidth, isPaneOpen] of [["always", 390, false], ["narrow", 390, false], ["narrow", 1000, false], [null, 1000, true]]) {
+			const { planeNode, testPlane, screenNode, openerNode } = drawPlane(contextOver, planeWidth), caseName = `${contextOver}, ${planeWidth}`, backNode = el("button", { type: "button" }, "Back");
+			const headNode = el("screen-head", null, backNode, el("header-body"), el("header-side", null, openerNode)), bodyNode = el("screen-body", null, el("p", null, "Lamps")), lineNode = planeNode.querySelector("net-line");
+			screenNode.replaceChildren(headNode, bodyNode);
+			isPaneOpen && testPlane.openContext();
+			endMotion();
+			const boxOf = (partNode) => partNode.getBoundingClientRect(), headBefore = boxOf(headNode).top, bodyBefore = boxOf(bodyNode).bottom;
+			testPlane.showConnection("offline");
+			endMotion();
+			const [lineBox, headBox, bodyBox, retryBox] = [lineNode, headNode, bodyNode, lineNode.querySelector("button")].map(boxOf), isOnTop = (partNode) => { const partBox = boxOf(partNode), foundNode = document.elementFromPoint((partBox.left + partBox.right) / 2, (partBox.top + partBox.bottom) / 2); return foundNode === partNode || partNode.contains(foundNode); };
+			assertEqual([backNode, openerNode, lineNode.querySelector("button")].map(isOnTop), [true, true, true], `${caseName}: Back, the menu and Retry can be pressed`);
+			assertEqual([headBox.top === headBefore && Math.abs(lineBox.bottom - boxOf(planeNode).bottom) <= 1, boxOf(screenNode).bottom <= lineBox.top + 1 && bodyBox.bottom <= lineBox.top + 1, retryBox.height >= 30, lineNode.scrollHeight <= lineNode.offsetHeight], [true, true, true, true], `${caseName}: it stands at the foot, ${lineBox.top} to ${lineBox.bottom}, and the head stays, the body ends at ${bodyBox.bottom}`);
+			isPaneOpen && assertEqual(isOnTop(testPlane.context.querySelector(".entry")), true, `${caseName}: the pane beside it is not covered`);
+			testPlane.showConnection("member");
+			assertEqual(boxOf(bodyNode).bottom, bodyBefore, `${caseName}: the page goes back to its place`);
+			planeNode.remove();
+		}
+	},
+
 	"a pane that lies over the page dims it, blocks it, and leaves it its place"() {
 		const { planeNode, testPlane, screenNode, shadeNode } = drawPlane("always", 1000), planeBox = planeNode.getBoundingClientRect();
 		const placesNow = () => { endMotion(); const paneBox = testPlane.context.getBoundingClientRect(), screenStyle = getComputedStyle(screenNode); return [testPlane.isContextOver, testPlane.context.checkVisibility({ visibilityProperty: true }), Math.round(planeBox.right - paneBox.right), nodeAt(planeNode, .1), screenNode.inert, screenStyle.paddingLeft, screenStyle.paddingRight]; };
@@ -67,6 +87,28 @@ const testCases = {
 		assertEqual([pressKey(document.activeElement, "Escape").defaultPrevented, testPlane.isContextOver, document.activeElement === openerNode, heardCommands], [true, false, true, []], "by the key");
 		pressKey(openerNode, "Escape");
 		assertEqual(heardCommands, ["click-button-close"], "the next Escape is the page's");
+	},
+
+	/** Motion is turned on in the stylesheet itself, since the machine may ask for less. No frame is drawn here, so a move stands at its start. */
+	"with motion the pane takes the focus as it opens, also while it still closes, and Escape closes it"() {
+		const motionRules = [...document.styleSheets[0].cssRules].filter((layerRule) => layerRule.name === "mlt.motion").flatMap((layerRule) => [...layerRule.cssRules]).filter((mediaRule) => mediaRule.media?.mediaText === "(prefers-reduced-motion: no-preference)");
+		motionRules.forEach((mediaRule) => { mediaRule.media.mediaText = "all"; });
+		try {
+			for (const contextOver of ["always", "narrow"]) {
+				const { testPlane, openerNode, shadeNode } = drawPlane(contextOver), isSeen = (seenNode) => seenNode.checkVisibility({ visibilityProperty: true });
+				openerNode.focus();
+				for (const openingName of ["closed", "still closing"]) {
+					testPlane.openContext();
+					assertEqual([testPlane.context.getAnimations().length > 0, testPlane.context.contains(document.activeElement), isSeen(shadeNode)], [true, true, true], `${contextOver}, opened when ${openingName}: it moves, has the focus, and the cover is there`);
+					pressKey(document.activeElement, "Escape");
+					assertEqual([testPlane.isContextOver, document.activeElement === openerNode, isSeen(testPlane.context)], [false, true, true], `${contextOver}, Escape when ${openingName}: the focus is back, and the pane is seen until it is gone`);
+				}
+				endMotion();
+				assertEqual([isSeen(testPlane.context), isSeen(shadeNode)], [false, false], `${contextOver}, at the end`);
+			}
+		} finally {
+			motionRules.forEach((mediaRule) => { mediaRule.media.mediaText = "(prefers-reduced-motion: no-preference)"; });
+		}
 	},
 
 	"in a narrow place it lies over the page, and in a wide one it stands beside it, also when the window turns"() {

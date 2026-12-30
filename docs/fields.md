@@ -144,17 +144,38 @@ new Form({ id: "task", fields: [
 	{ name: "teams", kind: "several", label: "Teams", isRemote: true, collection: "groups" }
 ] }, {
 	send,
-	find: ({ collection }, findText) => transport.ask("find", { collection, text: findText }).then(({ arguments: found }) => found)
+	find: ({ collection }, findText, { from }) => transport.ask("find", { collection, text: findText, from }).then(({ arguments: found }) => found),
+	findChosen: ({ collection }, chosenIds) => transport.ask("find", { collection, ids: chosenIds }).then(({ arguments: found }) => found.rows)
 });
 ```
 
 - `find(fieldData, findText)` gives a promise of the options, or of `{ rows, hasMore }`. The service decides what fits, and all it gives is shown in its order.
-- It is asked from three letters on, once the typing rests. An answer to words that have changed since, or to a field that was left, is dropped.
-- `options` names what is chosen already, so the person reads a name. A chosen `id` with no name among them is shown as the `id`, and is kept.
+- It is asked from three letters on, once the typing rests. With `isPaged` it is asked from the start, see below. An answer to words that have changed since, or to a field that was left, is dropped.
+- `options` names what is chosen already, so the person reads a name. A chosen `id` with no name among them is shown as the `id`, and is kept. With `findChosen` it gets its name, see below.
 - The value of `several` is in the order the options were taken.
 - A failure stands under the input by its message, with a button that asks again.
 - An option found here brings no `fields` of its own.
 - The words are those of `search-none` with the classes `few`, `busy` and `more`.
+
+### One of a list that the service gives in pages
+
+For contacts, products or projects, where a person may look through the list and not only search it:
+
+```js
+{ name: "project", kind: "record", collection: "projects", label: "Project", isRemote: true, isPaged: true, value: "p7", required: true }
+```
+
+- The list opens with the first page, and typing narrows it from the first letter on.
+- `find` answers `{ rows, hasMore }`. With `hasMore` a button "More" stands under the list. A press asks again with the same words, and `from` is how many rows were read. The next page comes below, and the arrow keys go on at its first row.
+- A row that comes twice is shown once. A failure keeps the rows that were read, and its button asks for that page again.
+- `several` takes from the pages too, and the list stays where it is.
+
+### The name of a chosen one
+
+- A form often starts with an `id` alone. `findChosen(fieldData, chosenIds)` gives a promise of the options of those, and each gets its name. It is asked once for a field, and never for an `id` that `options` names.
+- **An `id` that the answer leaves out is refused.** The field says at once that it is not there any more, and the form is not sent with it. The `id` stays in sight until the person chooses another one or clears the field. The word is that of `form-error.gone`.
+- A failure is no refusal. Its message stands under the input with a button that asks again, and the `id` stays the value.
+- Where many rows of a list each hold such a field, send the names as `options`: each field asks for itself.
 
 ## Options in a table
 

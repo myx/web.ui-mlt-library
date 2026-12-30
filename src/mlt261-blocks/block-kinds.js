@@ -1,9 +1,11 @@
 // The kinds of block a result is made of. Each function gets the block, its path and the tools of the application, and gives an element.
 
 import { copyNode } from "../mlt261/copy.js";
+import { ItemCalendar } from "../mlt261/item-calendar.js";
 import { itemNode, stepNode } from "../mlt261/items.js";
 import { el, raiseState } from "../mlt261/markup.js";
 import { PartFinder } from "../mlt261/part-finder.js";
+import { shapeNode } from "../mlt261/shape.js";
 import { linkNode, valueNode } from "../mlt261/values.js";
 import { dayBarsNodes } from "./day-bars.js";
 import { markdownNodes } from "./markdown.js";
@@ -196,6 +198,7 @@ export const BLOCK_KINDS = {
 			if (!openedPage.isRead) {
 				openedPage.isRead = true;
 				openedPage.pageNode.setAttribute("aria-busy", "true");
+				openedPage.pageNode.replaceChildren(shapeNode("text"));
 				try {
 					openedPage.pageNode.replaceChildren(...(await blockTools.readBlocks(openedPage.pageData.address, openedPage.pageData.values ?? {})).filter(Boolean));
 				} catch (readError) {
@@ -267,6 +270,21 @@ export const BLOCK_KINDS = {
 			settingData.hint && el("small", null, settingData.hint),
 			settingData.menu && itemsNode(settingData.menu.filter((menuItem) => isChanged || !menuItem.isReset), `${blockPath}/${settingIndex}`, blockTools));
 	})),
+
+	/** Its `entries`, or those of an `address`, which is asked for each span. A press raises the command that the application names, whatever an answer says. */
+	calendar(blockData, blockPath, blockTools) {
+		if (blockData.address && !blockTools.readEntries) {
+			return null;
+		}
+		const hostNode = el("block-calendar", { "mlt-input": blockTools.entriesCommand }), itemCalendar = new ItemCalendar(hostNode, {
+			label: blockData.label, zone: blockData.zone, view: blockData.view,
+			readEntries: async (askedSpan) => (blockData.address ? await blockTools.readEntries(blockData.address, { ...blockData.values, ...askedSpan }) : blockData.entries).map((entryData) => ({ ...entryData, command: blockTools.entryCommand, argument: entryData.argument ?? entryData.id })),
+			menuNode: (entryData) => entryData.menu?.length ? blockTools.menuNode(`${blockPath}/${entryData.id}`, entryData) : null
+		});
+		hostNode.mltInput = () => { itemCalendar.refresh(); };
+		itemCalendar.open({ day: blockData.day });
+		return hostNode;
+	},
 
 	"day-bars": dayBarsNodes,
 

@@ -113,9 +113,9 @@ const SAMPLES = [
 	["A table of records, with two picked and one marked", () => {
 		const hostNode = el("div", { style: { padding: "1em" } }), recordTable = new RecordTable(hostNode, {
 			label: "Lamp log", order: { by: "at", isDown: true }, readPage: () => new Promise(() => {}), menuNode: () => buttonNode("menu"), actNodes: () => [buttonNode("remove", "remove", { look: "command" })],
-			columns: [{ name: "at", kind: "day", label: "Day", canSort: true }, { name: "who", label: "Who", canSort: true, canFilter: true }, { name: "state", kind: "choice", label: "State", options: [{ id: "on", name: "Lit" }, { id: "off", name: "Dark" }], canFilter: true }, { name: "hours", kind: "number", label: "Hours", canSort: true }]
+			columns: [{ name: "at", kind: "day", label: "Day", canSort: true }, { name: "who", label: "Who", canSort: true, canFilter: true }, { name: "state", kind: "choice", label: "State", options: [{ id: "on", name: "Lit" }, { id: "off", name: "Dark" }], canFilter: true }, { name: "hours", kind: "number", label: "Hours", canSort: true }, { name: "week", kind: "line", label: "By day", measure: { kind: "number" }, canSort: true }]
 		});
-		recordTable.show([["a", "2026-05-06", "Bert", "on", 4], ["b", "2026-05-05", "Ada", "off", 12.5], ["c", "2026-05-04", "Zoe", "on", 9], ["d", "2026-05-03", "Eve", "off", 7]].map(([rowId, dayText, personName, stateId, hourCount]) => ({ id: rowId, cells: { at: dayText, who: personName, state: stateId, hours: hourCount }, isMarked: rowId === "c", command: "open" })), { hasMore: true, total: 340 });
+		recordTable.show([["a", "2026-05-06", "Bert", "on", 4, [1, 3, 2, 6, 5, 8, 4]], ["b", "2026-05-05", "Ada", "off", 12.5, [9, 7, null, null, 4, 10, 12.5]], ["c", "2026-05-04", "Zoe", "on", 9, [9]], ["d", "2026-05-03", "Eve", "off", 7, []]].map(([rowId, dayText, personName, stateId, hourCount, dayAmounts]) => ({ id: rowId, cells: { at: dayText, who: personName, state: stateId, hours: hourCount, week: dayAmounts.map((dayAmount, dayIndex) => ({ moment: `2026-05-0${dayIndex + 1}`, value: dayAmount })) }, isMarked: rowId === "c", command: "open" })), { hasMore: true, total: 340 });
 		[...hostNode.querySelectorAll(".row-pick > input")].slice(0, 2).forEach((pickBox) => { pickBox.checked = true; pickBox.dispatchEvent(new Event("change")); });
 		return screenNode("", hostNode);
 	}],

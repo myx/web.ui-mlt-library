@@ -204,7 +204,7 @@ const testCases = {
 		assertEqual(["guest", "offline", "connecting", "member"].map(isShown).join(), "false,true,true,false", "over a screen of the application");
 		assertEqual(getComputedStyle(lineNode.querySelector("span"), "::after").content.length > 8, true, "its words");
 		testPlane.showConnection("offline").element.append(el("screen-head"));
-		assertEqual(lineNode.offsetHeight <= testPlane.element.lastElementChild.offsetHeight, true, "it covers the head alone");
+		assertEqual(lineNode.offsetHeight <= testPlane.element.lastElementChild.offsetHeight, true, "it is no higher than a head");
 		const raisedCommands = [];
 		testPlane.onCommand(({ detail: commandDetail }) => raisedCommands.push(commandDetail.command));
 		isShown("offline");
@@ -239,7 +239,7 @@ const testCases = {
 			assertEqual(commandNodes[0].textContent, "It is broken", `${placeName}: why it is refused`);
 			assertEqual(commandNodes[0].querySelector("menu-refusal").getClientRects().length, placeNode === headNode ? 0 : 1, `${placeName}: where the reason is shown`);
 		}
-		assertEqual(headNode.firstElementChild.title, "It is broken", "in a head by the pointer");
+		assertEqual(headNode.firstElementChild.dataset.hint, "It is broken", "in a head as a hint");
 		addCommands({ "dim-lamp": { kinds: ["room"] } });
 		assertEqual(entryIds({ kind: "lamp" }), "light-lamp,break-lamp", "a later declaration takes the place");
 		assertThrows(() => addCommands({ "lose-lamp": {} }), /'lose-lamp'.*kinds/, "one that fits nothing");
@@ -1110,7 +1110,7 @@ const testCases = {
 		const blobAddress = URL.createObjectURL(new Blob(["x"], { type: "image/png" }));
 		try {
 			for (const imageAddress of ["https://127.0.0.1:9/x.png", "HTTPS://127.0.0.1:9/x.png", "data:image/png;base64,iVBORw0KGgo=", "data:image/gif,x", blobAddress]) {
-				const [namedNode, bareNode] = [valueNode({ address: imageAddress, text: "A <b>" }, { kind: "image" }), valueNode(imageAddress, { kind: "image" })];
+				const [namedNode, bareNode] = [valueNode({ address: imageAddress, text: "A <b>" }, { kind: "image" }), valueNode(imageAddress, { kind: "image" })].map((pictureButton) => pictureButton.firstElementChild);
 				assertEqual(["alt", "loading", "decoding", "referrerpolicy", "src"].map((attributeName) => namedNode.getAttribute?.(attributeName)).join(" "), `A <b> lazy async no-referrer ${imageAddress}`, `the image of ${imageAddress}`);
 				assertEqual(`${bareNode.localName} ${bareNode.getAttribute?.("alt")}`, "img ", `an address alone, ${imageAddress}`);
 			}
@@ -1424,6 +1424,7 @@ const testCases = {
 		}
 	},
 
+	/** `visibility` waits only as the pane closes: one that is hidden while it opens takes no focus. */
 	async "styles: the context pane opens in 165ms and closes in 225ms"() {
 		const layoutLink = await addLayout();
 		try {
@@ -1431,7 +1432,7 @@ const testCases = {
 			for (const [paneClass, paneTime, paneEasing] of [["", 225, "ease-in"], ["-lt-open", 165, "ease-out"]]) {
 				const screenNode = el("screen"), contextNode = el("context-screen", { class: paneClass });
 				el("plane", null, contextNode, screenNode);
-				for (const [testedNode, ...movedNames] of [[screenNode, "padding-inline"], [contextNode, "inline-size", "transform", "visibility"]]) {
+				for (const [testedNode, ...movedNames] of [[screenNode, "padding-inline"], [contextNode, "inline-size", "transform", ...paneClass ? [] : ["visibility"]]]) {
 					const easedStyle = givenStyle(wantedRules, testedNode, "transitionDuration");
 					assertEqual([easedStyle?.transitionProperty, milliSeconds(easedStyle?.transitionDuration), easedStyle?.transitionTimingFunction].join(), [movedNames.join(", "), movedNames.map(() => paneTime), movedNames.map(() => paneEasing).join(", ")].join(), `${testedNode.localName}, pane "${paneClass}"`);
 				}
@@ -1692,6 +1693,24 @@ const testCases = {
 		const { hostNode, key } = createMenu([{ id: "m", icon: "disk", blocks: [[{ id: "drop", isAsking: true }, { id: "show" }]] }]);
 		assertEqual(hostNode.querySelector("menu-head > button").dataset.icon, "disk", "the icon of the head");
 		assertEqual([key("m/drop"), key("m/show")].map((entryNode) => `${entryNode.getAttribute("aria-haspopup")}:${entryNode.querySelector("menu-asks")?.textContent}`).join(), "dialog:…,null:undefined", "what asks and what does not");
+	},
+
+	async "menu: the dots of an entry that asks stand right after the last letter, also where the word wraps"() {
+		const layoutLink = await addLayout(), wordStyle = document.head.appendChild(el("style", null, ".menu-pair::after { content: \"Join another device to the house\"; } menu-block button { gap: .3em; }"));
+		try {
+			const { hostNode, key } = createMenu([{ id: "m", blocks: [[{ id: "pair", isAsking: true }, { id: "named", label: "Join another device to the house", isAsking: true, value: "2" }, { id: "short", label: "Join", isAsking: true }]] }]);
+			hostNode.style.inlineSize = "170px";
+			for (const entryId of ["pair", "named", "short"]) {
+				const entryNode = key(`m/${entryId}`), dotsNode = entryNode.querySelector("menu-asks"), wordRange = document.createRange();
+				entryId === "pair" ? wordRange.selectNode(dotsNode.previousSibling ?? entryNode) : wordRange.selectNode(entryNode.querySelector("menu-label").firstChild);
+				const wordBoxes = [...(entryId === "pair" ? dotsNode.previousSibling ?? entryNode : wordRange).getClientRects()], lastBox = wordBoxes.at(-1), dotsBox = dotsNode.getBoundingClientRect();
+				assertEqual([wordBoxes.length > 1, Math.abs(dotsBox.left - lastBox.right) < 1.5, Math.abs(dotsBox.bottom - lastBox.bottom) < 1.5, entryNode.getBoundingClientRect().right >= dotsBox.right].join(), [entryId !== "short", true, true, true].join(), `${entryId}: the word ends at ${lastBox.right}, the dots begin at ${dotsBox.left}`);
+			}
+			assertEqual(getComputedStyle(key("m/pair"), "::after").display, "none", "the word stands there once");
+		} finally {
+			layoutLink.remove();
+			wordStyle.remove();
+		}
 	},
 
 	"menu: an entry that cannot be used now says why, and raises nothing"() {

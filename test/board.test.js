@@ -1,6 +1,6 @@
 // Runs in board.html. A test passes when its function returns, and fails when it throws.
 
-import * as mlt from "../src/mlt261/index.js";
+const mlt = await import(`${new URLSearchParams(location.search).get("library") ?? "../src"}/mlt261/index.js`);
 
 const { el } = mlt, testReport = document.getElementById("testReport"), testStage = document.getElementById("testStage");
 let failedCount = 0;
@@ -99,6 +99,100 @@ const testCases = {
 	"a problem with a name alone has no empty places, and a level nobody knows is a warning"() {
 		const rowNode = testStage.appendChild(mlt.problemNode({ name: "Dark", level: "odd" }));
 		assertEqual([rowNode.dataset.level, rowNode.querySelectorAll("problem-cause, problem-next, problem-acts, time, button").length, rowNode.querySelector("b").textContent], ["warn", 0, "Dark"], "the row");
+	},
+
+	"an empty place says what comes there and offers the first step, and is gone while the list has a row"() {
+		const placeNode = mlt.emptyNode({ icon: "calendar", name: "No lamps yet", text: "A lamp shows here once it is added." }, mlt.buttonNode("add", "add-lamp", { argument: "hall" }));
+		const listNode = testStage.appendChild(el("index-list", { "data-none": "" }, el("index-header", null, "Lamps"), placeNode)), isSeen = () => placeNode.checkVisibility();
+		assertEqual([placeNode.localName, placeNode.dataset.i, placeNode.querySelector("b").textContent, placeNode.querySelector("empty-text").textContent, placeNode.querySelector("button").getAttribute("mlt-click"), placeNode.querySelector("button").dataset.arg], ["empty-place", "calendar", "No lamps yet", "A lamp shows here once it is added.", "add-lamp", "hall"], "its words and its step");
+		const [placeBox, listBox] = [placeNode, listNode].map((boxNode) => boxNode.getBoundingClientRect());
+		assertEqual([isSeen(), getComputedStyle(listNode, "::after").content, Math.abs(placeBox.left + placeBox.right - listBox.left - listBox.right) < 2], [true, "none", true], "in a list with nothing but its head, in the middle of it, and the list says nothing beside it");
+		const showLamps = (lampList) => { mlt.syncList(listNode, lampList, { build: ({ name }) => mlt.itemNode({ icon: "lamp", name, command: "open" }) }); listNode.getAnimations({ subtree: true }).forEach((nodeAnimation) => nodeAnimation.finish()); };
+		showLamps([{ id: "hall", name: "Hall" }]);
+		assertEqual(isSeen(), false, "with a row");
+		listNode.querySelectorAll(".tile").forEach((rowNode) => rowNode.remove());
+		assertEqual([isSeen(), listNode.contains(placeNode)], [true, true], "with none again");
+		const plainNode = testStage.appendChild(mlt.emptyNode({ name: "Nothing" }));
+		assertEqual([plainNode.children.length, plainNode.dataset.i], [1, undefined], "with a name alone it has no empty parts");
+	},
+
+	async "the shape of what is still read keeps its room at once, shows after a moment, and says so to a reader once"() {
+		const listNode = testStage.appendChild(el("index-list", { style: { "inline-size": "400px" } }, el("index-header", null, "Lamps"), mlt.shapeNode("items", { count: 4 }))), shapeNode = listNode.lastElementChild, isSeen = () => shapeNode.checkVisibility({ visibilityProperty: true });
+		const roomBefore = shapeNode.getBoundingClientRect().height;
+		assertEqual([shapeNode.localName, shapeNode.dataset.shape, shapeNode.getAttribute("role"), shapeNode.querySelectorAll("wait-part").length, shapeNode.querySelector("wait-word"), isSeen(), roomBefore > 100], ["wait-shape", "items", "status", 4, null, false, true], "at once");
+		await new Promise((longWait) => setTimeout(longWait, 150));
+		assertEqual(isSeen(), false, "a quick answer comes before it");
+		await new Promise((longWait) => setTimeout(longWait, 300));
+		assertEqual([isSeen(), shapeNode.getBoundingClientRect().height === roomBefore, getComputedStyle(shapeNode.querySelector("wait-word"), "::after").content], [true, true, '"Loading…"'], "after a moment, and nothing has moved");
+		mlt.syncList(listNode, [{ id: "hall" }], { build: () => mlt.itemNode({ icon: "lamp", name: "Hall", command: "open" }) });
+		assertEqual(shapeNode.checkVisibility(), false, "a row takes its place in a list");
+	},
+
+	"each shape has its own parts, and one that nobody knows is a text"() {
+		const partsOf = (...shapeWords) => { const shapeNode = testStage.appendChild(mlt.shapeNode(...shapeWords)); return [shapeNode.dataset.shape, shapeNode.querySelectorAll("wait-part").length, new Set([...shapeNode.querySelectorAll("wait-part")].map((partNode) => Math.round(partNode.getBoundingClientRect().top))).size]; };
+		testStage.style.inlineSize = "600px";
+		assertEqual([partsOf("table", { count: 4, columns: 3 }), partsOf("table"), partsOf("figures", { count: 2 }), partsOf("text"), partsOf("odd")], [["table", 12, 4], ["table", 9, 3], ["figures", 2, 1], ["text", 3, 3], ["text", 3, 3]], "the parts and their rows");
+		testStage.style.inlineSize = "";
+	},
+
+	async "a picture opens large by a press, over a box that stays, and gives the focus back"() {
+		const pageTemplates = new mlt.TemplateSet();
+		pageTemplates.adopt(new DOMParser().parseFromString(await (await fetch("../src/mlt261/mlt-templates.html")).text(), "text/html"));
+		const widePicture = el("canvas", { width: 1000, height: 10 }).toDataURL(), raisedCommands = [];
+		const planeNode = testStage.appendChild(el("plane", { style: { "inline-size": "300px" } })), testPlane = new mlt.Plane(planeNode, { templates: pageTemplates }).onCommand(({ detail: { command: commandName } }) => raisedCommands.push(commandName));
+		const boxScreen = testPlane.enter(new mlt.ScreenModal(pageTemplates)), typedNode = boxScreen.body.appendChild(el("input", { value: "typed" }));
+		boxScreen.body.append(mlt.valueNode({ address: widePicture, text: "A lamp" }, { kind: "image" }), mlt.valueNode(widePicture, { kind: "image" }));
+		const [namedButton, plainButton] = boxScreen.body.querySelectorAll(".picture-open"), openBox = () => document.querySelector("dialog.picture-box");
+		assertEqual(namedButton.offsetWidth <= 300, true, "the button keeps to its place");
+		namedButton.click();
+		const largeNode = openBox().querySelector("img");
+		await largeNode.decode();
+		assertEqual([openBox().open, openBox().ariaLabel, openBox().querySelector("picture-text").textContent, largeNode.src === widePicture, largeNode.referrerPolicy, largeNode.offsetWidth > namedButton.offsetWidth, largeNode.offsetWidth <= innerWidth].join(), "true,A lamp,A lamp,true,no-referrer,true,true", "it is large, with its name, and inside the window");
+		assertEqual([document.activeElement === openBox().querySelector(".button-close"), testPlane.view === boxScreen, typedNode.value].join(), "true,true,typed", "the box under it stays");
+		const largeBox = openBox().getBoundingClientRect(), closeStyle = getComputedStyle(openBox().querySelector(".button-close"));
+		assertEqual([Math.abs(largeBox.left + largeBox.right - innerWidth) < 20, Math.abs(largeBox.top + largeBox.bottom - innerHeight) < 20, closeStyle.display].join(), "true,true,flex", "in the middle of the window, and its button has a picture beside the word");
+		largeNode.click();
+		assertEqual(openBox()?.open, true, "a press on the picture keeps it");
+		openBox().querySelector(".button-close").click();
+		await new Promise((closeDone) => setTimeout(closeDone, 50));
+		assertEqual([openBox(), document.activeElement === namedButton, raisedCommands.length].join(), ",true,0", "closed by its button");
+		plainButton.click();
+		assertEqual([openBox().ariaLabel, openBox().querySelector("picture-text")].join(), ",", "without a name it has no empty line");
+		openBox().click();
+		await new Promise((closeDone) => setTimeout(closeDone, 50));
+		assertEqual([openBox(), document.activeElement === plainButton].join(), ",true", "closed by a press beside it");
+		testPlane.destroy();
+	},
+
+	"a picture that opens large says so to a reader, and takes no room for it"() {
+		const pictureButton = testStage.appendChild(mlt.pictureNode(el("canvas", { width: 40, height: 20 }).toDataURL(), "A lamp")), wordStyle = getComputedStyle(pictureButton, "::after");
+		assertEqual([wordStyle.content, wordStyle.position, wordStyle.inlineSize, mlt.pictureNode("http://example.org/a.png")], ['"Show large"', "absolute", "1px", null], "its word, and none for an address that is not loaded");
+	},
+
+	"a path line has a step to each place above, and the place one is at is no step"() {
+		const pathNode = testStage.appendChild(mlt.pathNode("Where you are", [{ name: "Houses", icon: "group", command: "open-houses" }, { name: "Hall", command: "open-house", argument: "h1" }, { name: "Lamp <b>", command: "open-lamp", argument: "l1" }]));
+		const placeNode = pathNode.querySelector("[aria-current]");
+		assertEqual([pathNode.localName, pathNode.ariaLabel, pathNode.querySelectorAll("ol > li").length], ["nav", "Where you are", 3], "a reader hears a list with its name");
+		assertEqual([...pathNode.querySelectorAll("button")].map((stepButton) => [stepButton.type, stepButton.textContent, stepButton.dataset.i ?? null, stepButton.getAttribute("mlt-click"), stepButton.dataset.arg ?? null]), [["button", "Houses", "group", "open-houses", null], ["button", "Hall", null, "open-house", "h1"]], "the steps");
+		assertEqual([placeNode.localName, placeNode.getAttribute("aria-current"), placeNode.textContent, placeNode.hasAttribute("mlt-click")], ["b", "page", "Lamp <b>", false], "the place itself");
+	},
+
+	"a path line stands in one row, and in a narrow place it goes on in the next and hides nothing"() {
+		const longSteps = ["The houses of the northern garden", "Hall", "Ground floor", "w".repeat(80)].map((placeName) => ({ name: placeName, command: "open" })), stageNode = testStage.appendChild(el("div")), rowsOf = (stageWidth, pathSteps) => {
+			stageNode.style.inlineSize = stageWidth;
+			stageNode.replaceChildren(mlt.pathNode("Path", pathSteps));
+			return [new Set([...stageNode.querySelectorAll("li")].map((stepNode) => Math.round(stepNode.getBoundingClientRect().top))).size > 1, stageNode.scrollWidth <= stageNode.clientWidth];
+		};
+		assertEqual([rowsOf("900px", longSteps.slice(0, 3)), rowsOf("300px", longSteps)], [[false, true], [true, true]], "more than one row, and nothing over the side");
+		assertEqual([...stageNode.querySelectorAll("button")].map((stepButton) => stepButton.offsetHeight >= 2.4 * parseFloat(getComputedStyle(stepButton).fontSize) - 1), [true, true, true], "high enough for a finger beside others");
+		assertEqual([...stageNode.querySelectorAll("li")].map((stepNode) => getComputedStyle(stepNode, "::after").content !== "none"), [true, true, true, false], "a mark after each step, so no row begins with one");
+	},
+
+	"in a panel the state has the word, and the shape is not said beside it"() {
+		const panelNode = testStage.appendChild(mlt.panelNode({ id: "p1", title: "Lamps", state: "loading" }, mlt.shapeNode("figures", { count: 1 })));
+		assertEqual([panelNode.querySelector("panel-body > wait-shape").getAttribute("role"), panelNode.querySelector("panel-state").className], ["status", "panel-loading"], "both are there");
+		panelNode.querySelector("wait-shape").append(el("wait-word"));
+		assertEqual(getComputedStyle(panelNode.querySelector("wait-word")).display, "none", "the word of the shape");
 	},
 
 	"an output that runs can be stopped from its bar, and one that has ended cannot"() {
