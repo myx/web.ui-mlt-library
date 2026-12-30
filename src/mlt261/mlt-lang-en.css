@@ -97,6 +97,12 @@
 	.state[data-state="check-warning"]::after { content: "Warning"; }
 	.state[data-state="check-failed"]::after { content: "Failed"; }
 	.state[data-state="check-unknown"]::after { content: "Unknown"; }
+	.figure-change[data-change="better"] > i::after { content: "better"; }
+	.figure-change[data-change="worse"] > i::after { content: "worse"; }
+	.figure-change[data-change="more"] > i::after { content: "more"; }
+	.figure-change[data-change="less"] > i::after { content: "less"; }
+	.figure-change[data-change="same"] > i::after { content: "unchanged"; }
+	.figure-points::after { content: "points"; }
 	.gauge-limit::before { content: "of "; }
 	.gauge-limit.named::before { content: "Limit: "; }
 	.gauge-from[data-state="check-warning"]::before { content: "High from "; }

@@ -491,6 +491,41 @@ const testCases = {
 		assertEqual(partsNow(), [1, 0, 1], "and a good value again");
 	},
 
+	"a figure has a small line of its last time, with its gaps"() {
+		const pathOf = (lastValues) => drawBlock({ kind: "figures", items: [{ name: "Runs", value: 4, lastValues }] }).querySelector("dd.figure-line path")?.getAttribute("d");
+		assertEqual(pathOf([0, 10, null, 5]), "M0 22h0L33.3333 2M100 12h0", "from the least to the greatest, and a gap is no zero");
+		assertEqual([pathOf([3, 3]), pathOf([null, null]), pathOf([]), pathOf(undefined), pathOf([7])], ["M0 12h0L100 12", undefined, undefined, undefined, undefined], "a level one in the middle, and none of less than two");
+		const lineNode = drawBlock({ kind: "figures", items: [{ name: "Runs", value: 4, lastValues: [1, 2] }] }).querySelector("dd.figure-line svg");
+		assertEqual([lineNode.getAttribute("aria-hidden"), lineNode.querySelectorAll(".figure-now").length], ["true", 1], "the figure says it in words, and now is marked");
+	},
+
+	"the change of a figure says by its own record whether more is good"() {
+		const changeOf = (figureData) => { const changeNode = drawBlock({ kind: "figures", items: [{ name: "Runs", ...figureData }] }).querySelector("dd.figure-change"); return changeNode && [changeNode.dataset.change, changeNode.querySelector("span")?.textContent ?? "", ...[...changeNode.querySelectorAll(".figure-points, i")].map((wordNode) => getComputedStyle(wordNode, "::after").content)].join("|"); };
+		assertEqual([changeOf({ value: 112, compareWith: { value: 100 }, moreIs: "good" }), changeOf({ value: 112, compareWith: { value: 100 }, moreIs: "bad" }), changeOf({ value: 80, compareWith: { value: 100 }, moreIs: "bad" }), changeOf({ value: 80, compareWith: { value: 100 } })],
+			['better|+12%|"better"', 'worse|+12%|"worse"', 'better|-20%|"better"', 'less|-20%|"less"'], "the meaning follows the record, and with none it has none");
+		assertEqual([changeOf({ value: 100, compareWith: { value: 100 }, moreIs: "good" }), changeOf({ value: 1500, kind: "bytes", compareWith: { value: 0 } }), changeOf({ value: 12.5, kind: "percent", compareWith: { value: 10 }, moreIs: "bad" })], ['same||"unchanged"', 'more|+1.5 kB|"more"', 'worse|+2.5|"points"|"worse"'], "no change, a change from nothing, and a change of a share");
+		assertEqual([changeOf({ value: 69.04, kind: "percent", compareWith: { value: 69 }, moreIs: "bad" }), changeOf({ value: 0.2, kind: "percent", compareWith: { value: 0.1 }, moreIs: "bad" })], ['same||"unchanged"', 'worse|+0.1|"points"|"worse"'], "a change that would be written as nothing is none");
+		assertEqual([changeOf({ value: 5 }), changeOf({ value: null, compareWith: { value: 4 } }), changeOf({ value: 5, compareWith: { value: null } }), changeOf({ value: { amount: 30, currency: "EUR" }, kind: "money", compareWith: { value: { amount: 20, currency: "EUR" } }, moreIs: "bad" })], [null, null, null, 'worse|+50%|"worse"'], "nothing is said where one is not known");
+		assertEqual(textsOf(drawBlock({ kind: "figures", items: [{ name: "Runs", value: 112, compareWith: { name: "Yesterday", value: 100 } }] }), "dd.figure-before"), ["Yesterday 100"], "the time before by its name");
+		assertEqual(textsOf(drawBlock({ kind: "figures", items: [{ name: "Runs", value: null }] }), "dd"), ["–"], "not known is no zero");
+		const rowNode = drawBlock({ kind: "figures", items: [{ name: "Load", value: 12.5, kind: "percent", lastValues: [1, 2], compareWith: { name: "Yesterday", value: 10 } }, { name: "Runs", value: 1, lastValues: [1, 2] }] });
+		rowNode.style.inlineSize = "40em";
+		const [pointsBox, wayBox, ...lineBoxes] = [rowNode.querySelector(".figure-points"), rowNode.querySelector(".figure-change > i"), ...rowNode.querySelectorAll(".figure-line")].map((partNode) => partNode.getBoundingClientRect());
+		assertEqual([wayBox.left > pointsBox.right, Math.abs(lineBoxes[0].bottom - lineBoxes[1].bottom) < 1], [true, true], "the change is one line, and the small lines of a row stand at one height");
+	},
+
+	async "newer figures stand in the same place, and the focus stays on their commands"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js"), blockOf = (firstValue, ...moreFacts) => ({ kind: "figures", items: [Object.assign({ id: "runs", name: "Runs", value: firstValue, lastValues: [1, firstValue], menu: [{ name: "Open", command: "x" }] }, ...moreFacts), { name: el("span", { "data-t": "two" }), value: 1 }] });
+		const drawnNode = drawBlock(blockOf(2)), listNode = drawnNode.querySelector("dl"), menuButton = drawnNode.querySelector("dl button");
+		menuButton?.focus();
+		updateBlock(drawnNode, blockOf(9, { state: "failed", note: "since noon" }), "0", testTools);
+		assertEqual([drawnNode.querySelector("dl") === listNode, Boolean(menuButton) && document.activeElement === menuButton, textsOf(drawnNode, "dd").slice(0, 1), listNode.firstElementChild.dataset.state, textsOf(drawnNode, ".note")], [true, true, ["9"], "failed", ["since noon"]], "moved");
+		updateBlock(drawnNode, blockOf(9), "0", testTools);
+		assertEqual([listNode.firstElementChild.dataset.state ?? null, textsOf(drawnNode, ".note")], [null, []], "and what is gone is gone");
+		updateBlock(drawnNode, { kind: "figures", items: [{ id: "other", name: "Other", value: 1 }] }, "0", testTools);
+		assertEqual([drawnNode.querySelector("dl") === listNode, textsOf(drawnNode, "dt")], [false, ["Other"]], "other figures are drawn anew");
+	},
+
 	"figures show the value, its name, its note and its state"() {
 		const drawnNode = drawBlock({ kind: "figures", items: [{ name: "Running", value: 1234, state: "running" }, { name: "Failed", value: 0, note: "since noon" }] });
 		assertEqual(textsOf(drawnNode, "dt"), ["Running", "Failed"], "names");

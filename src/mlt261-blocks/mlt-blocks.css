@@ -1188,9 +1188,10 @@
 	}
 
 	view-block[data-kind="figures"] > dl > div {
-		display: grid;
-		align-content: start;
+		display: flex;
+		flex-direction: column;
 		flex: 1 1 8em;
+		min-inline-size: 0;
 		padding: var(--lt-gap);
 		border: 1px solid;
 		border-radius: var(--lt-radius);
@@ -1202,9 +1203,47 @@
 		line-height: 1.2;
 	}
 
-	view-block[data-kind="figures"] dd.note {
+	view-block[data-kind="figures"] dd[class] {
 		order: 1;
 		font-size: .85em;
+	}
+
+	.figure-change {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.figure-change > i {
+		font-style: normal;
+	}
+
+	.figure-change > * + * {
+		margin-inline-start: .35em;
+	}
+
+	/* the lines of one row stand at one height */
+	.figure-line {
+		margin-block-start: auto;
+	}
+
+	.figure-line > svg {
+		display: block;
+		inline-size: 100%;
+		block-size: 2.6em;
+		margin-block: .4em .2em;
+		overflow: visible;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.figure-line path {
+		vector-effect: non-scaling-stroke;
+	}
+
+	.figure-line > svg > .figure-now {
+		stroke-width: 6;
 	}
 
 	/* values of now against their limits */

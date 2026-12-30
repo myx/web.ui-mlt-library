@@ -97,6 +97,12 @@
 	.state[data-state="check-warning"]::after { content: "Предупреждение"; }
 	.state[data-state="check-failed"]::after { content: "Сбой"; }
 	.state[data-state="check-unknown"]::after { content: "Неизвестно"; }
+	.figure-change[data-change="better"] > i::after { content: "лучше"; }
+	.figure-change[data-change="worse"] > i::after { content: "хуже"; }
+	.figure-change[data-change="more"] > i::after { content: "больше"; }
+	.figure-change[data-change="less"] > i::after { content: "меньше"; }
+	.figure-change[data-change="same"] > i::after { content: "без изменений"; }
+	.figure-points::after { content: "п. п."; }
 	.gauge-limit::before { content: "из "; }
 	.gauge-limit.named::before { content: "Предел: "; }
 	.gauge-from[data-state="check-warning"]::before { content: "Много от "; }

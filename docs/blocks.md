@@ -22,7 +22,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 | Call | Gives |
 |---|---|
 | `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id` |
-| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources` and `gauges` change in place, and any other content is built again |
+| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources`, `gauges` and `figures` change in place, and any other content is built again |
 | `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
 | `BLOCK_KINDS` | The function of each kind, by its name |
 | `addChartForms({ <id>: { draw, isTrend, isStacked, fits } })` | Nothing. A chart can be drawn so, see [charts.md](charts.md) |
@@ -55,7 +55,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `settings` | `items` | Settings with their source and the way back, see below |
 | `calendar` | `label`, `zone`, `view`, `day`, and `entries`, or `address` with `values` | Things at a time, such as schedules and routines, see below |
 | `steps` | `items` of `name`, `state`, `hint`, `moment`, `reason`, `parts` | Steps in their order, as `stepNode` draws them, see "Steps" in [controls.md](controls.md). `state` is `done`, `now`, `failed` or `skipped`, and any other is still to do |
-| `figures` | `items` of `name`, `value`, `note`, `state` | Single numbers, large |
+| `figures` | `items` of `name`, `value`, `note`, `state`, `lastValues`, `compareWith`, `moreIs` | Single numbers, large, with their last time and their change, see below |
 | `gauges` | `items` of `name`, `value`, `limit`, `warnFrom`, `badFrom`, and `drawAs`, `measure` | Values of now against their limits, as arcs or bars, see [gauges.md](gauges.md) |
 | `chart` | `sources`, `measure`, and `moments` or `categories` | Figures of several sources over time or by category, see [charts.md](charts.md) |
 | `chart` | `items` of `name`, `value`, `label` | One bar a name, from zero up, with its value beside it. It takes no value below zero |
@@ -166,6 +166,23 @@ blockNode({ kind: "line", label: "Hours of light", measure: { kind: "number", un
 - The line goes from the least value to the greatest, and not from zero. It shows how a measure moves. To compare amounts, use `day-bars`.
 - A `value` of `null` breaks the line there.
 - A screen reader gets the same values as a table, which is not seen.
+
+## A figure and its last time
+
+```js
+{ kind: "figures", items: [{ id: "failed", name: "Failed", value: 31, lastValues: [12, 19, null, 31], compareWith: { name: "Yesterday", value: 19 }, moreIs: "bad", menu: [{ name: "Open", command: "runs-open" }] }] }
+```
+
+| Field | What it does |
+|---|---|
+| `value` | The figure, written as its `kind` says. `null` is not known, and stands as a dash |
+| `lastValues` | Figures at even steps of time, the latest last, as a small line. `null` is a gap. With less than two known ones there is no line |
+| `compareWith` | The same figure of the time before, `{ name, value }`. The change is said in percent, for the kind `percent` in points, and from nothing as it is. With a `name` the figure of that time stands there too |
+| `moreIs` | `good` or `bad`: the change is then better or worse, by a word and by its colour. With none it is only more or less |
+| `menu` | Commands of this figure |
+
+- The small line goes from its least figure to its greatest, so it shows the course and not the size. The size stands in the number.
+- `updateBlock` puts newer figures in the same place, and the focus stays on their commands. Other figures and other commands are drawn anew. Give a figure an `id` where its name may change.
 
 ## Bars by day
 

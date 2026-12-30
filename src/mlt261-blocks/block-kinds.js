@@ -15,6 +15,7 @@ import { linkNode, valueNode } from "../mlt261/values.js";
 import { chartNodes } from "./chart-view.js";
 import { compareNodes } from "./compare.js";
 import { dayBarsNodes } from "./day-bars.js";
+import { figuresNode } from "./figures.js";
 import { gaugesNode } from "./gauges.js";
 import { markdownNodes } from "./markdown.js";
 import { timeLineNodes } from "./time-line.js";
@@ -274,8 +275,7 @@ export const BLOCK_KINDS = {
 		return innerNodes.length > 0 ? el("block-columns", { style: { "--lt-columns": blockData.columnCount ?? 2 } }, ...innerNodes) : null;
 	},
 
-	figures: (blockData) => el("dl", null, ...blockData.items.map((figureData) => el("div", { "data-state": figureData.state },
-		el("dt", null, figureData.name), el("dd", null, valueNode(figureData.value, figureData)), figureData.note && el("dd", { class: "note" }, figureData.note)))),
+	figures: (blockData, blockPath, blockTools) => figuresNode(blockData, (figureData, figureIndex) => itemsNode(figureData.menu, `${blockPath}/${figureIndex}`, blockTools)),
 
 	gauges: (blockData, blockPath, blockTools) => gaugesNode(blockData, (gaugeData, gaugeIndex) => itemsNode(gaugeData.menu, `${blockPath}/${gaugeIndex}`, blockTools)),
 
@@ -354,10 +354,13 @@ export function blockNode(blockData, blockPath, blockTools) {
 	return (commandBar || drawnContent) && el("view-block", { "data-kind": blockData.kind, "data-id": blockData.id }, blockData.title ? el("h2", null, blockData.title, helpButton) : helpButton, drawnContent, commandBar);
 }
 
-/** Draws a block that stands with newer data. A chart under the same title changes in its place, and any other content is built again. */
+/** The part of a block that takes newer data where it stands, by the kind of the block. */
+const MOVED_PARTS = { chart: "chart-body", figures: "dl", gauges: "gauge-list" };
+
+/** Draws a block that stands with newer data. Under the same title the kinds of `MOVED_PARTS` change in their place, and any other content is built again. */
 export function updateBlock(drawnBlock, blockData, blockPath, blockTools) {
-	const movedNode = [...drawnBlock.children].find(({ localName }) => localName === (blockData.kind === "gauges" ? "gauge-list" : "chart-body"));
-	if (movedNode && (blockData.kind === "gauges" || (blockData.kind === "chart" && blockData.sources)) && (drawnBlock.querySelector(":scope > h2")?.textContent ?? "") === (blockData.title ?? "") && movedNode.mltUpdate(blockData) !== false) {
+	const movedNode = [...drawnBlock.children].find(({ localName }) => localName === MOVED_PARTS[blockData.kind]);
+	if (movedNode?.mltUpdate && (blockData.kind !== "chart" || blockData.sources) && (drawnBlock.querySelector(":scope > h2")?.textContent ?? "") === (blockData.title ?? "") && movedNode.mltUpdate(blockData) !== false) {
 		return;
 	}
 	const nextBlock = blockNode(blockData, blockPath, blockTools);
