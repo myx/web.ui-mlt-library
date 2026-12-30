@@ -1040,6 +1040,9 @@ const testCases = {
 			[{ kind: "password" }, "secret", "••••••"], [{ kind: "toString" }, "a", "a"]]) {
 			assertEqual(writtenValue(shownValue, fieldData), expectedText, `${fieldData.kind} of ${JSON.stringify(shownValue)}`);
 		}
+		// a service may send one value where a list is due
+		assertEqual(["several", "list", "tags"].map((fieldKind) => el("div", null, valueNode("h", { kind: fieldKind, options: lampOptions })).textContent.trim()).join(), "Hall,Hall,h", "one value in place of a list");
+		assertEqual(valueNode(1200, { kind: "list" }), "1,200", "one number in place of a list");
 		for (const fieldKind of [undefined, "number", "moment", "flag", "choice", "several", "link", "code", "bytes", "period", "list", "password"]) {
 			assertEqual(writtenValue(null, { kind: fieldKind }), "", `no value of ${fieldKind}`);
 		}

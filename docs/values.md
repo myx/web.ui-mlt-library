@@ -30,8 +30,8 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 | `mail`, `phone` | A text | A link that writes to it or calls it. A `phone` with `isGrouped` stands in the groups of its country |
 | `map` | A record of texts | The names with their values |
 | `choice`, `record` | The `id` of an option | Its name, or the `id` where no option has it |
-| `several`, `list` | A list | The names or values, with commas |
-| `tags` | A list of short texts | Each as a mark of its own, in a `value-tags` |
+| `several`, `list` | A list. One value alone is a list of one | The names or values, with commas |
+| `tags` | A list of short texts, or one | Each as a mark of its own, in a `value-tags` |
 | `link` | An address, or `{ address, name, icon }` | A link, for `https`, `mailto`, `tel`, and `http` at the page's own origin |
 | `code` | A text | Code, with the `language` of the field as `data-language` |
 | `person`, `team` | An `id`, or `{ id, name }` | The name, in a `value-name` with `data-icon` `person` or `group`. The name is that of the option of the field, else the `name` of the value, else the text of the value |
@@ -46,7 +46,7 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 | `line` | A list of `{ moment, value }` | A small line over time with its last known amount, see [A small line](#a-small-line) |
 | `rows` | A list of records | In a block, a table by the `fields` of the field. `valueNode` draws none |
 
-Any other kind is a plain text, and so is a value that is not what its kind takes. Only `flag` and `icon` draw their element for any value. `null` is written as nothing, but for an open `flag`.
+Any other kind is a plain text, and so is a value that is not what its kind takes. `flag`, `icon`, `state`, `code`, `person` and `team` draw their element for any value. `null` is written as nothing, but for a `secret` and an open `flag`: those say in words that there is none.
 
 | Call | Gives |
 |---|---|

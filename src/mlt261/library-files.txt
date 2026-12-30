@@ -118,5 +118,5 @@ sha256-m/zR1NudrGhGvUSbV6vQ2kdL/5yuXtx3aDLrdhsPFwg= mlt261/talk.js
 sha256-AzzIRGpMJaG3X/H2JFBXX7IKjLMSbClHuOQLSpgEwJk= mlt261/templates.js
 sha256-4KZbrYicrSNoLz1oGF2GZkGETjhUvvktSBlthGqotFw= mlt261/tester.js
 sha256-xlMTCVhEZiZm1G7ijnxzz1XoVjT/lLUtQ0v+0XElr4k= mlt261/tree.js
-sha256-mxPZtBYdNRfeIuKVjSjL2TXhK52n7KNgRMGrIO++ceQ= mlt261/values.js
+sha256-BNf8r7rVg06NfXubE0lY0ZxDUTwp6WI+TiXQGlxX0h0= mlt261/values.js
 sha256-biMXqRGNiVCDrZ8BOVTBiZar9NdTEmbgeehLmWNPHNk= mlt261/ways.js
