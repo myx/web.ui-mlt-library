@@ -297,6 +297,60 @@ const testCases = {
 		assertEqual(listNode.querySelectorAll("chart-bucket").length, 3, "a list has no order to go through");
 	},
 
+	"a state stands above the figures, with its reason and the time they were counted"() {
+		for (const stateName of ["loading", "old", "cut", "failed"]) {
+			const drawnNode = drawMarks({ id: `state-${stateName}`, state: stateName, reason: "The hall is slow", countedAt: "2026-05-04T09:30:00Z" }), stateNode = drawnNode.querySelector("chart-body > chart-state");
+			assertEqual([stateNode?.firstChild.className, stateNode?.firstChild.textContent, stateNode?.querySelectorAll(".counted-at time").length, drawnNode.querySelector("chart-body > :first-child") === stateNode, drawnNode.querySelectorAll("chart-plot").length, drawnNode.querySelector("chart-note")], [`panel-${stateName}`, "The hall is slow", 1, true, 1, null], stateName);
+		}
+		assertEqual(drawMarks({ id: "state-none", state: "asleep" }).querySelector("chart-state"), null, "a state nobody knows is none");
+	},
+
+	"figures that are current say below them when they were counted, and that the role sees less"() {
+		const drawnNode = drawMarks({ id: "counted", countedAt: "2026-05-04T09:30:00Z", isLimitedByRole: true }), noteNode = drawnNode.querySelector("chart-body > chart-note");
+		assertEqual([noteNode === drawnNode.querySelector("chart-body").lastElementChild, noteNode?.querySelectorAll(".counted-at time").length, noteNode?.querySelectorAll(".limited-by-role").length], [true, 1, 1], "both in one line, last");
+		assertEqual(drawMarks({ id: "plain-figures" }).querySelector("chart-note"), null, "nothing to say, no line");
+		assertEqual(drawMarks({ id: "old-limited", state: "old", isLimitedByRole: true }).querySelectorAll("chart-note > .limited-by-role").length, 1, "the limit is said under an old answer too");
+	},
+
+	"with no figures the state fills the place of the chart"() {
+		for (const [stateName, partName] of [["loading", "wait-shape[data-shape=chart]"], ["failed", "panel-state.panel-failed"], ["refused", "panel-state.panel-refused"], ["empty", "panel-state.panel-empty"], ["old", "panel-state.panel-old"], ["cut", "panel-state.panel-cut"]]) {
+			const drawnNode = testStage.appendChild(blockNode({ kind: "chart", id: `none-${stateName}`, title: "Visits", label: "Visits", state: stateName, reason: "Ask the keeper" }, "0", {})), placeNode = drawnNode.querySelector("chart-body > chart-none");
+			assertEqual([placeNode?.querySelectorAll(partName).length, drawnNode.querySelectorAll("chart-plot, chart-state, [role=alert]").length, placeNode?.getBoundingClientRect().height > 100, drawnNode.querySelectorAll("chart-ways > button").length], [1, 0, true, 0], stateName);
+		}
+		const emptyNode = drawMarks({ id: "none-known", sources: [] });
+		assertEqual(emptyNode.querySelectorAll("chart-none > bars-none").length, 1, "figures nobody has yet stand in the same place");
+	},
+
+	"a refused chart draws no figure, even where one was sent"() {
+		const drawnNode = drawMarks({ id: "refused-sent", state: "refused" });
+		assertEqual([drawnNode.querySelectorAll("chart-plot, chart-legend").length, drawnNode.querySelectorAll("chart-none > .panel-refused").length], [0, 1], "only the refusal");
+	},
+
+	"an answer with a state alone keeps the figures before, but not under refused or empty"() {
+		const drawnNode = drawMarks({ id: "kept-figures", countedAt: "2026-05-04T09:30:00Z" }), bodyNode = drawnNode.querySelector("chart-body"), nextAnswer = (stateName) => updateBlock(drawnNode, { kind: "chart", id: "kept-figures", label: "Runs", title: "Runs", state: stateName }, "0", {});
+		nextAnswer("failed");
+		assertEqual([drawnNode.querySelector("chart-body") === bodyNode, bodyNode.querySelectorAll("chart-plot").length, bodyNode.querySelectorAll("chart-state > .panel-failed").length, bodyNode.querySelectorAll("chart-state time").length], [true, 1, 1, 1], "failed");
+		nextAnswer("loading");
+		assertEqual([bodyNode.querySelectorAll("chart-plot").length, bodyNode.getAttribute("aria-busy")], [1, "true"], "loading");
+		nextAnswer("refused");
+		assertEqual([bodyNode.querySelectorAll("chart-plot").length, bodyNode.getAttribute("aria-busy")], [0, null], "refused");
+		nextAnswer("failed");
+		assertEqual([bodyNode.querySelectorAll("chart-plot").length, bodyNode.querySelectorAll("chart-none > .panel-failed").length], [0, 1], "what was refused does not come back by itself");
+	},
+
+	"on paper the marks keep their colours, and what can be pressed is left out"() {
+		const drawnNode = drawMarks({ id: "printed" }), tableNode = drawMarks({ id: "printed-table", drawAs: "bars" }), printRules = [];
+		tableNode.querySelector("[data-way=table]").click();
+		const gatherRules = (ruleList) => [...ruleList].forEach((oneRule) => oneRule.media?.mediaText === "print" ? printRules.push(oneRule) : oneRule.styleSheet ? gatherRules(oneRule.styleSheet.cssRules) : oneRule.cssRules && gatherRules(oneRule.cssRules));
+		[...document.styleSheets].forEach(({ cssRules }) => gatherRules(cssRules));
+		const seenParts = () => [...[drawnNode.querySelector("chart-ways"), drawnNode.querySelector(".show-alone"), drawnNode.querySelector(".open-source"), tableNode.querySelector("value-copy > button")].map((partNode) => getComputedStyle(partNode).display === "none"), getComputedStyle(drawnNode.querySelector("chart-body")).webkitPrintColorAdjust === "exact"];
+		const onScreen = seenParts();
+		printRules.forEach(({ media: mediaList }) => { mediaList.mediaText = "all"; });
+		const onPaper = seenParts();
+		printRules.forEach(({ media: mediaList }) => { mediaList.mediaText = "print"; });
+		assertEqual([onScreen, onPaper], [Array(5).fill(false), Array(5).fill(true)], "on the screen, then on paper");
+	},
+
 	async "a field that is declared wrong says so in the place of the controls, and the chart stands"() {
 		const drawnNode = testStage.appendChild(blockNode(chartData({ askFields: [{ name: "timeSpan", kind: "timeSpan", options: ["a week"] }] }), "page/1", CHART_TOOLS));
 		assertEqual([/a week/.test((await partOf(drawnNode, "chart-ask [role=alert]")).textContent), drawnNode.querySelectorAll("chart-plot").length], [true, 1], "the message and the plot");

@@ -114,10 +114,11 @@ listNode.append(shapeNode("items", { count: 4 }));
 |---|---|
 | `items` | A list of items |
 | `table` | A table, with `count` rows and `columns` columns |
+| `chart` | A chart, with `count` bars, 12 where nothing is said. It takes the height of its place |
 | `figures` | A few numbers with their names |
 | `text` | Lines of a text. A name that is not here is shown so too |
 
-- `count` and `columns` are 3 where nothing is said. Take the number that the content had last time, where it is known.
+- `count` and `columns` of the others are 3 where nothing is said. Take the number that the content had last time, where it is known.
 - It keeps its room from the start and shows after a third of a second. So a quick answer shows no shape, and nothing moves when it comes.
 - An `index-list` hides it while it has a row. In any other place, put the content in its stead. Remove it too where the answer is empty, and append an `emptyNode`.
 - A screen reader hears "Loading…" once it shows. In a panel the state says it.
@@ -397,7 +398,7 @@ Panels keep their own height, and each stands right below another with the gap a
 |---|---|
 | `id`, `title` | Its ID on the board, and its name |
 | `moment` | When its content was read. The panel shows how long ago |
-| `state`, `reason` | `loading`, `old`, `failed` or `empty`, and why. With none the content is read and current. What was read before may stay under each of them |
+| `state`, `reason` | `loading`, `old`, `cut`, `failed`, `refused` or `empty`, and why. `cut` is a content that is not whole. With none the content is read and current. What was read before may stay under each of them |
 | `command`, `argument` | What a press anywhere on the panel raises. A link or a button inside it keeps its own press |
 
 - `arrangement` is `{ order, hidden }`, two lists of IDs. `onArrange` gets it anew after each change. The application keeps it, for instance in the `KeptValues` of MPA.

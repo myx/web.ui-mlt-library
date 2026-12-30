@@ -1,8 +1,10 @@
 // A chart drawn from the one shape of data: its scale, its marks of time, its legend and its table around a form. See docs/charts.md.
 
+import { stateLine } from "../mlt261/board.js";
 import { clearNode } from "../mlt261/clear.js";
 import { copyNode } from "../mlt261/copy.js";
 import { el, raiseState, replaceChildren } from "../mlt261/markup.js";
+import { shapeNode } from "../mlt261/shape.js";
 import { DAY_SHAPE, momentDate, pageLanguage, valueNode } from "../mlt261/values.js";
 import { cutGroups, groupSpan, LENGTH_SECONDS, readyBuckets } from "./chart-buckets.js";
 import { addFigures, averageFigures, chartFigures, MOST_STEPS } from "./chart-figures.js";
@@ -175,7 +177,7 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 	const measureField = { kind: "number", ...givenMeasure }, isAdded = measureField.addsUp !== "never", isCounted = sourceRows.some(({ counts }) => counts), isDifferent = !isAdded && [blockData.overallTotal, blockData.leftOut?.sources?.total, ...blockData.sources.map(({ total: givenTotal }) => givenTotal)].some((givenTotal) => givenTotal !== undefined);
 	const wholeName = isCounted ? "average" : isDifferent ? "different" : isTrend && measureField.addsUp !== "always" ? "latest" : "total", isLatest = wholeName === "latest", hasWhole = isAdded || isCounted || isDifferent, knownFigures = sourceRows.flatMap(({ figures }) => figures).filter((oneFigure) => oneFigure !== null);
 	if (knownFigures.length === 0) {
-		return { offeredWays: [], shownNodes: [el("bars-none")] };
+		return { offeredWays: [], shownNodes: [el("chart-none", null, el("bars-none"))] };
 	}
 	const hasNegative = knownFigures.some((oneFigure) => oneFigure < 0), hasPie = isAdded && !hasNegative && grandTotal > 0, isPie = isPieAsked && hasPie, hasSeveral = sourceRows.length > 1, hasBars = !isTrend || bucketRows.length <= MOST_BARS;
 	const fittingForms = addedForms.filter((formId) => CHART_FORMS[formId].fits?.({ isAdded, hasNegative, sourceCount: sourceRows.length, bucketCount: bucketRows.length }) ?? true);
@@ -667,6 +669,8 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 	] };
 }
 
+/** Under these states no figure is drawn, and none that was sent before comes back by itself. */
+const isWithheld = ({ state: answerState }) => answerState === "refused" || answerState === "empty";
 /** The parts of the record of settings that say how a chart is looked at. They need no other figures. */
 const LOOK_PARTS = ["drawAs", "isPartOfWhole", "pinnedSources"];
 /** One text for one record, whatever the order of its names. */
@@ -716,8 +720,9 @@ export function chartNodes(givenData, blockPath, blockTools) {
 		pressedWay && (pressedWay === "share" ? chooseWay(drawnNow.shownWay, !askedShare()) : chooseWay(pressedWay, askedShare()));
 	} });
 	const showDrawn = () => {
+		const { state: answerState, reason: stateReason, countedAt, isLimitedByRole, sources: sourceList = [] } = blockData, lineNode = stateLine(answerState, stateReason), hasFigures = !isWithheld(blockData) && (sourceList.length > 0 || !lineNode);
 		try {
-			drawnNow = drawnChoice(blockData, chartChoice, () => {
+			drawnNow = !hasFigures ? { offeredWays: [], shownNodes: [el("chart-none", { "data-i": { failed: "warn", refused: "key" }[answerState] }, answerState === "loading" ? shapeNode("chart") : lineNode)] } : drawnChoice(blockData, chartChoice, () => {
 				bodyNode.mltUpdate(blockData);
 				askLook();
 			}, !givenData.isFixed && blockTools.markCommand && ((askedParts) => raiseState(bodyNode, { chart: chartName, askedFor: askedNow, ...askedParts })));
@@ -725,7 +730,10 @@ export function chartNodes(givenData, blockPath, blockTools) {
 			drawnNow = { offeredWays: [], shownNodes: [el("p", { role: "alert" }, chartError.message)] };
 		}
 		const { offeredWays, canShare, isPart, shownWay, shownNodes } = drawnNow, wayNames = offeredWays.length > 1 || canShare ? [...offeredWays, "share"] : [];
-		replaceChildren(bodyNode, ...shownNodes);
+		// the time stands beside a state that puts it in doubt, else below the figures
+		const timeNode = hasFigures && countedAt && el("span", { class: "counted-at" }, valueNode(countedAt, { kind: "moment" })), limitNode = hasFigures && isLimitedByRole && el("span", { class: "limited-by-role" });
+		replaceChildren(bodyNode, hasFigures && lineNode && el("chart-state", null, lineNode, timeNode), ...shownNodes, (limitNode || (timeNode && !lineNode)) && el("chart-note", null, !lineNode && timeNode, limitNode));
+		answerState === "loading" ? bodyNode.setAttribute("aria-busy", "true") : bodyNode.removeAttribute("aria-busy");
 		// the buttons stay where the ways do, and the focus with them
 		if ([...waysNode.children].map(({ dataset }) => dataset.way).join() !== wayNames.join()) {
 			replaceChildren(waysNode, ...wayNames.map((wayName) => el("button", { type: "button", "data-way": wayName })));
@@ -748,7 +756,9 @@ export function chartNodes(givenData, blockPath, blockTools) {
 	};
 	waysNode.mltInput = ({ chart: askedPath, drawAs: askedWay = drawnNow.shownWay, isPartOfWhole: isShareAsked = askedShare() }) => askedPath === blockPath && drawnNow.offeredWays.includes(askedWay) ? chooseWay(askedWay, isShareAsked) : undefined;
 	/** Draws newer figures in the same place. What is pointed at, opened, scrolled or has the focus stays so. */
-	bodyNode.mltUpdate = (nextData) => {
+	bodyNode.mltUpdate = (sentData) => {
+		// an answer with a state alone says how it stands with the figures that are there
+		const nextData = sentData.sources ? sentData : { ...blockData, ...sentData, reason: sentData.reason, sources: isWithheld(sentData) || isWithheld(blockData) ? undefined : blockData.sources };
 		if (hasControls(nextData) !== Boolean(askNode)) {
 			return false;
 		}

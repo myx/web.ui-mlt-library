@@ -329,9 +329,9 @@ export const BLOCK_KINDS = {
 
 	line: timeLineNodes,
 
-	/** With `sources` the figures of `chartNodes`. With `items` one measure over several names, from zero up. The value stands beside each bar, so the chart is its own table. */
+	/** The figures of `chartNodes`, or their state while there are none. With `items` one measure over several names, from zero up. The value stands beside each bar, so the chart is its own table. */
 	chart(blockData, blockPath, blockTools) {
-		if (blockData.sources) {
+		if (!blockData.items) {
 			return chartNodes(blockData, blockPath, blockTools);
 		}
 		const greatestValue = Math.max(...blockData.items.map((barData) => barData.value));
@@ -375,7 +375,7 @@ const MOVED_PARTS = { chart: "chart-body", figures: "dl", gauges: "gauge-list", 
 export function updateBlock(drawnBlock, blockData, blockPath, blockTools) {
 	const movedNode = [...drawnBlock.children].find(({ localName }) => localName === MOVED_PARTS[blockData.kind]);
 	const headNode = drawnBlock.querySelector(":scope > h2"), isSameTitle = (headNode?.textContent ?? "") === (blockData.title ?? "");
-	if (movedNode?.mltUpdate && (blockData.kind !== "chart" || blockData.sources) && (isSameTitle || (blockData.kind === "chart" && headNode && blockData.title)) && movedNode.mltUpdate(blockData) !== false) {
+	if (movedNode?.mltUpdate && (blockData.kind !== "chart" || !blockData.items) && (isSameTitle || (blockData.kind === "chart" && headNode && blockData.title)) && movedNode.mltUpdate(blockData) !== false) {
 		if (!isSameTitle) {
 			(headNode.querySelector(".open-chart") ?? headNode).firstChild.data = blockData.title;
 		}

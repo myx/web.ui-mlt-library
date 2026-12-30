@@ -173,6 +173,33 @@ The block tool `markCommand` names a command, and each mark of the chart then op
 - The ways, what is hidden, the chosen stretch, the scroll of the table and the focus stay. The moment that is pointed at stays too, though it may stand at another place.
 - With another title the block is built again.
 
+## How an answer stands
+
+An answer that is not whole, not current or not there says so. All these fields may be left out.
+
+| Field | Meaning |
+|---|---|
+| `state` | One of the states below. With none the figures are read and current. A state that is not here is shown as none |
+| `reason` | Why, in the words of the service or the application |
+| `countedAt` | The moment when the figures were counted |
+| `isLimitedByRole` | `true` where the role of the person sees less than the whole |
+
+| `state` | With figures | With no figures |
+|---|---|---|
+| `loading` | Said above them | The shape of a chart |
+| `old`, `cut`, `failed` | Said above them, with `countedAt` beside it | Said in the place of the chart |
+| `refused`, `empty` | None is drawn, even where one was sent | Said in the place of the chart |
+
+- `cut` is for an answer that did not count all there is, such as one that stopped at a limit.
+- What stands in the place of the chart has the size of its plot, so nothing moves when the figures come.
+- With no state, `countedAt` and the limit of the role stand in a line below the chart.
+- A chart may be drawn before its first answer: `{ kind: "chart", id: "visits", label: "Visits", state: "loading" }`.
+- **An answer to a chart that stands may have a `state` and no `sources`.** `updateBlock` then keeps the figures from before, with the time they were counted. Under `refused` and `empty` they go, and a later state alone does not bring them back. The controls stay under all of them, so a person can ask for something else.
+
+## On paper
+
+The marks keep their colours. The ways to look, the controls and all buttons are left out, and a table stands with all its rows.
+
 ## The table
 
 - It has a row for each bucket, and a column for each of six sources and the rest, whatever is hidden.

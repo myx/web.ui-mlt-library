@@ -6,17 +6,20 @@ import { el } from "./markup.js";
 import { syncList } from "./sync-list.js";
 import { valueNode } from "./values.js";
 
-/** What is known of the content of a panel. With no state it is read and current. */
-const PANEL_STATES = new Set(["loading", "old", "failed", "empty"]);
+/** What is known of a content that was asked for. With no state it is read and current. */
+const ANSWER_STATES = new Set(["loading", "old", "cut", "failed", "refused", "empty"]);
+
+/** The line that says the state of a content and why, or null for a state nobody knows. */
+export const stateLine = (stateName, stateReason) => ANSWER_STATES.has(stateName) ? el("panel-state", { class: `panel-${stateName}` }, stateReason) : null;
 
 /** One panel. With a `command` a press anywhere on it opens what it counts, but for what can be pressed inside it. */
 export function panelNode({ id: panelId, title: panelTitle, moment: readMoment, state: givenState, reason: stateReason, command: commandName, argument: commandArgument }, ...contentNodes) {
-	const panelState = PANEL_STATES.has(givenState) ? givenState : null, titleNode = el("b", null, panelTitle);
+	const lineNode = stateLine(givenState, stateReason), panelState = lineNode && givenState, titleNode = el("b", null, panelTitle);
 	return el("board-panel", { "data-panel": panelId, "data-state": panelState, "aria-busy": panelState === "loading" && "true" },
 		el("panel-head", null,
 			commandName ? el("button", { type: "button", "mlt-click": commandName, "data-arg": commandArgument }, titleNode) : titleNode,
 			readMoment && valueNode(readMoment, { kind: "elapsed" })),
-		panelState && el("panel-state", { class: `panel-${panelState}` }, stateReason),
+		lineNode,
 		contentNodes.length > 0 && el("panel-body", { onClick({ currentTarget: bodyNode, target: clickedNode }) {
 			// a figure that answers the pointer lies above the button of the title, so its press is handed on
 			commandName && !clickedNode.closest("a, button, input, select, textarea, summary") && bodyNode.parentNode.querySelector(":scope > panel-head > button").click();

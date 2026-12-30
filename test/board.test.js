@@ -30,7 +30,7 @@ const testCases = {
 	},
 
 	"each state has its word, and what was read before stays under it"() {
-		const stateWords = { loading: "Loading", old: "Not up to date", failed: "Not read", empty: "Nothing here" };
+		const stateWords = { loading: "Loading", old: "Not up to date", cut: "Incomplete", failed: "Not read", refused: "Not allowed", empty: "Nothing here" };
 		for (const [stateName, stateWord] of Object.entries(stateWords)) {
 			const panelNode = drawPanel({ id: "lamps", title: "Lamps", state: stateName, reason: "The hall does not answer" }, el("p", null, "Two")), stateNode = panelNode.querySelector("panel-state");
 			assertEqual([panelNode.dataset.state, panelNode.getAttribute("aria-busy"), getComputedStyle(stateNode, "::before").content, stateNode.textContent, panelNode.querySelector("panel-body").textContent], [stateName, stateName === "loading" ? "true" : null, `"${stateWord}"`, "The hall does not answer", "Two"], stateName);

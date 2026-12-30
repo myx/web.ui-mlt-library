@@ -87,6 +87,10 @@
 	panel-state.panel-old::before { content: "Non aggiornato"; }
 	panel-state.panel-failed::before { content: "Non letto"; }
 	panel-state.panel-empty::before { content: "Qui non c'è nulla"; }
+	panel-state.panel-cut::before { content: "Incompleto"; }
+	panel-state.panel-refused::before { content: "Non consentito"; }
+	.counted-at::before { content: "Contato"; }
+	.limited-by-role::before { content: "Questo ruolo non vede tutto"; }
 	button.button-move-earlier::after { content: "Sposta prima"; }
 	button.button-go::after { content: "Avanti"; }
 	button.button-move-later::after { content: "Sposta dopo"; }

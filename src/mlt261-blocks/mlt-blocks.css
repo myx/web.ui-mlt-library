@@ -859,15 +859,61 @@
 		border-inline-start-style: solid;
 	}
 
+	/* what stands where no figure is known has the size of the plot, so nothing moves when the figures come */
+	chart-none {
+		display: grid;
+		gap: .5em;
+		place-content: center;
+		justify-items: center;
+		block-size: 14em;
+		text-align: center;
+	}
+
+	chart-none::before {
+		inline-size: 2em;
+		block-size: 2em;
+		opacity: .6;
+	}
+
+	chart-none:has(> wait-shape) {
+		grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+		place-content: stretch;
+		justify-items: stretch;
+	}
+
+	chart-none > panel-state {
+		justify-content: center;
+	}
+
+	chart-state, chart-note {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 .8em;
+		align-items: baseline;
+		font-size: .85em;
+	}
+
+	chart-state > panel-state {
+		font-size: inherit;
+	}
+
+	chart-note {
+		opacity: .75;
+	}
+
+	.counted-at::before {
+		margin-inline-end: .3em;
+	}
+
 	/* a page has more room up, a small panel and a cell have less, and the figure stays in all */
 	@container chart (inline-size > 48em) {
-		chart-plot, chart-lines {
+		chart-plot, chart-lines, chart-none {
 			block-size: 20em;
 		}
 	}
 
 	@container chart (inline-size < 26em) {
-		chart-plot, chart-lines {
+		chart-plot, chart-lines, chart-none {
 			block-size: 11em;
 		}
 	}
@@ -890,17 +936,17 @@
 			column-gap: 0;
 		}
 
-		chart-plot, chart-lines {
+		chart-plot, chart-lines, chart-none {
 			block-size: 6em;
 		}
 	}
 
 	@container chart (inline-size < 10em) {
-		chart-body:has(chart-head > b) chart-legend, chart-lines > i, chart-limit > span, .whole-time, .other-groups {
+		chart-body:has(chart-head > b) chart-legend, chart-lines > i, chart-limit > span, chart-note, .whole-time, .other-groups {
 			display: none;
 		}
 
-		chart-plot, chart-lines {
+		chart-plot, chart-lines, chart-none {
 			block-size: 3em;
 		}
 	}
@@ -1979,6 +2025,24 @@
 			flex: none;
 			max-inline-size: 45%;
 			opacity: .75;
+		}
+	}
+
+	/* paper has no pointer: the colours stay, all rows of a table stand, and nothing asks to be pressed */
+	@media print {
+		chart-body {
+			break-inside: avoid;
+			-webkit-print-color-adjust: exact;
+			print-color-adjust: exact;
+		}
+
+		chart-ways, chart-ask, .whole-time, .other-groups, .find-member, :is(chart-legend, .rest-members) :is(.show-alone, .pin-source, .open-source), chart-body > value-copy > button {
+			display: none;
+		}
+
+		bars-table {
+			max-block-size: none;
+			overflow: visible;
 		}
 	}
 }
