@@ -19,6 +19,7 @@ import { figuresNode } from "./figures.js";
 import { gaugesNode } from "./gauges.js";
 import { markdownNodes } from "./markdown.js";
 import { partsNode } from "./parts.js";
+import { statesNode } from "./states.js";
 import { timeLineNodes } from "./time-line.js";
 
 // a detail in words longer than this folds by itself
@@ -282,6 +283,8 @@ export const BLOCK_KINDS = {
 
 	parts: (blockData, blockPath, blockTools) => partsNode(blockData, (partId, menuItems) => itemsNode(menuItems, `${blockPath}/${partId}`, blockTools)),
 
+	states: (blockData, blockPath, blockTools) => statesNode(blockData, (itemId, menuItems) => itemsNode(menuItems, `${blockPath}/${itemId}`, blockTools)),
+
 	/** One thing or person whole: the box of an item as its head, what can be done, the facts of a `record`, and `pages` behind tabs. The head raises no command, whatever an answer says. */
 	card: (blockData, blockPath, blockTools) => [
 		itemNode({ ...blockData.item, command: null }),
@@ -358,7 +361,7 @@ export function blockNode(blockData, blockPath, blockTools) {
 }
 
 /** The part of a block that takes newer data where it stands, by the kind of the block. */
-const MOVED_PARTS = { chart: "chart-body", figures: "dl", gauges: "gauge-list", parts: "parts-list" };
+const MOVED_PARTS = { chart: "chart-body", figures: "dl", gauges: "gauge-list", parts: "parts-list", states: "states-list" };
 
 /** Draws a block that stands with newer data. Under the same title the kinds of `MOVED_PARTS` change in their place, and any other content is built again. */
 export function updateBlock(drawnBlock, blockData, blockPath, blockTools) {

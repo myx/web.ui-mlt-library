@@ -491,6 +491,33 @@ const testCases = {
 		assertEqual(partsNow(), [1, 0, 1], "and a good value again");
 	},
 
+	"a grid of states has the worst first, and a count for each state"() {
+		const drawnNode = drawBlock({ kind: "states", items: [{ id: "a", state: "done" }, { id: "b", name: "Host b", state: "failed", note: "since noon" }, { id: "c", state: "running" }, { id: "d", state: "paused" }, { id: "e" }, { id: "f", state: "done" }, { id: "g", state: "check-warning" }] });
+		assertEqual([...drawnNode.querySelectorAll("state-tile")].map((tileNode) => [tileNode.querySelector("b").textContent, tileNode.querySelector(".state").dataset.state].join("|")), ["Host b|failed", "g|check-warning", "e|check-unknown", "d|paused", "c|running", "a|done", "f|done"], "the worst first, and as given within one state");
+		assertEqual([...drawnNode.querySelectorAll("states-counts > [role=listitem]")].map((countNode) => [countNode.querySelector(".state").dataset.state, countNode.querySelector("b").textContent].join("|")), ["failed|1", "check-warning|1", "check-unknown|1", "paused|1", "running|1", "done|2"], "the counts");
+		assertEqual(textsOf(drawnNode, "state-tile small"), ["since noon"], "its note");
+		assertEqual(textsOf(drawBlock({ kind: "states", items: [{ id: "a", state: "done" }], maxShown: 0 }), "[role=alert]"), ["The maxShown of states is a whole number above zero, not 0"], "a wrong bound");
+	},
+
+	"many of one state fold into one tile with their number"() {
+		const drawnNode = drawBlock({ kind: "states", maxShown: 2, items: [{ id: "x", state: "failed" }, ...["a", "b", "c"].map((hostId) => ({ id: hostId, state: "done" }))] }), foldNode = drawnNode.querySelector("details");
+		assertEqual([[...drawnNode.querySelector("states-grid").children].map(({ localName }) => localName), foldNode.open, textsOf(foldNode, "summary b"), textsOf(foldNode, "state-tile b")], [["state-tile", "details"], false, ["3"], ["a", "b", "c"]], "one tile that opens into them");
+		assertEqual(getComputedStyle(foldNode.querySelector("summary"), "::after").content.includes("▸"), true, "it shows that it opens");
+	},
+
+	async "newer states move the tiles, and keep the focus and what is open"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js"), blockOf = (firstState) => ({ kind: "states", maxShown: 2, items: [{ id: "a", state: firstState, menu: [{ name: "Open" }] }, ...["b", "c", "d"].map((hostId) => ({ id: hostId, state: "running" }))] });
+		const drawnNode = drawBlock(blockOf("done")), menuButton = drawnNode.querySelector("state-tile button"), tileNode = menuButton.closest("state-tile"), pressedPaths = [];
+		menuButton.addEventListener("click", () => { pressedPaths.push(menuButton.dataset.path); });
+		tileNode.querySelector("b").click();
+		menuButton.click();
+		assertEqual(pressedPaths, ["4/a/0", "4/a/0"], "a press on the tile runs its first command, and one on the command runs it once");
+		drawnNode.querySelector("details").open = true;
+		menuButton.focus();
+		updateBlock(drawnNode, blockOf("failed"), 4, testTools);
+		assertEqual([drawnNode.querySelector("states-grid").firstElementChild === tileNode, document.activeElement === menuButton, drawnNode.querySelector("details").open, tileNode.querySelector(".state").dataset.state], [true, true, true, "failed"], "it moved to the front");
+	},
+
 	"the parts of a whole stand in one bar, with the rest and what is free"() {
 		const partsOf = (blockFacts) => drawBlock({ kind: "parts", measure: { kind: "bytes" }, ...blockFacts }), rowsOf = (drawnNode) => [...drawnNode.querySelectorAll("part-row")].map((rowNode) => [rowNode.querySelector("i").dataset.series ?? "free", rowNode.querySelector(".part-name").textContent, ...textsOf(rowNode, "b, .part-share")].join("|"));
 		const barOf = (drawnNode) => [...drawnNode.querySelectorAll("parts-bar > i:not(.whole-mark)")].map((partNode) => partNode.style.flexGrow);

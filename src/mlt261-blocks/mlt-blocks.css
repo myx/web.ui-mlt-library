@@ -1246,6 +1246,70 @@
 		stroke-width: 6;
 	}
 
+	/* a small tile for each thing with a state */
+	states-list {
+		display: grid;
+		gap: .8em;
+	}
+
+	states-counts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .4em 1.2em;
+	}
+
+	states-counts > span, states-grid summary {
+		display: flex;
+		gap: .4em;
+		align-items: center;
+	}
+
+	states-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr));
+		gap: .5em;
+	}
+
+	state-tile, states-grid > details {
+		min-inline-size: 0;
+		padding: .5em .6em;
+		border: 1px solid;
+		border-radius: var(--lt-radius);
+	}
+
+	state-tile {
+		display: grid;
+		gap: .3em;
+		align-content: start;
+		justify-items: start;
+	}
+
+	state-tile > b {
+		overflow-wrap: anywhere;
+	}
+
+	state-tile.has-press, states-grid summary {
+		cursor: pointer;
+	}
+
+	states-grid summary::after {
+		margin-inline-start: auto;
+		content: "▸" / "";
+	}
+
+	states-grid > details[open] > summary::after {
+		rotate: 90deg;
+	}
+
+	/* opened, it takes the whole row */
+	states-grid > details[open] {
+		grid-column: 1 / -1;
+	}
+
+	states-grid > details > states-grid {
+		margin-block-start: .5em;
+	}
+
 	/* the parts of a whole in one bar */
 	parts-list {
 		display: grid;
