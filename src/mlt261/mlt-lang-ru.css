@@ -31,6 +31,7 @@
 	problem-level.level-error::after { content: "Ошибка"; }
 	problem-level.level-warn::after { content: "Предупреждение"; }
 	problem-level.level-info::after { content: "Заметка"; }
+	problem-level.level-done::after { content: "Готово"; }
 	button.button-stop::after { content: "Остановить"; }
 	:is(bars-none, line-none)::before { content: "Пока ничего"; }
 	span.series-other::before { content: "Другое"; }
@@ -54,12 +55,22 @@
 	step-state.step-now::after { content: "Сейчас"; }
 	step-state.step-failed::after { content: "Не удалось"; }
 	step-state.step-to-do::after { content: "Предстоит"; }
+	step-state.step-skipped::after { content: "Пропущено"; }
+	.state[data-state="check-well"]::after { content: "В порядке"; }
+	.state[data-state="check-warning"]::after { content: "Предупреждение"; }
+	.state[data-state="check-failed"]::after { content: "Сбой"; }
+	.state[data-state="check-unknown"]::after { content: "Неизвестно"; }
+	check-age::before { content: "Проверено "; }
+	check-age::after { content: " назад"; }
 	:is(.tile, pane-block) > b:empty::after { content: "Без имени"; }
 	or-line > b::after { content: "или"; }
 	summary.more-items::after { content: "Ещё"; }
 	summary.more-detail::after { content: "Подробности"; }
 	summary.all-fields::after { content: "Все поля"; }
 	button.same-lines::after { content: "Строк без изменений: " attr(data-count); }
+	compare-count.count-gone::after { content: "Удалено: " attr(data-count); }
+	compare-count.count-new::after { content: "Новых: " attr(data-count); }
+	button.button-next-gone::after { content: "Следующая удалённая"; }
 	p.compare-same::after { content: "Тексты одинаковы."; }
 	value-copy.copied::after { content: "Скопировано"; }
 	value-copy.blocked::after { content: "Браузер не открыл вкладку, поэтому адрес скопирован."; }
@@ -67,6 +78,7 @@
 
 	/* commands: the words stand in ::after, because ::before holds the picture */
 	button.button-copy::after { content: "Копировать"; }
+	button.button-help::after { content: "Справка"; }
 	button.button-close::after { content: "Закрыть"; }
 	button.picture-open::after { content: "Показать крупно"; }
 	button.button-cancel::after { content: "Отмена"; }

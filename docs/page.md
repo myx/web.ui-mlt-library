@@ -96,6 +96,7 @@ A plane is one root with one stack of screens.
 | `command(name, node, data)`, `onCommand(handler)` | Raises a command, and hears each one. See [commands.md](commands.md) |
 | `waitFor(node, promise)` | Marks what was pressed with `aria-busy` until the promise settles. The same press raises nothing meanwhile, until something else is pressed |
 | `say(...parts)` | Tells shortly that something is done, for the eye and for a screen reader. Texts or elements, for four seconds |
+| `showBalloon({ text, level }, actNode)`, `clearBalloons()` | Tells a news over any screen, and takes them all away. See [controls.md](controls.md), "A balloon" |
 | `windows`, `onWindows(handler)` | See "Windows" |
 | `context`, `contextBody` | The pane of the menus, and the place its content goes into |
 | `openContext()`, `closeContext()`, `isContextOver` | Opens and closes the pane. Says whether it is open and lies over the page. See "The pane of the menus" |
@@ -118,7 +119,7 @@ plane.onCommand(({ detail: { command, target } }) => {
 |---|---|
 | `ScreenFullView` | A full screen. A class of your own extends it, and gives its `name` |
 | `ScreenNamed` | A full screen with a picture, a text and buttons, with no class to write |
-| `ScreenModal` | A box over the screen, on a dimmed layer. `new ScreenModal(templates, templateName)` draws it from another template than `modal-center-box`. The rest of the page is `inert` while it is open |
+| `ScreenModal` | A box over the screen, on a dimmed layer. `new ScreenModal(templates, templateName)` draws it from another template than `modal-center-box`. The rest of the page but the balloons is `inert` while it is open |
 | `ScreenInitial` | The markup that the page came with. The plane makes it |
 | `ScreenBlocker`, `ScreenFocuser` | The dimmed layer, and the ring around the chosen thing |
 | `ScreenAbstract` | What all of them share |
@@ -175,6 +176,10 @@ A screen with `isKept = true` is a window. It stays in the page, out of sight, w
 
 `plane.showConnection(word)` puts the word on the plane as `data-net`. While it is `offline` or `connecting`, a line at the foot of the screen says so, with a button that raises `retry`. The screen ends above the line, so nothing is covered, and the head keeps its place and its buttons. The line stays away while the screen of that state is open.
 
+### The line of the organisation
+
+`plane.showFootLine("Lamps and Sons")` gives the line once for the whole application, a plain text. Each `<screen-foot></screen-foot>` shows it, small and centred. Place one as the last child of the `screen-body` of each screen that shall have it. It stands at the bottom of a short page and after the end of a long one, and leaves the rest of the page where it is. With no text or an empty one, nothing is drawn. Another part of the foot, such as a link, is a child of the `screen-foot`, and stands beside the text.
+
 ### A menu for a tester
 
 `testerMenu` shows each screen without causing it. Give it only to who tests, for instance behind a word in the address:
@@ -218,7 +223,7 @@ backSteps.update();
 
 `el` keeps an address only of `https`, `mailto`, `tel`, and `http` of the page's own origin. A relative address counts from the page. `javascript:` and `data:` are dropped.
 
-`installTrustedTypes()` registers a policy where the browser has Trusted Types. It counts only on a page whose security policy has `require-trusted-types-for`, and `html` does not work there yet. The safety does not rest on it.
+A page may ask for Trusted Types in its security policy: `require-trusted-types-for 'script'; trusted-types mlt-chrome`. `html` makes that policy at its first call, and it lets through no text but the one `html` parses. `installTrustedTypes(name)`, called before, gives it another name.
 
 ## Motion
 

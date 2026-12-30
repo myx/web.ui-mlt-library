@@ -31,6 +31,7 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 | `map` | A record of texts | The names with their values |
 | `choice`, `record` | The `id` of an option | Its name, or the `id` where no option has it |
 | `several`, `list` | A list | The names or values, with commas |
+| `tags` | A list of short texts | Each as a mark of its own, in a `value-tags` |
 | `link` | An address, or `{ address, name, icon }` | A link, for `https`, `mailto`, `tel`, and `http` at the page's own origin |
 | `code` | A text | Code, with the `language` of the field as `data-language` |
 | `person`, `team` | An `id`, or `{ id, name }` | The name, in a `value-name` with `data-icon` `person` or `group`. The name is that of the option of the field, else the `name` of the value, else the text of the value |
@@ -39,7 +40,7 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 | `bytes` | A number of bytes | In the unit that fits, a thousand to each step |
 | `period` | A number of seconds | In the greatest unit that fits and the one after it |
 | `elapsed` | A moment, as of `moment` | How long ago it was, or "in" how long it comes, as a `period` that counts on by itself. The moment stands in its hint |
-| `state` | The name of a state | The mark of an item's state, with its words from the stylesheet of the language |
+| `state` | The name of a state | The mark of an item's state, with its words from the stylesheet of the language. That of a check has a picture too, see "An item" in [controls.md](controls.md) |
 | `password` | A text | Six dots, whatever it is |
 | `progress` | `{ done, total }`, or `{ done }` where the end is not known | A bar with its numbers |
 | `line` | A list of `{ moment, value }` | A small line over time with its last known amount, see [A small line](#a-small-line) |

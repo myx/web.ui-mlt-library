@@ -29,16 +29,25 @@ Buttons and menus are in [commands.md](commands.md), fields in [fields.md](field
 
 ## An item
 
-`itemNode({ icon, name, lines, state, count, progress, command, argument, group, isPressed })` draws an item. With a `command` it is a button of a list, `button.tile`. Without one it is a `pane-block`, to be read at the head of a menu or in a box. What stands inside is the same in both, so a thing looks the same wherever it is met.
+`itemNode({ icon, name, lines, state, count, progress, checked, command, argument, group, isPressed, isRow })` draws an item. With a `command` it is a button of a list, `button.tile`. Without one it is a `pane-block`, to be read at the head of a menu or in a box. In a list of your own give `isRow: true`: one with no `command` is then a row as the others, with no arrow. `ItemList`, `FindBox` and `TreeList` do so by themselves. What stands inside is the same in both, so a thing looks the same wherever it is met.
 
 - `picture` is the address of a picture of the thing itself, such as a person's. It stands round in the place of `icon`. Where it does not come, the picture of `icon` stands there, so give both.
 - `name` and each of `lines` is a text, an element or a list of these. An empty line is left out. A line `{ icon, text }` has a small picture before it.
+- A kind of group has the pictures `group1` to `group4`, and a kind of device `device-wifi4`, `device-wifi2`, `device-server` and `device-ceiling`. A kind that has no picture shows that of its family, `group` or `device`, so give the kind of a service as `` `device-${kindName}` ``. Any other unknown name shows a dot in a ring.
 - The library has the pictures `person`, `group` and `account`. A person, a group and an account are items as any other: in a list with a `command`, at the head of a menu or in a card without one.
 - Its layout comes with `mlt.css`, and that of `index-list`, the list of tiles, too.
 - A command of the whole list is a button in its `index-header`, after the name: `buttonNode("add", "add-lamp")`. It stands at the end as a picture, faint until the pointer or the focus comes to the head. Where nothing hovers it is always whole.
 - `<index-list data-none>` says "Nothing here yet." while it is empty. Set it once the application knows the list. `data-none="lamps"` leaves the words to the application: `index-list[data-none="lamps"]:empty::after { content: "No lamps."; }`.
 - `state` is written by the stylesheet of the language, from `data-state`. One that the language has no words for stands by its own name. `count` is a number or an element.
+- **A thing that is checked**, such as a host, is an item whose `state` is `check-well`, `check-warning`, `check-failed` or `check-unknown`. Each has a word, a picture and a colour of its own, and `check-unknown` an empty ground with a dashed edge. Give `check-unknown` where no check has come, never no state. Put the reason into `lines`, and the moment of the check into `checked`, which shows how long ago it was:
+
+  ```js
+  itemNode({ name: "north", state: "check-warning", lines: ["The disk is 91 % full"], checked: checkMoment, command: "open-host", argument: "north" });
+  ```
+
 - `progress` is `{ done, total }`, shown as a bar with its numbers under the lines. With no `total` the end is not known.
+- `tags` is a list of short texts, each a mark of its own under the lines. They take as many lines as they need. One that is longer than the place is cut, and whole on hover. A find over the items reads them with the other words, with a blank between two. Elsewhere, as in the facts of a menu, `valueNode(tagList, { kind: "tags" })` gives the same marks.
+- `tagsNode(tagList, "find-tag")` gives tags that are pressed, for the facts of a menu or a card. Each raises that command with its text as the `argument`, such as to choose all items with it. In an item that is pressed itself the tags stay marks, because no button stands in a button. Data of a service can name no command, so its tags are marks too.
 - `openEntries({ argument, isOpenable, address })` gives the entries that open the item. The application answers their commands, and each gets the `argument`.
   - `open` shows the item inside the application. It is there where the application has a view for it, `isOpenable`, and never leads the page away.
   - `open-tab` opens the item at its own site. It is there for an address of the web, and for `address: true`, an address that the service makes on request.
@@ -139,9 +148,34 @@ el("button", { "mlt-click": "restart", "data-hint": "The lamps go out for a minu
 - A hint is an addition. What a person must know to go on stands in the page.
 - A screen reader reads it as the description of the thing.
 
+## A balloon
+
+`plane.showBalloon({ text, level }, actNode)` tells a news that needs no answer, such as a device that has connected. It stands over any screen and over an open box, below the head, and takes neither the focus nor a key.
+
+```js
+const closeBalloon = plane.showBalloon({ text: "Kitchen has connected", level: "done" }, buttonNode("open", "open-lamp", { argument: "kitchen" }));
+```
+
+- `text` is a text or an element. `level` is `info`, `warn`, `error` or `done`, and `info` where it is none of these.
+- `actNode` is one button or link, where there is something to do. Its press raises its command and closes the balloon.
+- The same news again is the same balloon with a count, and has its time anew. One whose button has a function in place of a command, such as an "Undo", is always a balloon of its own.
+- It goes by itself after a time that grows with its length, five seconds at least. Nothing goes while the pointer or the focus is in one of them. Three stand at once, and the next ones wait for a place.
+- Its cross closes it, and so does Escape while the focus is in it. The call gives a function that closes it too, for a news that is no longer true.
+- A screen reader reads it politely, with the word of its level.
+- `plane.clearBalloons()` takes all of them away. `Application` of MPA does it at a sign-out.
+- What a person must answer or must not miss is a box or a problem, and "Saved" after a press is `plane.say`.
+
 ## A link, and a text to copy
 
 `linkNode(address, ...content)` is the one link. An address of `https`, or of `http` at the page's own origin, opens in a tab beside the page. A mail address and a phone number go to their application. Any other address is shown as a text, with the address on hover.
+
+**A button with an address is that link among the commands.** In `view-commands` and `form-commands` it has the look of the buttons beside it, and `data-i` gives it a picture:
+
+```js
+const siteLink = linkNode("https://lamps.example/", "Lamps");
+siteLink.dataset.i = "open-tab";
+commandsNode.append(siteLink);
+```
 
 `copyNode(text)` is a text with a small button that copies it, and an address in it is that link. A click on the link opens the tab. Where the browser blocks the tab, the address is copied and a line says so. A click with a key held is left to the browser. The element is `value-copy`, with the class `copied`, `blocked` or `refused`, and the words stand in the stylesheet of the language.
 
@@ -460,10 +494,12 @@ runCalendar.open();
 ## Steps
 
 ```js
-syncList(document.querySelector("ol.steps"), steps, { build: stepNode });
+syncList(document.querySelector("ol.steps"), steps, { stamp: JSON.stringify, build: stepNode });
 ```
 
-`stepNode` gives one step of an `ol` with the class `steps`. A step is `{ id, name, state, hint, moment }`. Its `state` is `done`, `now` or `failed`, and any other is still to do. A picture shows it, and a screen reader hears its word from the language file. The block `steps` draws a whole list by it, see [blocks.md](blocks.md).
+Call it again with the whole list as the work goes on. With this `stamp` a step is drawn again only where its data differs, also where the service sends every step anew.
+
+`stepNode` gives one step of an `ol` with the class `steps`. A step is `{ id, name, state, hint, moment, reason, parts }`. Its `state` is `done`, `now`, `failed` or `skipped`, and any other is still to do. A `reason` stands open under its step and keeps its lines. `parts` are steps within a step, such as the hosts of a deploy. They are listed only where their states differ or one has a `hint` or a `reason`. A step with no `state` of its own has the one of its parts that matters most. A picture shows it, and a screen reader hears its word from the language file. The block `steps` draws a whole list by it, see [blocks.md](blocks.md).
 
 ## A page in a frame
 

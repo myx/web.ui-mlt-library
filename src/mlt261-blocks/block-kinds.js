@@ -1,10 +1,13 @@
 // The kinds of block a result is made of. Each function gets the block, its path and the tools of the application, and gives an element.
 
+import { buttonNode } from "../mlt261/buttons.js";
+import { commandButtons } from "../mlt261/commands.js";
 import { commonHeads } from "../mlt261/common-heads.js";
 import { copyNode } from "../mlt261/copy.js";
 import { ItemCalendar } from "../mlt261/item-calendar.js";
 import { itemNode, stepNode } from "../mlt261/items.js";
-import { el, raiseState } from "../mlt261/markup.js";
+import { el, raiseState, safeUrl } from "../mlt261/markup.js";
+import { openPanel } from "../mlt261/panel.js";
 import { PartFinder } from "../mlt261/part-finder.js";
 import { shapeNode } from "../mlt261/shape.js";
 import { linkNode, valueNode } from "../mlt261/values.js";
@@ -47,6 +50,11 @@ function placedNode(shownValue, fieldData, valuePath, blockTools, linkAddress) {
 
 /** The buttons of a menu or of a bar, with those marked `isMore` folded. Null where the application gives none. */
 function itemsNode(itemList, listPath, blockTools) {
+	// data that names a subject gets what the application offers for it, and can name no command itself
+	if (!Array.isArray(itemList)) {
+		const setButtons = commandButtons(itemList);
+		return setButtons.length > 0 ? el("view-commands", null, ...setButtons) : null;
+	}
 	const shownNodes = [], foldedNodes = [];
 	itemList.forEach((menuItem, itemIndex) => {
 		const menuNode = blockTools.itemNode(menuItem, `${listPath}/${itemIndex}`);
@@ -127,6 +135,18 @@ export const BLOCK_KINDS = {
 	/** With `hasCopy` the address itself is shown, beside the button that copies it. */
 	link: (blockData) => [blockData.hasCopy ? [blockData.name && el("b", { "data-icon": blockData.icon }, blockData.name), copyNode(blockData.address)] : valueNode(blockData, { kind: "link" }),
 		blockData.hint && el("small", null, blockData.hint)],
+
+	/** Plays an address of the `filmHosts` of the application, and loads nothing before the press. Any other address, and a film that does not play, is a link. */
+	video(blockData, blockPath, blockTools) {
+		const filmLink = valueNode(blockData, { kind: "link" });
+		return blockTools.filmHosts?.includes(new URL(safeUrl(blockData.address) ?? "about:blank", document.baseURI).host)
+			? el("video", { src: blockData.address, poster: blockData.poster, controls: true, preload: "none", playsinline: true, "aria-label": blockData.name, onError({ currentTarget: filmNode }) {
+				const hadFocus = document.activeElement === filmNode;
+				filmNode.replaceWith(filmLink);
+				hadFocus && filmLink.focus();
+			} })
+			: filmLink;
+	},
 
 	/** One value alone, as a field writes it. */
 	value: (blockData, blockPath, blockTools) => el("block-value", null, placedNode(blockData.value, blockData.field ?? {}, `${blockPath}/value`, blockTools)),
@@ -308,10 +328,20 @@ export const BLOCK_KINDS = {
 /** Adds kinds of block for every answer, `{ <kind>: (blockData, blockPath, blockTools) => element }`. A kind that is there takes the new one. */
 export const addBlockKinds = (drawByKind) => { Object.assign(BLOCK_KINDS, drawByKind); };
 
-/** One block on screen: the drawing of the application for its `id`, then for its kind, then the one here. A kind nobody knows shows the text it carries, so a newer service stays readable. The bar of its `commands` stands below. Null where neither is there. */
+/** One block on screen: the drawing of the application for its `id`, then for its kind, then the one here. A kind nobody knows shows the text it carries, so a newer service stays readable. The bar of its `commands` stands below, and the button of its `help` beside the title. Null where there is neither content nor bar. */
 export function blockNode(blockData, blockPath, blockTools) {
 	const { byId = {}, byKind } = blockTools.drawings ?? {}, kindTable = { ...BLOCK_KINDS, ...byKind };
 	const drawNode = Object.hasOwn(byId, blockData.id) ? byId[blockData.id] : Object.hasOwn(kindTable, blockData.kind) ? kindTable[blockData.kind] : BLOCK_KINDS.text;
 	const drawnContent = drawNode(blockData, blockPath, blockTools), commandBar = blockData.commands && itemsNode(blockData.commands, `${blockPath}/commands`, blockTools);
-	return (commandBar || drawnContent) && el("view-block", { "data-kind": blockData.kind, "data-id": blockData.id }, blockData.title && el("h2", null, blockData.title), drawnContent, commandBar);
+	const helpButton = blockData.help && buttonNode("help");
+	if (helpButton) {
+		helpButton.setAttribute("aria-expanded", "false");
+		helpButton.addEventListener("click", () => {
+			const helpNode = el("block-help", { tabindex: "-1" }, blockNode(blockData.help.kind ? blockData.help : { kind: "text", text: blockData.help }, `${blockPath}/help`, blockTools));
+			openPanel(helpButton, helpNode);
+			// with the focus in it a screen reader reads it, and Escape gives the focus back
+			helpNode.contains(document.activeElement) || helpNode.focus({ preventScroll: true });
+		});
+	}
+	return (commandBar || drawnContent) && el("view-block", { "data-kind": blockData.kind, "data-id": blockData.id }, blockData.title ? el("h2", null, blockData.title, helpButton) : helpButton, drawnContent, commandBar);
 }

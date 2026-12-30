@@ -48,7 +48,7 @@
 	index-header { color: var(--ui-title); background-color: var(--ui-back); }
 	index-menu > button[aria-pressed=true] { color: var(--ui-main-ink); background-color: var(--ui-main); } index-menu > button:hover:not([aria-pressed=true]) { background-color: var(--ui-sunken); }
 	.tile[aria-pressed=true] { background-color: var(--ui-pick); }
-	.steps > li.done::before { background-color: var(--ui-ok); } .steps > li.failed { color: var(--ui-bad); } .steps > li.failed::before { background-color: var(--ui-bad); } .steps > li.to-do::before { background-color: var(--ui-calm); }
+	.steps > li.done::before { background-color: var(--ui-ok); } .steps > li.failed { color: var(--ui-bad); } .step-parts > li:not(.failed) { color: var(--ui-ink); } .steps > li.failed::before { background-color: var(--ui-bad); } .steps > li.to-do::before { background-color: var(--ui-calm); }
 	:is(find-fault, record-fault) { color: var(--ui-bad); } record-rows tr[aria-current] { background-color: var(--ui-ask-back); } :is(record-rows tr, item-row).picked, picked-bar { background-color: color-mix(in srgb, var(--ui-pick) 25%, transparent); }
 	talk-message { color: var(--ui-ink); background-color: light-dark(var(--ui-sunken), var(--ui-command)); } talk-message.own { background-color: var(--ui-pick); }
 	talk-line textarea { color: var(--ui-ink); background-color: var(--ui-back); border-color: var(--ui-line); } talk-view > [role=alert] { color: var(--ui-bad); }
@@ -56,15 +56,17 @@
 	week-bar { background-color: color-mix(in srgb, currentColor 15%, transparent); } week-bar > i { background-color: var(--ui-accent, var(--ui-calm)); } week-bar > .drawn { background-color: var(--ui-title); }
 	/* the order keeps neighbours apart for every eye, so it is not to be changed */
 	[data-series="1"] { background-color: light-dark(#257de0, #338ced); } [data-series="2"] { background-color: light-dark(#f47230, #e76624); } [data-series="3"] { background-color: light-dark(#00b894, #00a888); } [data-series="4"] { background-color: light-dark(#f2a600, #d28e05); } [data-series="5"] { background-color: light-dark(#ee7fac, #e24d8b); } [data-series="6"] { background-color: light-dark(#008a17, #0aac23); } [data-series="7"] { background-color: light-dark(#6a4ce2, #9887ef); } [data-series="8"] { background-color: light-dark(#ec4647, #eb6263); } [data-series=other] { background-color: light-dark(#8b8f99, #7c818d); }
+	view-block video { background-color: var(--ui-sunken); } compare-head { background-color: var(--ui-back); } .count-gone:not([data-count="0"]) { color: var(--ui-bad); } .count-new:not([data-count="0"]) { color: var(--ui-ok); }
 	text-compare .line-number { color: var(--ui-calm); } text-compare del { color: var(--ui-bad); background-color: var(--ui-bad-back); } text-compare ins { color: var(--ui-ok); background-color: var(--ui-ok-back); } text-compare del mark { color: var(--ui-bad-back); background-color: var(--ui-bad); } text-compare ins mark { color: var(--ui-ok-back); background-color: var(--ui-ok); } text-compare button.same-lines { color: var(--ui-calm); background-color: var(--ui-calm-back); }
 	line-plot { color: light-dark(#257de0, #338ced); } line-plot > i { background-color: currentColor; }
 	bars-lines > i { border-color: var(--ui-line); }
 	setting-row { color: var(--ui-ink); background-color: var(--ui-raised); } setting-row.changed { border-inline-start-color: var(--ui-accent, var(--ui-calm)); }
+	balloon-note { color: var(--ui-ink); background-color: var(--ui-back); border-color: var(--ui-line); } balloon-note[data-level=error] { border-color: var(--ui-bad); } balloon-note[data-level=warn] { border-color: var(--ui-ask); } balloon-note[data-level=done] { border-color: var(--ui-ok); }
 	problem-row { color: var(--ui-ink); background-color: var(--ui-raised); border-color: var(--ui-line); } problem-row[data-level=error] { border-color: var(--ui-bad); } problem-row[data-level=warn] { border-color: var(--ui-ask); }
 	board-panel, stage-card { color: var(--ui-ink); background-color: var(--ui-raised); border-color: var(--ui-line); } stage-column { background-color: var(--ui-sunken); } :is(stage-refusal, item-refusal) { color: var(--ui-bad); } stage-tabs > button { border-color: transparent; } stage-tabs > button[aria-pressed=true] { border-color: var(--ui-title); } board-panel[data-state=failed] > panel-state { color: var(--ui-bad); } board-panel[data-state=old] > panel-state { color: var(--ui-ask); }
 	output-list { color: var(--ui-ink); background-color: var(--ui-sunken); } :is(output-line, text-body *).found { background-color: light-dark(#ffe58a, #5c4a00); }
 	.log { background-color: var(--ui-sunken); } view-block p[data-level=error] { color: var(--ui-bad); } view-block p[data-level=warn] { color: var(--ui-ask); } .typed > b { color: var(--ui-ok); }
-	.state { color: var(--ui-calm); background-color: var(--ui-calm-back); } .state[data-state=running], .state[data-state=done] { color: var(--ui-ok); background-color: var(--ui-ok-back); } .state[data-state=waiting], .state[data-state=queued] { color: var(--ui-ask); background-color: var(--ui-ask-back); } .state[data-state=failed], .state[data-state=suspended] { color: var(--ui-bad); background-color: var(--ui-bad-back); }
+	.state { color: var(--ui-calm); background-color: var(--ui-calm-back); } .state:is([data-state=running], [data-state=done], [data-state=check-well]) { color: var(--ui-ok); background-color: var(--ui-ok-back); } .state:is([data-state=waiting], [data-state=queued], [data-state=check-warning]) { color: var(--ui-ask); background-color: var(--ui-ask-back); } .state:is([data-state=failed], [data-state=suspended], [data-state=check-failed]) { color: var(--ui-bad); background-color: var(--ui-bad-back); } .state[data-state=check-unknown] { background-color: transparent; }
 }
 /* shared: the mark of a chosen command, and the flat look of one that cannot be used */
 @layer mlt.look.decor {
@@ -75,7 +77,7 @@
 	[data-edge="start"] > side-pane { border-inline-end-width: 1px; border-inline-end-style: solid; } [data-edge="end"] > side-pane { border-inline-start-width: 1px; border-inline-start-style: solid; } [data-edge="top"] > side-pane { border-block-end-width: 1px; border-block-end-style: solid; } [data-edge="bottom"] > side-pane { border-block-start-width: 1px; border-block-start-style: solid; }
 	:is(menu-block button, view-commands > button)[aria-disabled=true] { border-width: 1px; border-style: dashed; box-shadow: none; }
 	board-panel, stage-card { border-width: 1px; border-style: solid; } stage-tabs > button { border-width: 0 0 3px; border-style: solid; } .can-drop:not(.drop-here) { outline: 1px dashed; }
-	problem-row { border-style: solid; border-width: 1px 1px 1px .3em; }
+	:is(problem-row, balloon-note) { border-style: solid; border-width: 1px 1px 1px .3em; }
 	:is(output-line, text-body .found)[aria-current] { outline: 2px solid var(--ui-accent, currentColor); outline-offset: -2px; }
 }
 /* shared: the weight of texts */
@@ -106,8 +108,8 @@
 	screen.obsolete { --ui-back: light-dark(#ffe, #2a2413); --ui-ink: light-dark(#950, #fc6); } screen.error { --ui-back: #b22; --ui-ink: #ffb; --ui-head: #fa0; --ui-head-ink: #500; } screen.javascript { --ui-back: light-dark(#fee, #2c1414); --ui-ink: light-dark(#900, #faa); }
 
 	menu-section > menu-head { color: #111; background-color: var(--menu-tone, #0bc); border-color: #fff; } menu-section[data-menu=top] > menu-head { color: inherit; background-color: var(--ui-pane); }
-	.command, menu-block button, :is(view-commands, form-commands) > button, .tile, modal-screen[data-tone], pane-block[data-i] { --ui-tint-text: light-dark(var(--tint-ink, #005), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #e5e5e5), color-mix(in srgb, var(--tint, #e5e5e5) 18%, #1c1f29)); }
-	:is(.command, menu-block button), :is(view-commands, form-commands) > button:where([data-i]:not(.main, .danger)), .tile, modal-screen[data-tone], pane-block[data-i] { color: var(--ui-tint-text); background-color: var(--ui-tint-fill); }
+	.command, menu-block button, :is(view-commands, form-commands) > :is(button, a), .tile, modal-screen[data-tone], pane-block[data-i] { --ui-tint-text: light-dark(var(--tint-ink, #005), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #e5e5e5), color-mix(in srgb, var(--tint, #e5e5e5) 18%, #1c1f29)); }
+	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a):where([data-i]:not(.main, .danger)), .tile, modal-screen[data-tone], pane-block[data-i] { color: var(--ui-tint-text); background-color: var(--ui-tint-fill); }
 	:is(.command, menu-block button).danger { color: var(--ui-bad); background-color: var(--ui-bad-back); }
 	@media (hover: hover) {
 		:is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover { color: light-dark(var(--tint, #e5e5e5), #fff); background-color: light-dark(var(--tint-ink, #005), color-mix(in srgb, var(--tint, #e5e5e5) 35%, #1c1f29)); border-color: #fff; }
@@ -130,7 +132,7 @@
 	screen-head, modal-head, context-screen, menu-head, modal-screen, :is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { border-color: var(--ui-line); }
 	index-header { color: var(--ui-ink); background-color: var(--ui-sunken); }
 	.tile { color: var(--ui-ink); background-color: var(--ui-back); border-color: var(--ui-line); border-inline-start-color: var(--tint, var(--ui-line)); }
-	.tile:hover { background-color: var(--ui-sunken); } .tile[aria-pressed=true] { color: var(--ui-ink); background-color: var(--ui-pick); border-color: var(--ui-title); }
+	.tile:where(:not(div)):hover { background-color: var(--ui-sunken); } .tile[aria-pressed=true] { color: var(--ui-ink); background-color: var(--ui-pick); border-color: var(--ui-title); }
 }
 /* desktop: a row has a line under it, and an edge in the colour of its meaning */
 @layer mlt.look.decor {

@@ -7,8 +7,8 @@
 	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen { --ui-pane: light-dark(#ececec, #20242e); color: var(--ui-ink); } }
 
 	/* a command with no tone of its application has the one of what it does */
-	:is(.command, menu-block button, view-commands > button):is([data-i=add], [data-icon=add], [data-i=retry], [data-icon=retry], .main) { --ui-tint-text: light-dark(var(--tint-ink, #050), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #efe), color-mix(in srgb, var(--tint, #efe) 18%, #1c1f29)); }
-	:is(.command, menu-block button, view-commands > button):is([data-i=close], [data-icon=close], [data-i=clear], [data-icon=clear]) { --ui-tint-text: light-dark(var(--tint-ink, #005), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #eef), color-mix(in srgb, var(--tint, #eef) 18%, #1c1f29)); }
+	:is(.command, menu-block button, view-commands > :is(button, a)):is([data-i=add], [data-icon=add], [data-i=retry], [data-icon=retry], .main) { --ui-tint-text: light-dark(var(--tint-ink, #050), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #efe), color-mix(in srgb, var(--tint, #efe) 18%, #1c1f29)); }
+	:is(.command, menu-block button, view-commands > :is(button, a)):is([data-i=close], [data-icon=close], [data-i=clear], [data-icon=clear]) { --ui-tint-text: light-dark(var(--tint-ink, #005), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #eef), color-mix(in srgb, var(--tint, #eef) 18%, #1c1f29)); }
 	:is(.command, menu-block button, view-commands > button).button-cancel { --ui-tint-text: light-dark(var(--tint-ink, #333), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #ccc), color-mix(in srgb, var(--tint, #ccc) 18%, #1c1f29)); }
 	menu-block:has(> [role=radio]) { color: light-dark(#553, #f1f2f7); background-color: light-dark(#ffc, color-mix(in srgb, #ffc 18%, #1c1f29)); } menu-block > [role=radio][aria-checked]:where(:not(:active)) { color: inherit; background-color: transparent; }
 	:is(.command, menu-block button, view-commands > button, form-commands > button).danger { color: light-dark(#500, #ffb0a9); background-color: light-dark(#fee, #521614); }

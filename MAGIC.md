@@ -64,6 +64,8 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - The page of the test runner has no window in front, so no `:focus` matches in it. A case on a look with the focus reads the rule, and the look itself is seen in a browser.
 - A search shows its cross by `:placeholder-shown`, so its input needs a placeholder, if only a space. `clearNode` and `hasGo` set it.
 - A `visibility` that takes time as a part opens leaves the part hidden at the first moment, and a hidden part takes no focus. Let it take time only as the part closes. A machine that asks for less motion does not show the fault, so a case about the focus turns the motion rules on, as in `pane.test.js`.
+- Plant a fault only in a copy of the whole project outside the repository, with a run of the untouched copy as its control. A fault planted here can be committed with the work.
+- Before a publish that touches menus, forms or tables, run the sample page of the Hub in a copy that has the new files. Its cases read texts and elements that no case here reads.
 
 ## Open
 

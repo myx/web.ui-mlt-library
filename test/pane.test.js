@@ -43,6 +43,31 @@ const endMotion = () => document.getAnimations().forEach((nodeAnimation) => node
 const pressKey = (targetNode, keyName) => { const keyEvent = new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }); targetNode.dispatchEvent(keyEvent); return keyEvent; };
 
 const testCases = {
+	"the line of the organisation stands at the foot of a short page, after a long one, and moves nothing else"() {
+		const { planeNode, testPlane, screenNode } = drawPlane(null), boxOf = (partNode) => partNode.getBoundingClientRect();
+		const footNode = el("screen-foot"), partNode = el("p", null, "Lamps"), bodyNode = el("screen-body", null, partNode, footNode);
+		screenNode.replaceChildren(bodyNode);
+		const readLine = () => getComputedStyle(footNode, "::before").content;
+		for (const emptyText of [undefined, null, "", "  "]) {
+			testPlane.showFootLine("Lamps and Sons").showFootLine(emptyText);
+			assertEqual([boxOf(footNode).height, readLine()], [0, "none"], `with ${JSON.stringify(emptyText)}`);
+		}
+		testPlane.showFootLine('Lamps "and"\n\\ <b>Sons</b>');
+		assertEqual(readLine(), JSON.stringify('Lamps "and" \\ <b>Sons</b>'), "a text is a text, on one line");
+		assertEqual([boxOf(footNode).height > 10, Math.round(boxOf(bodyNode).bottom - boxOf(footNode).bottom)], [true, 0], "a short page");
+		const linkNode = footNode.appendChild(el("a", { href: "#" }, "Privacy")), lineHeight = boxOf(footNode).height;
+		assertEqual([boxOf(linkNode).height, boxOf(footNode).right - boxOf(linkNode).right > 20], [lineHeight, true], "a link stands beside the text, as high as the line");
+		testPlane.showFootLine("");
+		assertEqual([boxOf(footNode).height, Math.abs(boxOf(linkNode).left - boxOf(footNode).left - (boxOf(footNode).right - boxOf(linkNode).right)) <= 1], [lineHeight, true], "the link alone, in the middle");
+		linkNode.remove();
+		testPlane.showFootLine("Lamps and Sons");
+		partNode.style.margin = "auto";
+		assertEqual(Math.abs((boxOf(partNode).top - boxOf(bodyNode).top) - (boxOf(footNode).top - boxOf(partNode).bottom)) <= 1, true, "what stands in the middle stays there");
+		partNode.style.cssText = "flex: none; margin: 0; block-size: 900px";
+		assertEqual(Math.round(boxOf(footNode).top - boxOf(partNode).bottom), 0, "a long page");
+		planeNode.remove();
+	},
+
 	"while the line for a lost connection shows, the head can be used and nothing of the page is covered"() {
 		for (const [contextOver, planeWidth, isPaneOpen] of [["always", 390, false], ["narrow", 390, false], ["narrow", 1000, false], [null, 1000, true]]) {
 			const { planeNode, testPlane, screenNode, openerNode } = drawPlane(contextOver, planeWidth), caseName = `${contextOver}, ${planeWidth}`, backNode = el("button", { type: "button" }, "Back");

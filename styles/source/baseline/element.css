@@ -1,6 +1,6 @@
 /* baseline: the picture of a state in full, and the picture and the arrow of a chosen row in full */
 @layer mlt.look.element {
-	view-image::before, .tile:is(:hover, [aria-pressed=true])::before, .tile:is(:hover, [aria-pressed=true])::after { opacity: 1; }
+	view-image::before, .tile:where(:not(div)):is(:hover, [aria-pressed=true])::before, .tile:where(:not(div)):is(:hover, [aria-pressed=true])::after { opacity: 1; }
 	screen-head, modal-head, menu-head, :is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { font-weight: 400; }
 	@container plane (inline-size < 700px) { screen, modal-screen, context-screen { letter-spacing: calc(var(--ui-font-space, 0em) - .02em); } index-header { font-weight: 400; } }
 }

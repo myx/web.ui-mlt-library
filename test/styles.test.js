@@ -93,6 +93,12 @@ const testCases = {
 		assertEqual(getComputedStyle(lookStage.querySelector("view-text"), "::after").content, '"Loading…"', `${lookName}, the word`);
 	}),
 
+	"a row to read stands as one that is pressed: the same width and place of the state, with no arrow and no hand, in every style": () => eachLook("<index-list><button type='button' class='tile' data-i='lamp'><b>Hall</b><span>on</span><i class='state' data-state='lit'>Lit</i></button><div class='tile' data-i='lamp'><b>Hall</b><span>on</span><i class='state' data-state='lit'>Lit</i></div></index-list>", (lookStage, styleName, lookName) => {
+		const [pressedPlaces, readPlaces] = [...lookStage.querySelectorAll(".tile")].map((rowNode) => { const rowBox = rowNode.getBoundingClientRect(); return [rowBox.width, rowBox.height, ...[...rowNode.children].flatMap((partNode) => { const partBox = partNode.getBoundingClientRect(); return [partBox.left - rowBox.left, partBox.top - rowBox.top]; })].map(Math.round); });
+		assertEqual(readPlaces, pressedPlaces, lookName);
+		const readNode = lookStage.querySelector("div.tile");
+		assertEqual([getComputedStyle(readNode, "::after").visibility, getComputedStyle(readNode).cursor], ["hidden", "auto"], `${lookName}, the arrow and the hand`);
+	}),
 	"a thing with no name has a faded word in its place, in every style": () => eachLook("<index-list><button class='tile'><b></b></button><button class='tile'><b>Hall</b></button></index-list><pane-block><b></b></pane-block>", (lookStage, styleName, lookName) => {
 		const [emptyName, fullName, paneName] = [...lookStage.querySelectorAll("b")].map((nameNode) => getComputedStyle(nameNode, "::after"));
 		assertEqual([emptyName.content, fullName.content, paneName.content], ['"No name"', "none", '"No name"'], lookName);
@@ -125,6 +131,61 @@ const testCases = {
 	"a state that the language has no words for is named by itself, and steps tell what is done from what failed, in every style": () => eachLook("<i class='state' data-state='odd'></i><ol class='steps'><li class='done' data-i='check'><b>Read</b></li><li class='failed' data-i='warn'><b>Check</b></li><li class='to-do' data-i='to-do'><b>Send</b></li></ol>", (lookStage, styleName, lookName) => {
 		const pictureColour = (stepSelector) => getComputedStyle(lookStage.querySelector(stepSelector), "::before").backgroundColor;
 		assertEqual([lookStage.querySelector(".state").offsetWidth > 20, new Set([".done", ".failed", ".to-do"].map(pictureColour)).size], [true, 3], lookName);
+	}),
+
+	"in a step that failed the part that went well is not red, and a name that is left out is struck through, in every style": () => eachLook("<ol class='steps'><li class='failed'><b>Copy</b><ul class='steps step-parts'><li class='done'><b>north</b></li><li class='failed'><b>south</b></li><li class='skipped'><b>west</b></li></ul></li></ol>", (lookStage, styleName, lookName) => {
+		const [stepColour, northColour, southColour] = ["b", ".done > b", ".step-parts > .failed > b"].map((nameSelector) => getComputedStyle(lookStage.querySelector(nameSelector)).color);
+		assertEqual([southColour === stepColour, northColour === stepColour, ...["skipped", "done"].map((stateName) => getComputedStyle(lookStage.querySelector(`.${stateName} > b`)).textDecorationLine)], [true, false, "line-through", "none"], lookName);
+	}),
+
+	"a check with no result never looks like one that went well, by its word, picture, colour, ground or edge, in every style": () => eachLook(["well", "warning", "failed", "unknown"].map((stateWord) => `<i class='state' data-state='check-${stateWord}' data-i='${{ well: "check", warning: "warn", failed: "close", unknown: "question" }[stateWord]}'></i>`).join(""), (lookStage, styleName, lookName) => {
+		const markLooks = [...lookStage.querySelectorAll(".state")].map((markNode) => {
+			const markStyle = getComputedStyle(markNode);
+			return [getComputedStyle(markNode, "::after").content, getComputedStyle(markNode, "::before").maskImage, markStyle.color, markStyle.backgroundColor, markStyle.outlineStyle];
+		});
+		assertEqual([0, 1, 2, 3].map((partIndex) => new Set(markLooks.map((markLook) => markLook[partIndex])).size), [4, 4, 4, 4], `${lookName}: each differs from each`);
+		assertEqual(markLooks.map((markLook) => markLook[4]), ["none", "none", "none", "dashed"], `${lookName}: the edge`);
+		assertEqual(markLooks[3][0], '"Unknown"', `${lookName}: the word`);
+	}),
+
+	"a link among commands looks as the button beside it, in every style": () => eachLook("<view-commands><button type='button' data-i='open'><menu-label>Lamps</menu-label></button><a href='https://lamps.example/' data-i='open'>Lamps</a></view-commands><p><a href='https://lamps.example/'>Lamps</a></p>", (lookStage, styleName, lookName) => {
+		const readLook = (lookNode) => {
+			const { height: nodeHeight } = lookNode.getBoundingClientRect(), nodeStyle = getComputedStyle(lookNode);
+			return [Math.round(nodeHeight), ...["color", "backgroundColor", "backgroundImage", "borderTopWidth", "borderTopColor", "borderTopLeftRadius", "boxShadow", "fontSize", "fontWeight", "paddingLeft", "textDecorationLine"].map((propertyName) => nodeStyle[propertyName])];
+		};
+		const [buttonLook, linkLook, plainLook] = [...lookStage.querySelectorAll("button, a")].map(readLook);
+		assertEqual(linkLook, buttonLook, lookName);
+		assertEqual(JSON.stringify(plainLook) === JSON.stringify(buttonLook), false, `${lookName}, a link in a text`);
+	}),
+
+	"a tag that is pressed is a mark as the others, and large enough for a finger, in every style": () => eachLook("<dl class='card menu-facts' style='inline-size: 220px'><div><dt>Tags</dt><dd><value-tags><value-tag>Kids</value-tag> <button type='button' class='value-tag'>Guests</button> <button type='button' class='value-tag'>A tag that is much longer than the item is wide</button></value-tags></dd></div></dl>", (lookStage, styleName, lookName) => {
+		const [plainTag, pressedTag, longTag] = lookStage.querySelectorAll("value-tags > *"), readLook = (tagNode) => ["color", "borderTopStyle", "borderTopColor", "borderTopLeftRadius", "fontSize"].map((propName) => getComputedStyle(tagNode)[propName]).join();
+		assertEqual([readLook(pressedTag), pressedTag.offsetHeight >= 24, getComputedStyle(pressedTag).cursor, longTag.getBoundingClientRect().right <= lookStage.firstChild.getBoundingClientRect().right], [readLook(plainTag), true, "pointer", true], lookName);
+	}),
+
+	"tags widen no item, and are read as its name is, chosen or not, in every style": () => eachLook("<div style='inline-size: 220px'><button class='tile' data-i='device'><b>Hall</b><span><value-tags><value-tag>Kids</value-tag> <value-tag>A tag that is much longer than the item is wide, and has more to say</value-tag> <value-tag>Second floor</value-tag> <value-tag>Guests</value-tag></value-tags></span></button><button class='tile' aria-pressed='true' data-i='device'><b>Hall</b><span><value-tags><value-tag>Kids</value-tag></value-tags></span></button></div>", (lookStage, styleName, lookName) => {
+		for (const tileNode of lookStage.querySelectorAll(".tile")) {
+			const tileEdge = tileNode.getBoundingClientRect().right, tagNodes = [...tileNode.querySelectorAll("value-tag")];
+			assertEqual([tileNode.offsetWidth <= 220, tagNodes.every((tagNode) => tagNode.getBoundingClientRect().right <= tileEdge && tagNode.offsetHeight > 0 && tagNode.offsetHeight < 32), tagNodes.every((tagNode) => getComputedStyle(tagNode).color === getComputedStyle(tileNode.querySelector("b")).color && getComputedStyle(tagNode).borderTopStyle === "solid")], [true, true, true], lookName);
+		}
+		const lineNode = lookStage.querySelector("span");
+		assertEqual(lineNode.scrollHeight <= lineNode.clientHeight + 1, true, `${lookName}, no line of tags is cut`);
+	}),
+
+	"a kind that the library does not know has the picture of its family, in every style": () => eachLook(["group1", "group2", "group3", "group4", "group9", "group", "device-wifi4", "device-wifi2", "device-server", "device-ceiling", "device-mesh", "device", "no-such"].map((pictureName) => `<b data-i="${pictureName}"></b>`).join(""), (lookStage, styleName, lookName) => {
+		const pictureOf = (pictureName) => getComputedStyle(lookStage.querySelector(`[data-i="${pictureName}"]`), "::before").maskImage.match(/([\w-]+)\.svg/)?.[1];
+		assertEqual([...lookStage.children].map(({ dataset: { i: pictureName } }) => pictureOf(pictureName)), ["group1", "group2", "group3", "group4", "group", "group", "device-wifi4", "device-wifi2", "device-server", "device-ceiling", "device", "device", "unknown"], lookName);
+	}),
+
+	"a balloon stands apart from the page, inside the window, and what it says is read, in every style": () => eachLook("<balloon-stack><balloon-note data-level='error' data-i='stop'><problem-level class='level-error'></problem-level><balloon-text>The lamp in the hall does not answer</balloon-text><i class='count'>3</i><button type='button' class='button-open' data-i='open'></button><button type='button' class='button-close' data-i='close'></button></balloon-note><balloon-note data-level='done'><balloon-text>Once</balloon-text><i class='count' hidden></i></balloon-note><balloon-note hidden data-level='done'><balloon-text>Later</balloon-text></balloon-note></balloon-stack>", (lookStage, styleName, lookName) => {
+		const [shownNote, onceNote, waitingNote] = lookStage.querySelectorAll("balloon-note"), closeButton = shownNote.querySelector(".button-close"), noteStyle = getComputedStyle(shownNote), stackPlace = lookStage.firstChild.getBoundingClientRect();
+		assertEqual([noteStyle.backgroundColor === "rgba(0, 0, 0, 0)", noteStyle.borderInlineStartWidth === "0px", waitingNote.offsetHeight, getComputedStyle(onceNote.querySelector(".count")).display, stackPlace.right <= innerWidth && stackPlace.left >= 0], [false, false, 0, "none", true], lookName);
+		assertEqual([closeButton.offsetWidth >= 24 && closeButton.offsetHeight >= 24, getComputedStyle(closeButton, "::after").fontSize, noteStyle.pointerEvents, getComputedStyle(lookStage.firstChild).pointerEvents], [true, "0px", "auto", "none"], `${lookName}, its button`);
+	}),
+
+	"the button of a help shows its picture alone beside the title, and is large enough to press, in every style": () => eachLook("<view-block><h2>The hall<button type='button' class='button-help' data-i='question'></button></h2></view-block>", (lookStage, styleName, lookName) => {
+		const helpButton = lookStage.querySelector("button"), { width: buttonWidth, height: buttonHeight } = helpButton.getBoundingClientRect(), pictureStyle = getComputedStyle(helpButton, "::before");
+		assertEqual([pictureStyle.display, parseFloat(pictureStyle.width) >= 12, parseFloat(pictureStyle.width) <= 1.3 * parseFloat(getComputedStyle(helpButton.parentNode).fontSize), getComputedStyle(helpButton, "::after").fontSize, buttonWidth >= 24 && buttonHeight >= 24], ["block", true, true, "0px", true], lookName);
 	}),
 
 	"the button that empties a search shows its picture alone, in every style": () => eachLook("<search-field data-i='search'><input type='search'><button class='button-clear' data-i='close'></button></search-field>", (lookStage, styleName, lookName) => {

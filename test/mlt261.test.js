@@ -2,7 +2,7 @@
 
 import {
 	VERSION, TemplateSet, Plane, BackSteps, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
-	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox, OutputView
+	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, tagsNode, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox, OutputView
 } from "../src/mlt261/index.js";
 
 const testStage = document.getElementById("testStage");
@@ -1033,6 +1033,8 @@ const testCases = {
 		assertEqual(paneNode.cloneNode(false).outerHTML, '<pane-block data-i="lamp"></pane-block>', "in a pane");
 		assertEqual(paneNode.innerHTML, listNode.innerHTML, "the same parts");
 		assertEqual(itemNode({ name: "Bare" }).innerHTML, "<b>Bare</b>", "what is not known is not there");
+		assertEqual(itemNode({ icon: "lamp", name: "Bare", isRow: true }).outerHTML, '<div class="tile" data-i="lamp"><b>Bare</b></div>', "a row to read");
+		assertEqual(itemNode({ ...lampItem, command: "pick", isRow: true }).localName, "button", "a row that is pressed");
 	},
 
 	"what opens an item is the same in every menu, and only what is possible"() {
@@ -1531,6 +1533,123 @@ const testCases = {
 		assertEqual(lineNode.textContent, "Key added", "the line");
 		testedPlane.destroy();
 		assertEqual(testedPlane.element.querySelector("plane-note"), null, "the line of a destroyed plane");
+	},
+
+	"item: its tags are marks of their own, are found by their words, and a value of a menu takes them too"() {
+		const lampNode = itemNode({ icon: "device-wifi4", name: "Hall", tags: ["Kids", "Second floor"], command: "pick" }), readTags = (tagsHost) => [...tagsHost.querySelectorAll("value-tags > value-tag")].map((tagNode) => `${tagNode.textContent}/${tagNode.title}`).join();
+		assertEqual(readTags(lampNode), "Kids/Kids,Second floor/Second floor", "the tags");
+		assertEqual(lampNode.textContent.includes("Kids Second floor"), true, "words that stay apart");
+		assertEqual(itemNode({ name: "Hall", tags: [] }).querySelector("span"), null, "no tags, no line");
+		assertEqual(readTags(el("dd", null, valueNode(["Kids"], { kind: "tags" }))), "Kids/Kids", "a value");
+	},
+
+	"tags: one that is pressed raises the command of the application with its text, and data that names a command raises none"() {
+		const testedPlane = createPlane(), seenCommands = [];
+		testedPlane.onCommand(({ detail: { command: commandName, target: targetNode } }) => seenCommands.push(`${commandName} ${targetNode.dataset.arg}`));
+		const tagsHost = testedPlane.view.screen.appendChild(tagsNode(["Kids", "Second floor"], "find-tag"));
+		tagsHost.querySelectorAll("button.value-tag")[1].click();
+		assertEqual([tagsHost.localName, tagsHost.textContent, seenCommands.join()].join("|"), "value-tags|Kids Second floor |find-tag Second floor", "the press");
+		assertEqual(valueNode(["Kids"], { kind: "tags", command: "drop-all" }).querySelector("button, [mlt-click]"), null, "a field of a service");
+		testedPlane.destroy();
+	},
+
+	"plane: a press on the text of an open panel is none on empty space"() {
+		const testedPlane = createPlane(), seenCommands = [], anchorButton = el("button", { type: "button" }, "Help");
+		testedPlane.onCommand(({ detail: { command: commandName } }) => seenCommands.push(commandName));
+		testedPlane.element.setAttribute("mlt-click-empty", "unpick");
+		testedPlane.view.screen.append(anchorButton);
+		openPanel(anchorButton, el("p", null, "Some help"));
+		testedPlane.element.querySelector("drop-panel p").click();
+		assertEqual(seenCommands.join(), "", "commands");
+		testedPlane.destroy();
+	},
+
+	"plane: a balloon tells a news, takes no focus, and the same one twice is one with a count"() {
+		const testedPlane = createPlane(), focusedInput = testedPlane.view.screen.appendChild(el("input")), stackNode = testedPlane.element.querySelector("balloon-stack");
+		const readStack = () => [...stackNode.querySelectorAll("balloon-note")].map((balloonNode) => `${balloonNode.dataset.level} ${balloonNode.querySelector("balloon-text").textContent}${balloonNode.querySelector(".count")?.textContent ?? ""}`).join("|");
+		assertEqual([stackNode.getAttribute("role"), stackNode.getAttribute("aria-atomic"), stackNode.childElementCount].join(), "status,false,0", "it stands there before");
+		focusedInput.focus();
+		const closeFirst = testedPlane.showBalloon({ text: "Connected", level: "done" });
+		testedPlane.showBalloon({ text: el("b", null, "Update"), level: "no-such" });
+		testedPlane.showBalloon({ text: "Connected", level: "done" });
+		assertEqual(readStack(), "done Connected2|info Update", "two of three");
+		assertEqual([stackNode.matches(":popover-open"), document.activeElement === focusedInput].join(), "true,true", "on top, and the focus stays");
+		closeFirst();
+		closeFirst();
+		assertEqual(readStack(), "info Update", "one closed");
+		stackNode.querySelector("button.button-close").click();
+		assertEqual(readStack(), "", "closed by its button");
+		testedPlane.showBalloon({ text: "Connected", level: "done" });
+		assertEqual(readStack(), "done Connected", "a new one starts anew");
+		testedPlane.clearBalloons();
+		assertEqual(readStack(), "", "all taken away");
+		const undoneThings = [], undoButton = (thingName) => Object.assign(el("button", { type: "button" }, "Undo"), { mltClick: () => undoneThings.push(thingName) });
+		["Hall", "Yard"].forEach((thingName) => testedPlane.showBalloon({ text: "Removed" }, undoButton(thingName)));
+		[...stackNode.querySelectorAll("balloon-text + i + button")].forEach((shownButton) => shownButton.click());
+		assertEqual(undoneThings.join(), "Hall,Yard", "two acts with the same words");
+		testedPlane.destroy();
+		assertEqual(testedPlane.element.querySelector("balloon-stack"), null, "the stack of a destroyed plane");
+	},
+
+	"plane: a balloon goes by itself after a time to read it, and waits while it is pointed at or focused"() {
+		const testedPlane = createPlane(), stackNode = testedPlane.element.querySelector("balloon-stack"), openTimers = new Map(), { setTimeout: ownSet, clearTimeout: ownClear } = window;
+		const tellStack = (eventName, eventParts) => stackNode.dispatchEvent(new (eventName.startsWith("focus") ? FocusEvent : PointerEvent)(eventName, { bubbles: true, ...eventParts }));
+		const readShown = () => [...stackNode.children].filter((balloonNode) => !balloonNode.hidden).map((balloonNode) => balloonNode.querySelector("balloon-text").textContent).join();
+		let timerCount = 0;
+		window.setTimeout = (timerWork, timerWait) => { openTimers.set(timerCount += 1, { timerWork, timerWait }); return timerCount; };
+		window.clearTimeout = (timerId) => openTimers.delete(timerId);
+		try {
+			testedPlane.showBalloon({ text: "A" });
+			const firstTimer = timerCount;
+			testedPlane.showBalloon({ text: "B".repeat(200) });
+			assertEqual(openTimers.has(firstTimer), true, "a next one keeps the time of the first");
+			testedPlane.showBalloon({ text: "A" });
+			assertEqual(openTimers.has(firstTimer), false, "the same one again has its time anew");
+			const [longWait, shortWait] = [...openTimers.values()].map(({ timerWait }) => timerWait);
+			assertEqual([shortWait >= 5000, longWait > shortWait + 5000].join(), "true,true", "the time to read");
+			tellStack("pointerenter");
+			testedPlane.showBalloon({ text: "C" });
+			assertEqual(openTimers.size, 0, "timers while it is pointed at");
+			tellStack("focusin");
+			tellStack("pointerleave");
+			assertEqual(openTimers.size, 0, "timers while the focus is in it");
+			tellStack("focusout", { relatedTarget: document.body });
+			assertEqual(openTimers.size, 3, "timers after that");
+			const goneButton = testedPlane.showBalloon({ text: "E" }) && stackNode.lastElementChild.querySelector("button.button-close");
+			document.activeElement.blur();
+			tellStack("focusin", { relatedTarget: null });
+			goneButton.click();
+			assertEqual(openTimers.size, 3, "timers after the one with the focus was closed, and nothing had it before");
+			testedPlane.showBalloon({ text: "D" });
+			assertEqual([readShown().replace(/B+/, "B"), openTimers.size].join(" "), "A,B,C 3", "a fourth waits for its place");
+			[...openTimers.values()].find(({ timerWait }) => timerWait === shortWait).timerWork();
+			assertEqual(readShown().replace(/B+/, "B"), "B,C,D", "the first went, and the fourth came");
+			testedPlane.destroy();
+			assertEqual(openTimers.size, 0, "timers of a destroyed plane");
+		} finally {
+			Object.assign(window, { setTimeout: ownSet, clearTimeout: ownClear });
+		}
+	},
+
+	"plane: a balloon over an open box is pressed and heard, and its command goes with it"() {
+		const testedPlane = createPlane(), seenCommands = [], stackNode = testedPlane.element.querySelector("balloon-stack");
+		testedPlane.onCommand(({ detail: { command: commandName, target: targetNode } }) => seenCommands.push(`${commandName} ${targetNode.dataset.arg ?? ""}`));
+		testedPlane.element.setAttribute("mlt-click-empty", "unpick");
+		testedPlane.enter(new ScreenModal(pageTemplates));
+		testedPlane.showBalloon({ text: "Kitchen has connected" }, buttonNode("open", "open-lamp", { argument: "kitchen" }));
+		testedPlane.showBalloon({ text: "Hall has connected" }, buttonNode("open", "open-lamp", { argument: "hall" }));
+		assertEqual(stackNode.closest("[inert]"), null, "within reach");
+		stackNode.querySelector("button.button-open").click();
+		assertEqual([seenCommands.join(), stackNode.childElementCount, testedPlane.view.isModal].join("|"), "open-lamp kitchen|1|true", "the command of one");
+		const closeButton = stackNode.querySelector("button.button-close");
+		closeButton.focus();
+		closeButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		assertEqual([seenCommands.length, stackNode.childElementCount, testedPlane.view.isModal].join("|"), "1|0|true", "Escape in it closes it alone");
+		testedPlane.closeModal();
+		testedPlane.showBalloon({ text: "Yard has connected" });
+		stackNode.querySelector("balloon-text").click();
+		assertEqual([seenCommands.length, stackNode.childElementCount].join("|"), "1|1", "a press on its text");
+		testedPlane.destroy();
 	},
 
 	async "back: each thing on top is a step, and one that stays keeps its step"() {

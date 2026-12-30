@@ -464,6 +464,23 @@
 		display: block;
 	}
 
+	/* it stays in view, so the next place that goes is one press away */
+	compare-head {
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 1;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: calc(var(--lt-gap) / 2) var(--lt-gap);
+		padding-block: calc(var(--lt-gap) / 2);
+	}
+
+	text-compare tr[aria-current] del {
+		outline: 2px solid;
+		outline-offset: -2px;
+	}
+
 	text-compare > table {
 		inline-size: 100%;
 		table-layout: fixed;
@@ -517,6 +534,22 @@
 		inline-size: 100%;
 		min-block-size: var(--lt-clickable-sz);
 		cursor: pointer;
+	}
+
+	block-help {
+		display: block;
+		max-inline-size: 32em;
+		max-block-size: 60vh;
+		overflow-y: auto;
+		padding: var(--lt-gap);
+	}
+
+	/* its place is kept before the film is loaded, and a tall film leaves room for the rest */
+	view-block video {
+		display: block;
+		inline-size: 100%;
+		max-block-size: 70vh;
+		aspect-ratio: 16 / 9;
 	}
 
 	chart-bar {

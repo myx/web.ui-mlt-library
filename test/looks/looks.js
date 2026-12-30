@@ -2,7 +2,7 @@
 
 import { blockNode } from "../../src/mlt261-blocks/index.js";
 import { Form } from "../../src/mlt261-forms/index.js";
-import { FindBox, MenuStack, OutputView, PanelBoard, RecordTable, StageBoard, problemNode, SectionList, stepNode, TalkView, TreeList, buttonNode, el, itemNode, panelNode, showWays, valueNode } from "../../src/mlt261/index.js";
+import { FindBox, MenuStack, OutputView, PanelBoard, RecordTable, StageBoard, problemNode, SectionList, stepNode, TalkView, TreeList, buttonNode, el, itemNode, linkNode, panelNode, showWays, addCommands, tagsNode, valueNode } from "../../src/mlt261/index.js";
 
 const headNode = (titleText) => el("screen-head", null, el("header-logo"), el("header-body", null, titleText), el("header-side", null, buttonNode("refresh"), buttonNode("menu")));
 const screenNode = (screenClass, ...bodyNodes) => el("screen", { class: screenClass }, headNode(screenClass || "Lamps"), el("screen-body", null, bodyNodes));
@@ -36,6 +36,30 @@ const SAMPLES = [
 		] }).find("hall");
 		return el("screen", null, el("screen-head", null, el("header-body", null, fieldNode)), el("screen-body", null, listNode));
 	}],
+	["Tags that are pressed", () => screenNode("", el("dl", { class: "card menu-facts" },
+		el("div", null, el("dt", null, "Tags"), el("dd", null, tagsNode(["Kids", "Second floor", "Guests"], "find-tag"))),
+		el("div", null, el("dt", null, "Marks"), el("dd", null, tagsNode(["Kids", "Second floor"])))))],
+	["The line of the organisation at the foot", () => screenNode("", el("p", { style: { margin: "auto" } }, "The sign-in stands in the middle"), el("screen-foot", { style: { "--ui-foot-line": "'Lamps and Sons, for all that shines'" } }))],
+	["Balloons", () => screenNode("", el("balloon-stack", { style: { position: "static", display: "grid" } },
+		...[["error", "stop", "The lamp in the hall does not answer", buttonNode("open", "open-lamp")], ["warn", "warn", "The key ends today"], ["done", "check", "Kitchen has connected"], ["info", "info", "A longer line of the service, to see how it stands where the place is narrow"]]
+			.map(([levelName, iconName, toldText, actNode = null]) => el("balloon-note", { "data-level": levelName, "data-i": iconName }, el("balloon-text", null, toldText), actNode, buttonNode("close")))))],
+	["Tags of an item, and the pictures of groups and devices", () => screenNode("", el("index-list", null,
+		itemNode({ icon: "device-wifi4", name: "Hall", lines: ["Ground floor"], tags: ["Kids", "Second floor", "A tag that is much longer than the item is wide, and has more to say"], command: "pick" }),
+		itemNode({ icon: "device-server", name: "Cellar", tags: ["Kids", "Guests"], command: "pick", isPressed: true }),
+		...["device-wifi2", "device-ceiling", "device-mesh", "group1", "group2", "group3", "group4", "group9"].map((pictureName) => itemNode({ icon: pictureName, name: pictureName, command: "pick" }))))],
+	["The commands of a subject under a block", () => {
+		addCommands({ add: { kinds: ["look-lamp"] }, copy: { kinds: ["look-lamp"], refusal: () => "Others use it" }, remove: { kinds: ["look-lamp"], isDanger: true, isAsking: true } });
+		return screenNode("", blockNode({ kind: "record", title: "The hall", fields: [["Lamps", 4]], commands: { kind: "look-lamp", argument: "hall" } }, 0, {}));
+	}],
+	["A link among commands", () => {
+		const siteLink = linkNode("https://lamps.example/", "Lamps");
+		siteLink.dataset.i = "open-tab";
+		return screenNode("", el("view-commands", null, buttonNode("open"), siteLink, buttonNode("cancel")), el("p", null, "In a text: ", linkNode("https://lamps.example/", "Lamps")));
+	}],
+	["Help of a view", () => screenNode("", blockNode({ kind: "record", title: "The hall", help: "The number of lamps is what the plan says, and not what was counted.\n\nAsk before you change it.", fields: [["Lamps", 4], ["Floor", "Ground"]] }, 0, {}), blockNode({ kind: "text", text: "A block with no title", help: { kind: "list", items: ["It has help too", "Drawn as a block"] } }, 1, {}))],
+	["A film, and one of a host that is not allowed", () => screenNode("", blockNode({ kind: "video", title: "The hall", name: "The hall", address: "https://films.example/hall.mp4" }, 0, { filmHosts: ["films.example"] }), blockNode({ kind: "video", title: "The yard", name: "The yard", address: "https://other.example/yard.mp4" }, 1, { filmHosts: ["films.example"] }))],
+	["Hosts: well, warning, failed, unknown", () => screenNode("", el("index-list", null, ...[["check-well", "Answers in 12 ms", 40], ["check-warning", "The disk is 91 % full", 300], ["check-failed", "No answer on port 443", 65], ["check-unknown", "Never checked"]].map(([checkState, checkReason, secondsAgo], hostIndex) => itemNode({ name: ["north", "south", "east", "west"][hostIndex], state: checkState, lines: [checkReason], checked: secondsAgo && { time: Date.now() / 1000 - secondsAgo }, command: "noop", argument: String(hostIndex) }))))],
+	["A deploy to two hosts, failed on one", () => screenNode("", el("ol", { class: "steps" }, [{ name: "Read the plan", parts: [{ name: "north", state: "done" }, { name: "south", state: "done" }], moment: "2026-12-29T10:00:00Z" }, { name: "Copy the files", hint: "120 files", parts: [{ name: "north", state: "done" }, { name: "south", state: "failed", reason: "cp: /data/www/index.html: No space left on device\nexit 1" }] }, { name: "Restart", parts: [{ name: "north", state: "now" }, { name: "south", state: "skipped" }] }, { name: "Check them" }].map(stepNode)))],
 	["Steps, and states with and without words", () => screenNode("", el("ol", { class: "steps" }, [{ name: "Read the plan", state: "done", moment: "2026-12-29T10:00:00Z" }, { name: "Write the files", state: "now", hint: "Two are left" }, { name: "Check them", state: "failed", hint: "No answer" }, { name: "Send them" }].map(stepNode)),
 		el("p", null, ["running", "waiting", "failed", "idle"].map((stateName) => el("i", { class: "state", "data-state": stateName }))))],
 	["A long text with its contents", () => screenNode("", blockNode({ kind: "markdown", hasContents: true, findLabel: "Find in the text", text: "# House\n\nTwo floors. See [the yard](#yard).\n\n```\nlamp on hall\nlamp off yard\n```\n\n## The hall\n\nOne lamp.\n\n### Lamps\n\nBoth are on.\n\n## Yard\n\nDark." }, "text", {}))],

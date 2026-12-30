@@ -28,7 +28,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 
 ## The declaration
 
-Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `id` names the block, so an application can draw that one its own way. `commands` is a bar of buttons below the block, a list of items as in a `menu`.
+Every block has a `kind`, and may have a `title`, an `id`, a `help` and `commands`. The `id` names the block, so an application can draw that one its own way. `commands` is a bar of buttons below the block, a list of items as in a `menu`. `help` is a text or a block. A button beside the title opens it in a panel, so the view stays short for who knows it. What a person must read to go on stands in the block itself.
 
 | Kind | Fields | Shows |
 |---|---|---|
@@ -37,12 +37,13 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `markdown` | `text`, `hasContents`, `findLabel` | A formatted text, see below |
 | `record` | `fields`, `values` | Names and values side by side. A field is a pair of name and value, or a declaration, see below |
 | `table` | `rows`, `columns`, `hasNumbers` | A column is a name or a declaration, which may have an `icon` and a `group`, the common head of columns side by side. A row is a list of values, or `{ cells, menu }`. `cells` is a list, or a record by the names of the columns. With the kind `command` a cell is an item as in a menu, or nothing. `hasNumbers` counts the rows |
-| `menu` | `items`, each with a `name`, and `isMore` | A row of buttons. Those with `isMore` stand under "More" |
+| `menu` | `items`, each with a `name`, and `isMore`, or a subject | A row of buttons. Those with `isMore` stand under "More". For a subject see below |
 | `form` | `name`, `isFolded` and what the application reads | A form that folds. With no `name` it does not |
 | `select` | `options` of `name`, `block`, `isOpen` | Several offers, of which a person opens one. A browser older than 2024 may leave two open |
 | `tabs` | `pages` of `name`, `icon`, `isOpen`, and `block`, or `address` with `values` | Pages behind tabs, one shown. A page with an `address` is read when it is first opened, and again after a failure |
 | `columns` | `blocks`, `columnCount` | Blocks side by side, two in a row or `columnCount`, and fewer where the place is narrow |
 | `link` | `address`, `name`, `icon`, `hint`, `hasCopy` | A link. With `hasCopy` the address is shown, with the button that copies it |
+| `video` | `address`, `name`, `poster` | A film, played in its place, see below |
 | `value` | `value`, `field` | One value alone, written as its `field` declares |
 | `list` | `items`, `isNumbered` | A list, plain or numbered. An item is a value or a block |
 | `card` | `item`, `menu`, `fields`, `values`, `pages` | One person or thing whole: a head, a row of buttons, facts and tabs, see below |
@@ -51,7 +52,7 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `line` | `points`, `measure`, `of`, `label` | One measure over time as a small line, see below |
 | `settings` | `items` | Settings with their source and the way back, see below |
 | `calendar` | `label`, `zone`, `view`, `day`, and `entries`, or `address` with `values` | Things at a time, such as schedules and routines, see below |
-| `steps` | `items` of `name`, `state`, `hint`, `moment` | Steps in their order. `state` is `done`, `now` or `failed`, and any other is still to do |
+| `steps` | `items` of `name`, `state`, `hint`, `moment`, `reason`, `parts` | Steps in their order, as `stepNode` draws them, see "Steps" in [controls.md](controls.md). `state` is `done`, `now`, `failed` or `skipped`, and any other is still to do |
 | `figures` | `items` of `name`, `value`, `note`, `state` | Single numbers, large |
 | `chart` | `items` of `name`, `value`, `label` | One bar a name, from zero up, with its value beside it. It takes no value below zero |
 
@@ -61,6 +62,7 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 - A figure and a bar take a `kind` too.
 - **A block is never markup.** Whatever a service sends is shown as text.
 - A kind the library does not know shows its `text`, so an older application can still read a newer service.
+- **`commands`, the `items` of a `menu` and the `menu` of a `card` may name a subject in place of a list**: `commands: { kind: "lamp", argument: "hall" }`. The buttons are then the ones of the application's own set that fit it, as `commandButtons` draws them, with their words, a refusal and a question. The data can name no command, so this suits what a service sends. See "The set of commands" in [commands.md](commands.md). `itemNode` is not asked.
 
 ```js
 blockNode({ kind: "steps", title: "Deploy", items: [{ name: "Build", state: "done" }, { name: "Copy", state: "now", hint: "3 hosts" }, { name: "Check" }] }, "0", {});
@@ -83,6 +85,7 @@ The library knows no command. The application makes what a person presses:
 | `readEntries` | Optional. A `calendar` with an `address`, for each span it shows | The address, and the `values` with `from` and `until`. It gives a promise of the entries. With no such tool the block is left out |
 | `entriesCommand` | Optional, a name and no function. `plane.command(name, null, {})` with it makes each `calendar` ask again, as when the service says that something changed | |
 | `partAddress` | Optional. A heading of a `markdown` with `hasContents` | The key of the heading. It gives the address that opens the text there |
+| `filmHosts` | Optional, a list and no function. The hosts whose films a `video` plays, such as `["films.example"]` | |
 | `drawings` | Optional. `{ byId, byKind }`: the application's own drawings, by the `id` of a block or by a kind | The block, its path and the tools. An `id` goes before a kind, and both before the library's own |
 
 Each may give `null`, for an answer that is there to be read alone. The entry it stands for is then left out whole: the block, its field in a `record`, its offer in a `select`, its page and tab in `tabs`, the column of menus in a `table`. `blockNode` gives `null` for a `menu`, a `form`, a `select`, `tabs` or `columns` with nothing left in it.
@@ -185,11 +188,24 @@ The kind `compare` shows what a change does to a text, such as a plan beside wha
 
 - Lines that are the same stand side by side with their numbers. A line that is gone or new has an empty place on the other side.
 - In a line that changed a little the words that differ are marked. Where less than half of a line is the same, it counts as another line and has no marks.
+- The head says how many lines go and how many are new, and stays in view. A line that became another counts in both. Its button leads to the next place where lines go, and after the last one to the first again.
 - `around` lines that are the same stand about each change, 3 where it is left out. The others fold under a button that says how many they are.
 - With no `before` every line is new, and with no `after` every line is gone. Two equal texts give one sentence that says so.
 - A carriage return is shown as `␍`, because a line that differs by it alone would look the same.
 - With more than 1000 changes between the first and the last one, all that lies between them counts as changed. So two texts with nothing in common do not hold up the page.
 - In a plane under 700 pixels wide the two stand one under the other, and a line that is the same stands there once.
+
+## A film
+
+```js
+blockNode({ kind: "video", name: "The hall", address: "https://films.example/hall.mp4", poster: "https://films.example/hall.jpg" }, "0", { ...blockTools, filmHosts: ["films.example"] });
+```
+
+- It plays an address whose host stands in `filmHosts`, with its port where it has one. An address by `http:` of another site is neither played nor a link. Another host, such as `sub.films.example`, needs an entry of its own.
+- Nothing of the film is loaded before a person presses play. The `poster` is loaded at once.
+- Any other address is a link with the `name`, and so is a film that the browser cannot play.
+- The address is that of the film itself. The page of a site with films is shown by `frameNode`.
+- A page with a security policy allows the host too, by `media-src`, and that of the poster by `img-src`.
 
 ## Markdown
 

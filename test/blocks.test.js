@@ -1,6 +1,6 @@
 // Runs in blocks.html. A test passes when its function returns, and fails when it throws.
 
-import { el } from "../src/mlt261/index.js";
+import { addCommands, el, itemNode, stepNode, syncList, valueNode } from "../src/mlt261/index.js";
 
 const { addBlockKinds, blockNode, showPart } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`
@@ -583,6 +583,104 @@ const testCases = {
 		assertEqual(blockNode({ kind: "table", columns: [{ label: "State", kind: "state" }], rows: [["running"], [null]] }, 0, testTools).querySelectorAll("td")[1].innerHTML, "", "no state, no mark");
 		assertEqual(blockNode({ kind: "record", fields: [{ name: "state", kind: "state" }], values: { state: "running" } }, 0, testTools).querySelector("dd").innerHTML, markText, "in a record");
 		assertEqual(blockNode({ kind: "value", value: "running", field: { kind: "state" } }, 0, testTools).querySelector("block-value").innerHTML, markText, "alone");
+	},
+
+	"the state of a check has its own picture on a card and as a value, and any other state has none"() {
+		const checkStates = ["check-well", "check-warning", "check-failed", "check-unknown", "running"], markOf = (parentNode) => { const { className, dataset } = parentNode.querySelector(".state"); return [className, dataset.state, dataset.i ?? null]; };
+		const expectedMarks = [["state", "check-well", "check"], ["state", "check-warning", "warn"], ["state", "check-failed", "close"], ["state", "check-unknown", "question"], ["state", "running", null]];
+		assertEqual(checkStates.map((stateName) => markOf(itemNode({ name: "north", lines: ["The disk is 91 % full"], state: stateName }))), expectedMarks, "on a card");
+		assertEqual(checkStates.map((stateName) => markOf(el("div", null, valueNode(stateName, { kind: "state" })))), expectedMarks, "as a value");
+		const checkedNode = itemNode({ name: "north", state: "check-well", lines: ["Answers"], checked: { time: Date.now() / 1000 - 300 } }), ageNode = testStage.appendChild(checkedNode).querySelector("check-age");
+		assertEqual([checkedNode.querySelectorAll("span").length, getComputedStyle(ageNode, "::before").content, ageNode.textContent.startsWith("5"), getComputedStyle(ageNode, "::after").content, itemNode({ name: "west", state: "check-unknown" }).querySelector("check-age")], [2, '"Checked "', true, '" ago"', null], "the age of the check, and none where it never came");
+	},
+
+	"the commands of a block that name a subject are the ones of the application's set, and no others"() {
+		addCommands({ "dim-lamp": { kinds: ["test-lamp"], fits: ({ isLit }) => isLit, icon: "stop", label: "Dim" }, "drop-lamp": { kinds: ["test-lamp"], refusal: ({ isShared }) => isShared && "Others use it", isDanger: true, isAsking: true }, "drop-house": { kinds: ["test-house"] } });
+		const readBar = (blockData) => [...blockNode(blockData, 0, {}).querySelectorAll("view-commands > button")].map((barButton) => [barButton.classList[0], barButton.getAttribute("mlt-click"), barButton.dataset.arg, barButton.getAttribute("aria-haspopup"), barButton.getAttribute("aria-disabled")]);
+		const lampSubject = { kind: "test-lamp", argument: "hall", isLit: true };
+		assertEqual(readBar({ kind: "text", text: "Lamp", commands: lampSubject }), [["button-dim-lamp", "dim-lamp", "hall", null, null], ["button-drop-lamp", "drop-lamp", "hall", "dialog", null]], "a bar");
+		assertEqual(readBar({ kind: "text", text: "Lamp", commands: { kind: "test-lamp", argument: "yard", isShared: true, command: "drop-house" } }), [["button-drop-lamp", null, "yard", null, "true"]], "one refused, and no command that the data names");
+		assertEqual(readBar({ kind: "card", item: { name: "Hall" }, menu: lampSubject }).length, 2, "the row of a card");
+		assertEqual([blockNode({ kind: "menu", items: { kind: "no-such-kind" } }, 0, {}), blockNode({ kind: "text", text: "Lamp", commands: { kind: "no-such-kind" } }, 0, {}).querySelector("view-commands")], [null, null], "nothing that fits");
+	},
+
+	"a block with help has a button beside its title, which shows the help and takes the focus back"() {
+		const stageNode = testStage.appendChild(el("div")), pressEscape = () => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		stageNode.append(blockNode({ kind: "record", title: "The hall", help: "What each lamp needs.\nAsk before a change.", fields: [["Lamps", 4]] }, 0, testTools), blockNode({ kind: "text", text: "No title", help: { kind: "list", items: ["one", "two"] } }, 1, testTools));
+		const [titledButton, plainButton] = stageNode.querySelectorAll("button.button-help"), openedPanel = () => stageNode.querySelector("drop-panel:not([inert])");
+		assertEqual([titledButton.parentNode.localName, titledButton.parentNode.parentNode.localName, titledButton.parentNode.textContent, titledButton.dataset.i, plainButton.parentNode.localName, titledButton.getAttribute("aria-expanded"), openedPanel()], ["h2", "view-block", "The hall", "question", "view-block", "false", null], "closed");
+		titledButton.click();
+		assertEqual([openedPanel().textContent, openedPanel().contains(document.activeElement), titledButton.getAttribute("aria-expanded")], ["What each lamp needs.\nAsk before a change.", true, "true"], "a text");
+		pressEscape();
+		assertEqual([openedPanel(), document.activeElement === titledButton], [null, true], "Escape");
+		plainButton.click();
+		assertEqual([...openedPanel().querySelectorAll("view-block li")].map((listItem) => listItem.textContent), ["one", "two"], "a block");
+		plainButton.click();
+		assertEqual([openedPanel(), blockNode({ kind: "text", title: "Yard", text: "None" }, 2, testTools).querySelector("button")], [null, null], "a second press, and a block with no help");
+	},
+
+	"a film of an allowed host has a player that loads nothing before it is pressed, and any other address stays a link"() {
+		const filmHosts = ["films.example", "own.example:8443"], drawFilm = (filmData, filmTools = { filmHosts }) => blockNode({ kind: "video", name: "The hall", ...filmData }, 0, filmTools);
+		const filmNode = drawFilm({ address: "https://films.example/hall.mp4", poster: "https://films.example/hall.jpg" }).querySelector("video");
+		assertEqual([filmNode.getAttribute("src"), filmNode.getAttribute("poster"), filmNode.controls, filmNode.preload, filmNode.autoplay, filmNode.getAttribute("aria-label")], ["https://films.example/hall.mp4", "https://films.example/hall.jpg", true, "none", false, "The hall"], "the player");
+		const filmPlayers = (filmAddress, filmTools) => { const drawnNode = drawFilm({ address: filmAddress }, filmTools); return [drawnNode.querySelectorAll("video").length, drawnNode.querySelectorAll("a").length]; };
+		assertEqual(["https://own.example:8443/a.mp4", "https://own.example/a.mp4", "http://films.example/a.mp4", "https://films.example.evil.example/a.mp4", "https://films.example@evil.example/a.mp4", "https://sub.films.example/a.mp4"].map((filmAddress) => filmPlayers(filmAddress)), [[1, 0], [0, 1], [0, 0], [0, 1], [0, 1], [0, 1]], "the host is the whole one, and http: is no address to open");
+		assertEqual([filmPlayers("https://films.example/a.mp4", {}), filmPlayers("javascript:alert(1)"), filmPlayers(undefined)], [[0, 1], [0, 0], [0, 0]], "no allowed hosts, and no address to open");
+	},
+
+	"a film that does not play gives its place to the link, with the focus"() {
+		const drawnNode = testStage.appendChild(blockNode({ kind: "video", name: "The hall", address: "https://films.example/hall.mp4" }, 0, { filmHosts: ["films.example"] })), filmNode = drawnNode.querySelector("video");
+		filmNode.focus();
+		filmNode.dispatchEvent(new Event("error"));
+		assertEqual([drawnNode.querySelectorAll("video").length, drawnNode.querySelector("a").getAttribute("href"), document.activeElement === drawnNode.querySelector("a")], [0, "https://films.example/hall.mp4", true], "the link");
+	},
+
+	"a routing change of 1200 lines: the head counts what goes and what comes, and leads from one place that goes to the next"() {
+		const runningLines = Array.from({ length: 1200 }, (emptySlot, lineIndex) => `route ${lineIndex}`), plannedLines = [...runningLines];
+		plannedLines.splice(1000, 1, "address 1000 stays no more");
+		plannedLines.splice(400, 2);
+		plannedLines.splice(100, 0, "route new");
+		const scrollNode = testStage.appendChild(el("div", { style: { "block-size": "500px", "inline-size": "360px", overflow: "auto" } }, blockNode({ kind: "compare", before: runningLines.join("\n"), after: plannedLines.join("\n") }, 0, testTools)));
+		const headNode = scrollNode.querySelector("compare-head"), jumpButton = headNode.querySelector(".button-next-gone"), currentText = () => scrollNode.querySelector("[aria-current] del")?.textContent;
+		assertEqual([...headNode.querySelectorAll("compare-count")].map((countNode) => [countNode.className, countNode.dataset.count]), [["count-gone", "3"], ["count-new", "2"]], "a line that is another counts on both sides");
+		const jumpedPlaces = [1, 2, 3].map(() => {
+			jumpButton.click();
+			const { top: rowTop, bottom: rowBottom } = scrollNode.querySelector("[aria-current]").getBoundingClientRect(), { top: boxTop, bottom: boxBottom } = scrollNode.getBoundingClientRect();
+			return [currentText(), headNode.querySelector("output").textContent, rowTop >= headNode.getBoundingClientRect().bottom && rowBottom <= boxBottom, Math.abs(headNode.getBoundingClientRect().top - boxTop) < 2, scrollNode.querySelectorAll("[aria-current]").length];
+		});
+		assertEqual(jumpedPlaces, [["route 400", "1 / 2", true, true, 1], ["route 1000", "2 / 2", true, true, 1], ["route 400", "1 / 2", true, true, 1]], "each place in view under the head, then the first again");
+		assertEqual([...scrollNode.querySelectorAll("del")].filter((goneNode) => getComputedStyle(goneNode).outlineStyle === "solid").map((goneNode) => goneNode.textContent), ["route 400"], "the line itself is framed, for its colour covers a frame of the row");
+	},
+
+	"where no line goes there is nothing to jump to"() {
+		const addedNode = blockNode({ kind: "compare", before: "one", after: "one\ntwo" }, 0, testTools);
+		assertEqual([[...addedNode.querySelectorAll("compare-count")].map((countNode) => countNode.dataset.count), addedNode.querySelector(".button-next-gone")], [["0", "1"], null], "only a new line");
+	},
+
+	"a deploy of sixty steps to two hosts: the step that failed on one of them stands open with its reason, and the others stay short"() {
+		const hostStates = (firstState, secondState, secondReason) => [{ name: "north", state: firstState }, { name: "south", state: secondState, reason: secondReason }];
+		const deploySteps = Array.from({ length: 60 }, (emptySlot, stepIndex) => ({ id: String(stepIndex), name: `Step ${stepIndex + 1}`, parts: stepIndex < 40 ? hostStates("done", "done") : stepIndex === 40 ? hostStates("done", "failed", "No space left\n  on /data") : hostStates("now", "skipped") }));
+		const stepsNode = blockNode({ kind: "steps", items: deploySteps }, 0, testTools), stepNodes = [...stepsNode.querySelector("ol.steps").children];
+		testStage.append(stepsNode);
+		assertEqual([stepNodes.length, stepNodes[0].className, stepNodes[0].querySelector(".step-parts"), stepNodes[40].className, stepNodes[41].className], [60, "done", null, "failed", "now"], "the state of a step is told by its hosts, and hosts that agree are not listed");
+		assertEqual([...stepNodes[40].querySelectorAll(".step-parts > li")].map((partNode) => [partNode.className, partNode.querySelector("b").textContent, partNode.querySelector("step-reason")?.textContent ?? null]), [["done", "north", null], ["failed", "south", "No space left\n  on /data"]], "its hosts");
+		const reasonNode = stepNodes[40].querySelector("step-reason");
+		assertEqual(reasonNode.getBoundingClientRect().height > 2 * parseFloat(getComputedStyle(reasonNode).fontSize), true, "the reason keeps its lines");
+		assertEqual([stepNodes[41].querySelectorAll("li")[1].dataset.i, getComputedStyle(stepNodes[41].querySelectorAll("step-state")[2], "::after").content], ["next", '"Left out"'], "a step that is left out");
+	},
+
+	"steps that grow while the task runs keep the rows that did not change"() {
+		const listNode = testStage.appendChild(el("ol", { class: "steps" })), hostParts = (secondState) => [{ name: "north", state: "done" }, { name: "south", state: secondState }];
+		syncList(listNode, [{ id: "1", name: "Read", state: "done" }, { id: "2", name: "Copy", parts: hostParts("now") }], { stamp: JSON.stringify, build: stepNode });
+		const [readNode, copyNode] = listNode.children;
+		syncList(listNode, [{ id: "1", name: "Read", state: "done" }, { id: "2", name: "Copy", parts: hostParts("failed") }, { id: "3", name: "Restart" }], { stamp: JSON.stringify, build: stepNode });
+		assertEqual([listNode.children[0] === readNode, listNode.children[1] === copyNode, [...listNode.children].map((stepItem) => stepItem.className)], [true, false, ["done", "failed", "to-do"]], "one kept, one drawn anew, one more");
+	},
+
+	"the state of a step with parts is the one that matters most, and a given one wins"() {
+		const stateOf = (partStates, stepFields) => blockNode({ kind: "steps", items: [{ name: "Step", parts: partStates.map((partState, partIndex) => ({ name: String(partIndex), state: partState })), ...stepFields }] }, 0, testTools).querySelector("li").className;
+		assertEqual([["done", "failed", "now"], ["done", "now"], ["done", undefined], [undefined, undefined], ["done", "skipped"], ["skipped", "skipped"], ["skipped", undefined], []].map((partStates) => stateOf(partStates)), ["failed", "now", "now", "to-do", "done", "skipped", "to-do", "to-do"], "of its parts");
+		assertEqual(stateOf(["done", "failed"], { state: "now" }), "now", "a given state");
 	},
 
 	"steps show their order, what is done, what goes on now and what failed"() {

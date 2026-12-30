@@ -92,6 +92,7 @@ A style with no tones paints all things alike, with no change in the application
 - The screens that say a state keep their own heads.
 - `--ui-logo` is the logo, and `--ui-logo-mark` a small square mark, each as `url("https://…")` with the whole address. The mark stands in a narrow head beside other things, and the logo wherever there is room. With one of them alone it serves both.
 - `--ui-font` names a font that the application has loaded, and `--ui-font-space` the space between its letters, such as `-.02em`.
+- The line of the organisation at the foot of a page is no part of the style: `plane.showFootLine(text)`, in [page.md](page.md).
 
 Set the colours of a brand on the style that the organisation chose, and take them away on every other one. A person who takes another style then gets it as it was made.
 

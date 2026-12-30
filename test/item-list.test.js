@@ -42,6 +42,19 @@ const dragOver = (hostNode, itemId, targetId) => {
 };
 
 const testCases = {
+	async "a thing that is only read stands as a row of the list, of the finds and of the tree"() {
+		const readRow = { id: "e", name: "Old lamp" }, { itemList, hostNode } = drawList(), findNode = el("search-field", null, el("input")), foundNode = el("index-list"), treeNode = el("tree-list");
+		testStage.append(findNode, foundNode, treeNode);
+		itemList.show([WORK_ITEMS[0], readRow]);
+		new mlt.TreeList(treeNode, { label: "House" }).show([WORK_ITEMS[0], readRow]);
+		new mlt.FindBox(findNode, foundNode, { label: "Find", groups: [{ id: "lamps", name: "Lamps", find: () => [WORK_ITEMS[0], readRow] }] });
+		findNode.firstChild.value = "lamp";
+		findNode.firstChild.dispatchEvent(new Event("input", { bubbles: true }));
+		for (let turnCount = 0; turnCount < 60 && foundNode.querySelectorAll(".tile").length < 2; turnCount += 1) { await new Promise((resolve) => setTimeout(resolve, 20)); }
+		assertEqual([hostNode, treeNode, foundNode].map((listNode) => [...listNode.querySelectorAll(".tile")].map((rowNode) => rowNode.localName)), [["button", "div"], ["button", "div"], ["button", "div"]], "the rows");
+		[hostNode, findNode, foundNode, treeNode].forEach((madeNode) => madeNode.remove());
+	},
+
 	"a row is the one box of an item, and has only what the application asked for"() {
 		const { hostNode } = drawList({ moveItem: null }), tileNode = rowOf(hostNode, "a").querySelector(".tile");
 		assertEqual([hostNode.firstElementChild.localName, hostNode.firstElementChild.getAttribute("aria-label"), shownOrder(hostNode)], ["item-list", "Open work", "abcd"], "the list in the order given");

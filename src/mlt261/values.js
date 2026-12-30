@@ -119,6 +119,14 @@ function choiceText(chosenId, fieldData) {
 	return chosenOption === undefined ? plainText(chosenId) : optionName(chosenOption);
 }
 
+/** Short marks, each whole on hover. With `commandName` each is a button that raises it with its text. The blanks between them keep the words apart for a search and a screen reader. */
+export function tagsNode(tagList, commandName = null) {
+	return el("value-tags", null, ...tagList.flatMap((tagText) => [
+		commandName ? el("button", { type: "button", class: "value-tag", title: tagText, "mlt-click": commandName, "data-arg": tagText }, tagText) : el("value-tag", { title: tagText }, tagText),
+		" "
+	]));
+}
+
 const listText = (listValues, fieldData) => listValues.map((listValue) => choiceText(listValue, fieldData)).join(", ");
 
 /** A person or a team by name: that of the option, else the one the value carries, else the value. */
@@ -248,6 +256,8 @@ const VALUE_WRITERS = {
 	record: choiceText,
 	several: listText,
 	list: listText,
+	// data of a service can name no command, so its tags are marks alone
+	tags: (tagList) => tagsNode(tagList),
 	person: (partyValue, fieldData) => partyNode("person", partyValue, fieldData),
 	team: (partyValue, fieldData) => partyNode("group", partyValue, fieldData),
 	// the name is the title and the accessible name, so nothing is said by the picture alone
@@ -283,8 +293,8 @@ const VALUE_WRITERS = {
 		countTimer ??= setInterval(countOn, 1000);
 		return timeNode;
 	},
-	/** The mark of a state. Its words come from the stylesheet of the language. */
-	state: (stateValue) => el("i", { class: "state", "data-state": stateValue }),
+	/** The mark of a state. Its words come from the stylesheet of the language. That of a check has a picture too, so none is told by its colour alone. */
+	state: (stateValue) => el("i", { class: "state", "data-state": stateValue, "data-i": { "check-well": "check", "check-warning": "warn", "check-failed": "close", "check-unknown": "question" }[stateValue] }),
 	password: () => "••••••"
 };
 
