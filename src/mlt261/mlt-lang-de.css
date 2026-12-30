@@ -129,8 +129,9 @@
 	.gauge-level[data-state="check-failed"]::after { content: "Zu hoch"; }
 	.gauge-level.low[data-state="check-warning"]::after { content: "Niedrig"; }
 	.gauge-level.low[data-state="check-failed"]::after { content: "Zu niedrig"; }
-	.gauge-level.not-read[data-state="check-failed"]::after { content: "Nicht gelesen"; }
-	.gauge-counted::before { content: "Gezählt "; }
+	:is(.gauge-level, .figure-level).not-read[data-state="check-failed"]::after { content: "Nicht gelesen"; }
+	:is(.gauge-counted, .figure-counted)::before { content: "Gezählt "; }
+	.figure-level[data-state="check-warning"]::after { content: "Nicht aktuell"; }
 	check-age::before { content: "Vor "; }
 	check-age::after { content: " geprüft"; }
 	:is(.tile, pane-block) > b:empty::after { content: "Ohne Namen"; }

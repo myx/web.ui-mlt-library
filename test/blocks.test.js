@@ -596,11 +596,22 @@ const testCases = {
 		assertEqual([changeOf({ value: 69.04, kind: "percent", compareWith: { value: 69 }, moreIs: "bad" }), changeOf({ value: 0.2, kind: "percent", compareWith: { value: 0.1 }, moreIs: "bad" })], ['same||"unchanged"', 'worse|+0.1|"points"|"worse"'], "a change that would be written as nothing is none");
 		assertEqual([changeOf({ value: 5 }), changeOf({ value: null, compareWith: { value: 4 } }), changeOf({ value: 5, compareWith: { value: null } }), changeOf({ value: { amount: 30, currency: "EUR" }, kind: "money", compareWith: { value: { amount: 20, currency: "EUR" } }, moreIs: "bad" })], [null, null, null, 'worse|+50%|"worse"'], "nothing is said where one is not known");
 		assertEqual(textsOf(drawBlock({ kind: "figures", items: [{ name: "Runs", value: 112, compareWith: { name: "Yesterday", value: 100 } }] }), "dd.figure-before"), ["Yesterday 100"], "the time before by its name");
-		assertEqual(textsOf(drawBlock({ kind: "figures", items: [{ name: "Runs", value: null }] }), "dd"), ["–"], "not known is no zero");
+		assertEqual(textsOf(drawBlock({ kind: "figures", items: [{ name: "Runs", value: null }] }), "dd:not([class])"), ["–"], "not known is no zero");
 		const rowNode = drawBlock({ kind: "figures", items: [{ name: "Load", value: 12.5, kind: "percent", lastValues: [1, 2], compareWith: { name: "Yesterday", value: 10 } }, { name: "Runs", value: 1, lastValues: [1, 2] }] });
 		rowNode.style.inlineSize = "40em";
 		const [pointsBox, wayBox, ...lineBoxes] = [rowNode.querySelector(".figure-points"), rowNode.querySelector(".figure-change > i"), ...rowNode.querySelectorAll(".figure-line")].map((partNode) => partNode.getBoundingClientRect());
 		assertEqual([wayBox.left > pointsBox.right, Math.abs(lineBoxes[0].bottom - lineBoxes[1].bottom) < 1], [true, true], "the change is one line, and the small lines of a row stand at one height");
+	},
+
+	async "a figure that is not known, old or failed says so, and when it was read"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js"), readAt = "2026-05-04T10:00:00Z", blockOf = (...givenItems) => ({ kind: "figures", items: givenItems.map((givenFacts, itemIndex) => ({ id: `f${itemIndex}`, name: "Runs", ...givenFacts })) });
+		const looksOf = (drawnNode) => [...drawnNode.querySelectorAll("dl > div")].map((figureNode) => [figureNode.className, figureNode.querySelector("dd:not([class])").textContent, ...[...figureNode.querySelectorAll(".figure-level")].map((levelNode) => `${levelNode.dataset.state} ${getComputedStyle(levelNode, "::after").content}`), ...textsOf(figureNode, ".figure-problem"), figureNode.querySelectorAll(".figure-counted time").length].join("|"));
+		const drawnNode = drawBlock(blockOf({ value: 0, countedAt: readAt }, { value: null }, { value: 4, isOld: true, countedAt: readAt }, { value: 4, problem: "No answer", countedAt: readAt }, { problem: "No answer" }));
+		assertEqual(looksOf(drawnNode), ["|0|1", 'not-known|–|check-unknown "Unknown"|0', 'old|4|check-warning "Not up to date"|1', 'old|4|check-failed "Not read"|No answer|1', 'not-known|–|check-failed "Not read"|No answer|0'], "each says what it is");
+		assertEqual(getComputedStyle(drawnNode.querySelector(".figure-counted"), "::before").content, '"Counted "', "the moment has its word");
+		const listNode = drawnNode.querySelector("dl");
+		updateBlock(drawnNode, blockOf({ value: null }, { value: 1 }, { value: 5, countedAt: readAt }, { value: 6 }, { value: 7 }), "0", testTools);
+		assertEqual([drawnNode.querySelector("dl") === listNode, looksOf(drawnNode)], [true, ['not-known|–|check-unknown "Unknown"|0', "|1|0", "|5|1", "|6|0", "|7|0"]], "and newer figures take it off");
 	},
 
 	async "newer figures stand in the same place, and the focus stays on their commands"() {

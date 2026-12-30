@@ -129,8 +129,9 @@
 	.gauge-level[data-state="check-failed"]::after { content: "Слишком много"; }
 	.gauge-level.low[data-state="check-warning"]::after { content: "Мало"; }
 	.gauge-level.low[data-state="check-failed"]::after { content: "Слишком мало"; }
-	.gauge-level.not-read[data-state="check-failed"]::after { content: "Не прочитано"; }
-	.gauge-counted::before { content: "Подсчитано "; }
+	:is(.gauge-level, .figure-level).not-read[data-state="check-failed"]::after { content: "Не прочитано"; }
+	:is(.gauge-counted, .figure-counted)::before { content: "Подсчитано "; }
+	.figure-level[data-state="check-warning"]::after { content: "Устарело"; }
 	check-age::before { content: "Проверено "; }
 	check-age::after { content: " назад"; }
 	:is(.tile, pane-block) > b:empty::after { content: "Без имени"; }

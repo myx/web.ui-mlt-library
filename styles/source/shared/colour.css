@@ -54,7 +54,7 @@
 	:is(parts-bar, part-row) > .part-free { color: color-mix(in srgb, var(--ui-ink) 16%, transparent); } :is(parts-bar, part-row) > .not-known { color: color-mix(in srgb, var(--ui-ink) 35%, transparent); } parts-bar > .whole-mark { color: var(--ui-ink); }
 	ranked-row > i { background-color: color-mix(in srgb, light-dark(#257de0, #338ced) 28%, transparent); } ranked-row:has(> .chart-rest) > i { background-color: color-mix(in srgb, var(--ui-ink) 16%, transparent); }
 	state-tile, states-grid > details { border-color: var(--ui-line); }
-	.figure-line { color: var(--ui-calm); } .figure-change[data-change=better] { color: var(--ui-ok); } .figure-change[data-change=worse] { color: var(--ui-bad); }
+	dl > :is(.not-known, .old) > dd:not([class]) { color: light-dark(#737986, #8f96a5); } .figure-line { color: var(--ui-calm); } .figure-change[data-change=better] { color: var(--ui-ok); } .figure-change[data-change=worse] { color: var(--ui-bad); }
 	.gauge-track { stroke: color-mix(in srgb, var(--ui-ink) 16%, transparent); } path.gauge-fill { stroke: currentColor; } path.gauge-mark { stroke: var(--ui-ink); }
 	.bars > .not-known > gauge-scale { color: color-mix(in srgb, var(--ui-ink) 35%, transparent); background-color: transparent; }
 	progress-bar { background-color: color-mix(in srgb, currentColor 20%, transparent); } progress-bar > i { background-color: var(--ui-ok); } section-list > details > summary { color: var(--ui-ink); background-color: var(--ui-sunken); }

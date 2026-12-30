@@ -167,6 +167,13 @@ const testCases = {
 		assertEqual([luminanceOf(awayLook[1]) < luminanceOf(longLook[1]), contrastOf(...awayLook) >= 4.5], [true, true], `${lookName}: away, ${awayLook}`);
 	}),
 
+	"a figure that is not known or old is paler than one of now, and still readable, in every style": () => eachLook("<view-block data-kind='figures'><dl><div><dt>Runs</dt><dd>0</dd></div><div class='not-known'><dt>Runs</dt><dd>–</dd></div><div class='old'><dt>Runs</dt><dd>4</dd></div></dl></view-block>", (lookStage, styleName, lookName) => {
+		const [nowColour, ...paleColours] = [...lookStage.querySelectorAll("dd")].map((valueNode) => getComputedStyle(valueNode).color);
+		assertEqual(paleColours.map((paleColour) => paleColour === nowColour), [false, false], `${lookName}: paler`);
+		const paperColour = hexOf(getComputedStyle(lookStage.querySelector("dl > div")).backgroundColor);
+		assertEqual(paleColours.map((paleColour) => contrastOf(hexOf(paleColour), paperColour) >= 3), [true, true], `${lookName}: readable, ${paleColours} on ${paperColour}`);
+	}),
+
 	"a check with no result never looks like one that went well, by its word, picture, colour, ground or edge, in every style": () => eachLook(["well", "warning", "failed", "unknown"].map((stateWord) => `<i class='state' data-state='check-${stateWord}' data-i='${{ well: "check", warning: "warn", failed: "close", unknown: "question" }[stateWord]}'></i>`).join(""), (lookStage, styleName, lookName) => {
 		const markLooks = [...lookStage.querySelectorAll(".state")].map((markNode) => {
 			const markStyle = getComputedStyle(markNode);

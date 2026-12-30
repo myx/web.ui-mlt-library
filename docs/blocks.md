@@ -55,7 +55,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `settings` | `items` | Settings with their source and the way back, see below |
 | `calendar` | `label`, `zone`, `view`, `day`, and `entries`, or `address` with `values` | Things at a time, such as schedules and routines, see below |
 | `steps` | `items` of `name`, `state`, `hint`, `moment`, `reason`, `parts` | Steps in their order, as `stepNode` draws them, see "Steps" in [controls.md](controls.md). `state` is `done`, `now`, `failed` or `skipped`, and any other is still to do |
-| `figures` | `items` of `name`, `value`, `note`, `state`, `lastValues`, `compareWith`, `moreIs` | Single numbers, large, with their last time and their change, see below |
+| `figures` | `items` of `name`, `value`, `note`, `state`, `countedAt`, `isOld`, `problem`, `lastValues`, `compareWith`, `moreIs` | Single numbers, large, with their last time and their change, see below |
 | `gauges` | `items` of `name`, `value`, `limit`, `warnFrom`, `badFrom`, and `drawAs`, `measure` | Values of now against their limits, as arcs or bars, see [gauges.md](gauges.md) |
 | `ranked` | `items` of `id`, `name`, `value`, `menu`, and `leftOut`, `measure`, `maxNamed` | The greatest few, each with a bar behind it, and the Rest, see [ranked.md](ranked.md) |
 | `day-strip` | `items`, `from` and `until` | What was, runs and comes on one line of time, with now marked, see [strip.md](strip.md) |
@@ -185,12 +185,16 @@ blockNode({ kind: "line", label: "Hours of light", measure: { kind: "number", un
 
 | Field | What it does |
 |---|---|
-| `value` | The figure, written as its `kind` says. `null` is not known, and stands as a dash |
+| `value` | The figure, written as its `kind` says. `null` is not known, and stands as a dash with its word |
+| `countedAt` | The moment it was read. It stands under the figure |
+| `isOld` | The figure is too old, which the service decides |
+| `problem` | What went wrong when it was to be read. A `value` from before may stand with it |
 | `lastValues` | Figures at even steps of time, the latest last, as a small line. `null` is a gap. With less than two known ones there is no line |
 | `compareWith` | The same figure of the time before, `{ name, value }`. The change is said in percent, for the kind `percent` in points, and from nothing as it is. With a `name` the figure of that time stands there too |
 | `moreIs` | `good` or `bad`: the change is then better or worse, by a word and by its colour. With none it is only more or less |
 | `menu` | Commands of this figure |
 
+- Not known, old and not read each have a word and a picture, and the number is paler. None of them looks like zero. The fields are those of a gauge, see [gauges.md](gauges.md).
 - The small line goes from its least figure to its greatest, so it shows the course and not the size. The size stands in the number.
 - `updateBlock` puts newer figures in the same place, and the focus stays on their commands. Other figures and other commands are drawn anew. Give a figure an `id` where its name may change.
 
