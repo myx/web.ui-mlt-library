@@ -118,6 +118,27 @@ const testCases = {
 		assertEqual([headNode.parentNode === listNode, listNode.firstElementChild === headNode, names()], [true, true, "Two"], "the other child");
 		assertThrows(() => draw([ONE, TWO, { ...ONE }]), /two rows of one list have the key 'a'/, "one key twice");
 		assertEqual(names(), "Two", "the list after the refusal");
+	},
+
+	"list: while the page is out of sight nothing that left stays, and what is on its way out goes with the sight"() {
+		const styleNode = document.createElement("style");
+		styleNode.textContent = "@keyframes test-out { to { opacity: 0; } } .ui-row-out { animation: test-out 1s; }";
+		testStage.append(styleNode);
+		let isHidden = false;
+		Object.defineProperty(document, "hidden", { configurable: true, get: () => isHidden });
+		try {
+			const { draw, listNode } = createList();
+			draw([ONE, TWO, THREE]);
+			draw([ONE, TWO]);
+			assertEqual(listNode.children.length, 3, "rows in sight, one on its way out");
+			isHidden = true;
+			document.dispatchEvent(new Event("visibilitychange"));
+			assertEqual(listNode.children.length, 2, "rows once the page is out of sight");
+			draw([ONE]);
+			assertEqual(listNode.children.length, 1, "rows after a change out of sight");
+		} finally {
+			delete document.hidden;
+		}
 	}
 };
 

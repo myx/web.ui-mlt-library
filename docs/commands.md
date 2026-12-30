@@ -31,7 +31,7 @@ A button is known by its name alone. The set gives its icon, and the stylesheet 
 
 **The picture stands in `::before`, and the words in `::after`.** `mlt.css` draws the picture of an element with `data-i` or `data-icon`, in the colour of its text. A stylesheet of a language that writes the words of a button in `::before` loses them behind the picture.
 
-- The library has these pictures, in the folder `i`: `add`, `back`, `check`, `close`, `connect`, `copy`, `info`, `install`, `key`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `question`, `remove`, `retry`, `run`, `search`, `send`, `stop`, `to-do` and `warn`.
+- The library has these pictures, in the folder `i`: `add`, `back`, `check`, `close`, `connect`, `copy`, `info`, `install`, `key`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `question`, `remove`, `reset`, `retry`, `run`, `search`, `send`, `stop`, `to-do` and `warn`.
 - An application adds its own in a later layer: `[data-i="lamp"]::before { mask-image: url(i/lamp.svg); }`. A name with no picture shows a neutral one, a dot in a ring, so nothing is ever drawn as a hole.
 - A button in a head shows its picture alone, and its word stays its accessible name. The class `worded` shows both.
 

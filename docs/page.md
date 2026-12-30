@@ -227,7 +227,7 @@ A page may ask for Trusted Types in its security policy: `require-trusted-types-
 
 ## Motion
 
-The layer `mlt.motion` holds all of it, and a style tunes it in a later layer. All of it is off where the system asks for less motion. Nothing waits for a motion, and a press during one counts at once.
+The layer `mlt.motion` holds all of it, and a style tunes it in a later layer. All of it is off where the system asks for less motion, and while the page is out of sight: a browser holds motions still there, and what leaves would stay. Nothing waits for a motion, and a press during one counts at once.
 
 | What | How it moves |
 |---|---|

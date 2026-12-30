@@ -346,6 +346,7 @@ buildOutput.show(lines, firstNumber);
 
 - It follows its end and stays where a person reads, as a conversation does, with the same button `newest`.
 - `firstNumber` is the number of the first line given, and 0 when left out. An application that keeps only the last lines counts it up, and the list says that older lines are not kept.
+- The last 2000 lines stand in the page. Of a longer output the older ones are left out, and the list says so too.
 - An output that takes the place of another one is told from it by a gap in the numbers, or by a number that goes back. For one that starts at the same number make a new `output-view`.
 - With a `findLabel` a search stands above the lines. It marks each line that holds the words, in any case, and says how many there are. `Enter` goes to the next one, and with Shift to the one before.
 

@@ -9,6 +9,8 @@ const testStage = document.getElementById("testStage");
 const testReport = document.getElementById("testReport");
 const pageTemplates = new TemplateSet();
 const adoptedCount = pageTemplates.adopt(document);
+// the tests run in no window, and the motions here are those of a page in sight
+Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
 let failedCount = 0;
 
 function assertEqual(actualValue, expectedValue, checkedMatter) {
@@ -624,6 +626,22 @@ const testCases = {
 		assertEqual(heardCommands.join(), "lamp-open button hall,lamp-light lamp-block true", "both on one bus");
 	},
 
+	"output: only the last 2000 lines stand in the page, and the list says that its start is cut"() {
+		const outputNode = testStage.appendChild(el("output-view")), longOutput = new OutputView(outputNode, { label: "Build" }), listNode = outputNode.querySelector("output-list");
+		const linesTo = (lineCount) => Array.from({ length: lineCount }, (_unused, lineIndex) => `line ${lineIndex}`);
+		const readList = () => [listNode.children.length, listNode.firstElementChild.textContent, listNode.lastElementChild.textContent, listNode.classList.contains("cut")].join(", ");
+		longOutput.show(linesTo(2000));
+		assertEqual(readList(), "2000, line 0, line 1999, false", "as many as fit");
+		const keptNode = listNode.children[5];
+		longOutput.show(linesTo(2005));
+		assertEqual(readList(), "2000, line 5, line 2004, true", "five more");
+		assertEqual(listNode.firstElementChild, keptNode, "a line that stays is not drawn again");
+		longOutput.show(linesTo(9000));
+		assertEqual(readList(), "2000, line 7000, line 8999, true", "far more at once");
+		longOutput.show(linesTo(3000).slice(500), 9500);
+		assertEqual(readList(), "2000, line 1000, line 2999, true", "with a number of the first line given");
+	},
+
 	async "an output follows its end, stays where a person reads, drops its oldest lines, and is searched"() {
 		const layoutLink = await addLayout(), outputNode = createPlane().enter(new PlainScreen()).screen.appendChild(el("output-view", { style: { "block-size": "300px" } }));
 		const makeLines = (firstNumber, lineCount) => Array.from({ length: lineCount }, (emptySlot, lineIndex) => `Line ${firstNumber + lineIndex}${(firstNumber + lineIndex) % 20 === 5 ? " Failed" : ""}`);
@@ -962,6 +980,18 @@ const testCases = {
 		assertEqual(toldBy(() => testPlane.enter(new PlainScreen())), "/", "and left without a word");
 	},
 
+	"screen: one that was let go out of sight leaves the page, and is whole when it is entered again"() {
+		const testPlane = createPlane(), firstScreen = Object.assign(new PlainScreen(), { isKept: true }), typedNode = firstScreen.screen.appendChild(el("input"));
+		testPlane.enter(firstScreen);
+		typedNode.value = "half a word";
+		testPlane.enter(new PlainScreen());
+		assertEqual(firstScreen.screen.isConnected, true, "kept out of sight");
+		firstScreen.release();
+		assertEqual(firstScreen.screen.isConnected, false, "let go");
+		testPlane.enter(firstScreen);
+		assertEqual([testPlane.view === firstScreen, typedNode.isConnected, typedNode.value, firstScreen.screen.matches(".ui-hide, .ui-disappear")].join(), "true,true,half a word,false", "entered again");
+	},
+
 	async "a kept screen stays as it was left while others are shown, its frame included, and goes when it is let go"() {
 		const layoutLink = await addLayout(), testPlane = createPlane(), keptScreen = new PlainScreen(), frameNode = el("iframe", { srcdoc: '<body style="height:4000px"><input>' });
 		keptScreen.isKept = true;
@@ -1012,6 +1042,17 @@ const testCases = {
 		}
 		for (const fieldKind of [undefined, "number", "moment", "flag", "choice", "several", "link", "code", "bytes", "period", "list", "password"]) {
 			assertEqual(writtenValue(null, { kind: fieldKind }), "", `no value of ${fieldKind}`);
+		}
+	},
+
+	async "reset and retry stand side by side, each with a picture of its own"() {
+		const layoutLink = await addLayout();
+		try {
+			const pictureNames = ["reset", "retry"].map((buttonName) => getComputedStyle(testStage.appendChild(buttonNode(buttonName)), "::before").maskImage.match(/[^/]+\.svg/)?.[0]);
+			assertEqual(pictureNames.join(), "reset.svg,retry.svg", "their pictures");
+			assertEqual((await fetch("../src/mlt261/i/reset.svg")).ok, true, "the file of the new one");
+		} finally {
+			layoutLink.remove();
 		}
 	},
 

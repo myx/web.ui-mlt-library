@@ -325,6 +325,7 @@
 	:is([data-i="open-tab"], [data-icon="open-tab"])::before { mask-image: url(i/open-tab.svg); }
 	:is([data-i="question"], [data-icon="question"])::before { mask-image: url(i/question.svg); }
 	:is([data-i="remove"], [data-icon="remove"])::before { mask-image: url(i/remove.svg); }
+	:is([data-i="reset"], [data-icon="reset"])::before { mask-image: url(i/reset.svg); }
 	:is([data-i="retry"], [data-icon="retry"])::before { mask-image: url(i/retry.svg); }
 	:is([data-i="search"], [data-icon="search"])::before { mask-image: url(i/search.svg); }
 	:is([data-i="warn"], [data-icon="warn"])::before { mask-image: url(i/warn.svg); }
