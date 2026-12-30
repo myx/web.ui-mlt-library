@@ -32,7 +32,7 @@
 	problem-level.level-warn::after { content: "Warning"; }
 	problem-level.level-info::after { content: "Note"; }
 	button.button-stop::after { content: "Stop"; }
-	bars-none::before { content: "Nothing yet"; }
+	:is(bars-none, line-none)::before { content: "Nothing yet"; }
 	span.series-other::before { content: "Other"; }
 	span.series-none::before { content: "None"; }
 	span.series-sum::before { content: "Total"; }

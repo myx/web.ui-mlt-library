@@ -2,7 +2,7 @@
 
 import { blockNode } from "../../src/mlt261-blocks/index.js";
 import { Form } from "../../src/mlt261-forms/index.js";
-import { FindBox, MenuStack, OutputView, PanelBoard, problemNode, SectionList, stepNode, TalkView, TreeList, buttonNode, el, itemNode, showWays, valueNode } from "../../src/mlt261/index.js";
+import { FindBox, MenuStack, OutputView, PanelBoard, problemNode, SectionList, stepNode, TalkView, TreeList, buttonNode, el, itemNode, panelNode, showWays, valueNode } from "../../src/mlt261/index.js";
 
 const headNode = (titleText) => el("screen-head", null, el("header-logo"), el("header-body", null, titleText), el("header-side", null, buttonNode("refresh"), buttonNode("menu")));
 const screenNode = (screenClass, ...bodyNodes) => el("screen", { class: screenClass }, headNode(screenClass || "Lamps"), el("screen-body", null, bodyNodes));
@@ -75,6 +75,8 @@ const SAMPLES = [
 		showWays(waysNode, [{ id: "key", name: "Key of this browser" }, { id: "house", name: "The house", state: "waiting" }, { id: "street", name: "The street", state: "unready" }, { id: "town", name: "The town", state: "refused", reason: "It did not answer" }]);
 		return screenNode("", waysNode);
 	}],
+	["A small line over time in a panel", () => screenNode("", panelNode({ id: "light", title: "Hours of light", moment: new Date(Date.now() - 60000).toISOString() }, blockNode({ kind: "line", label: "Hours of light", measure: { kind: "number", unit: "h" },
+		points: Array.from({ length: 21 }, (emptySlot, dayIndex) => ({ moment: `2026-05-${String(dayIndex + 1).padStart(2, "0")}`, value: dayIndex === 8 || dayIndex === 10 ? null : 4 + dayIndex * 5 % 7 })) }, "line", {})))],
 	["Bars by day, stacked by a second choice", () => screenNode("", blockNode({ kind: "day-bars", label: "Hours of light", measure: { kind: "number", unit: "h" },
 		groupings: [{ name: "room", label: "By room" }, { name: "keeper", label: "By keeper" }],
 		rows: Array.from({ length: 84 }, (emptySlot, rowIndex) => ({ day: `2026-05-${String(1 + Math.floor(rowIndex / 4)).padStart(2, "0")}`, room: ["Hall", "Yard", "Roof", "Gate"][rowIndex % 4], keeper: ["Ada", "Bo", "Cy"][rowIndex % 3], value: rowIndex % 28 > 23 ? 0 : 1 + rowIndex * 7 % 5 })) }, "bars", {}))],

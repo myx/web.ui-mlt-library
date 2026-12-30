@@ -166,6 +166,63 @@ const testCases = {
 		const { boardNode, panelBoard } = drawBoard(), [lampsNode, doorsNode] = boardNode.children;
 		panelBoard.show([housePanels[0], { id: "doors", title: "Gates" }]);
 		assertEqual([boardNode.children[0] === lampsNode, boardNode.children[1] === doorsNode, boardNode.children[1].querySelector("b").textContent], [true, false, "Gates"], "the panels");
+	},
+
+	"a figure that answers the pointer is reached inside a panel, and a press on it still opens the panel"() {
+		const pressedNodes = [], figureNode = el("p", { tabindex: "0" }, "Two"), innerNode = el("button", null, "Off"), panelNode = drawPanel({ id: "lamps", title: "Lamps", command: "open" }, figureNode, innerNode), figureBox = (panelNode.scrollIntoView(), figureNode.getBoundingClientRect());
+		assertEqual(document.elementFromPoint(figureBox.left + 5, figureBox.top + 5) === figureNode, true, "under the pointer");
+		panelNode.querySelector("panel-head > button").addEventListener("click", () => pressedNodes.push("title"));
+		innerNode.click();
+		assertEqual(pressedNodes, [], "a press on a button inside");
+		figureNode.click();
+		assertEqual(pressedNodes, ["title"], "a press");
+	},
+
+	"a panel is dragged by its handle to the place of another, and the application hears of it once"() {
+		const toldArrangements = [], { boardNode, panelBoard } = drawBoard({ onArrange: (newArrangement) => toldArrangements.push(newArrangement) });
+		const handleOf = (panelId) => boardNode.querySelector(`[data-panel=${panelId}] drag-handle`), sendPointer = (targetNode, eventName, pointNode, eventData = {}) => {
+			const pointBox = pointNode.getBoundingClientRect(), sentEvent = new PointerEvent(eventName, { bubbles: true, cancelable: true, button: 0, clientX: pointBox.left + pointBox.width / 2, clientY: pointBox.top + pointBox.height / 2, ...eventData });
+			targetNode.dispatchEvent(sentEvent);
+			return sentEvent;
+		};
+		const panelOf = (panelId) => boardNode.querySelector(`[data-panel=${panelId}]`), marksNow = () => [...boardNode.children].map((panelNode) => ["dragged", "drop-before", "drop-after"].filter((markName) => panelNode.classList.contains(markName)).join());
+		assertEqual(handleOf("lamps").checkVisibility(), false, "no handle before the board is arranged");
+		panelBoard.isArranging = true;
+		boardNode.scrollIntoView();
+		assertEqual([handleOf("lamps").checkVisibility(), handleOf("lamps").getAttribute("aria-hidden"), getComputedStyle(handleOf("lamps")).touchAction], [true, "true", "none"], "the handle, and the buttons are for the keys");
+		assertEqual(sendPointer(handleOf("lamps"), "pointerdown", handleOf("lamps")).defaultPrevented, true, "no text is chosen by it");
+		sendPointer(window, "pointermove", panelOf("lamps"));
+		assertEqual(marksNow(), ["dragged", "", ""], "over its own place");
+		sendPointer(window, "pointermove", panelOf("heat"));
+		assertEqual([marksNow(), toldArrangements.length], [["dragged", "", "drop-after"], 0], "where it would go");
+		sendPointer(window, "pointerup", panelOf("heat"));
+		assertEqual([shownTitles(boardNode), toldArrangements, marksNow()], [["Doors", "Heat", "Lamps"], [{ order: ["doors", "heat", "lamps"], hidden: [] }], ["", "", ""]], "later");
+		sendPointer(handleOf("lamps"), "pointerdown", handleOf("lamps"));
+		sendPointer(window, "pointermove", panelOf("doors"));
+		assertEqual(marksNow(), ["drop-before", "", "dragged"], "before it");
+		sendPointer(window, "pointerup", panelOf("doors"));
+		assertEqual([shownTitles(boardNode), toldArrangements.length], [["Lamps", "Doors", "Heat"], 2], "earlier");
+		sendPointer(window, "pointermove", panelOf("heat"));
+		assertEqual(marksNow(), ["", "", ""], "nothing follows the pointer once it is let go");
+	},
+
+	"a drag that is given up changes nothing"() {
+		const toldArrangements = [], heardKeys = [], { boardNode, panelBoard } = drawBoard({ onArrange: (newArrangement) => toldArrangements.push(newArrangement) }), handleNode = boardNode.querySelector("drag-handle"), lastBox = () => boardNode.lastElementChild.getBoundingClientRect();
+		panelBoard.isArranging = true;
+		boardNode.scrollIntoView();
+		const listenKeys = (keyEvent) => heardKeys.push(keyEvent.key);
+		document.addEventListener("keydown", listenKeys, true);
+		for (const endEvent of [new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }), new PointerEvent("pointercancel", { bubbles: true })]) {
+			handleNode.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+			window.dispatchEvent(new PointerEvent("pointermove", { clientX: lastBox().left + 5, clientY: lastBox().top + 5 }));
+			assertEqual(boardNode.lastElementChild.className, "drop-after", "on its way");
+			document.body.dispatchEvent(endEvent);
+			window.dispatchEvent(new PointerEvent("pointerup", { clientX: lastBox().left + 5, clientY: lastBox().top + 5 }));
+			assertEqual([shownTitles(boardNode), toldArrangements.length, boardNode.querySelectorAll(".dragged, .drop-after").length], [["Lamps", "Doors", "Heat"], 0, 0], "given up");
+		}
+		document.removeEventListener("keydown", listenKeys, true);
+		handleNode.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 2 }));
+		assertEqual([heardKeys, boardNode.querySelectorAll(".dragged").length], [[], 0], "the key closes nothing else, and another button of the mouse drags nothing");
 	}
 };
 

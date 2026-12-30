@@ -47,6 +47,7 @@ Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `i
 | `list` | `items`, `isNumbered` | A list, plain or numbered. An item is a value or a block |
 | `card` | `item`, `menu`, `fields`, `values`, `pages` | One person or thing whole: a head, a row of buttons, facts and tabs, see below |
 | `day-bars` | `rows`, `groupings`, `measure`, `label` | Amounts by day as stacked bars, see below |
+| `line` | `points`, `measure`, `of`, `label` | One measure over time as a small line, see below |
 | `settings` | `items` | Settings with their source and the way back, see below |
 | `steps` | `items` of `name`, `state`, `hint`, `moment` | Steps in their order. `state` is `done`, `now` or `failed`, and any other is still to do |
 | `figures` | `items` of `name`, `value`, `note`, `state` | Single numbers, large |
@@ -123,6 +124,18 @@ blockNode({ kind: "settings", items: [
 - An item is the declaration of a field with its `value`, and may have a `source`, a `default`, a `hint` and a `menu`.
 - A value that differs from its `default` is marked, and the default stands beside it. An item of the `menu` with `isReset` is offered only there.
 - A `secret` is shown as set or not set, and has no default. Send `true` or `false`, never the secret.
+
+## A line over time
+
+```js
+blockNode({ kind: "line", label: "Hours of light", measure: { kind: "number", unit: "h" }, points: [{ moment: "2026-05-04", value: 2 }, { moment: "2026-05-05", value: 4 }] }, "0", blockTools);
+```
+
+- It is small enough for a panel of a board: `panelNode(panelData, blockNode({ kind: "line", … }, "0", blockTools))`.
+- A point has a `moment` and a `value`. `of` is the kind of the moments, `day` where nothing is said, or `moment`. The points may come in any order.
+- The value and the time of the last point stand above it. While the pointer is on the line, or the arrow keys stand on it, they are those of the nearest point.
+- The line goes from the least value to the greatest, and not from zero. It shows how a measure moves. To compare amounts, use `day-bars`.
+- A `value` of `null` breaks the line there.
 
 ## Bars by day
 

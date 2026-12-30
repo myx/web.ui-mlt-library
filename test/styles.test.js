@@ -178,6 +178,14 @@ const testCases = {
 		assertEqual([...lookStage.querySelectorAll("panel-bar > button")].map((barButton) => parseFloat(getComputedStyle(barButton).opacity) < 1), [true, false], `${lookName}, its strength`);
 	}),
 
+	"a plain search field in a head has round ends in baseline, and one inside the search box draws no line of its own": () => eachLook("<screen-head><input type='search'><search-field><input type='search'></search-field></screen-head>", (lookStage, styleName, lookName) => {
+		const [plainNode, innerNode] = [...lookStage.querySelectorAll("input")].map((inputNode) => getComputedStyle(inputNode));
+		if (styleName === "baseline") {
+			assertEqual(parseFloat(plainNode.borderTopLeftRadius) > 10, true, `${lookName}, a plain one`);
+		}
+		assertEqual(innerNode.borderTopWidth, "0px", `${lookName}, one in the box`);
+	}),
+
 	"a line with the word or parts two ways": () => eachLook("<div style='width: 300px'><or-line><b></b></or-line></div>", (lookStage, styleName, lookName) => {
 		const lineNode = lookStage.querySelector("or-line"), wordBox = lineNode.firstElementChild.getBoundingClientRect(), lineBox = lineNode.getBoundingClientRect();
 		assertEqual([getComputedStyle(lineNode.firstElementChild, "::after").content, wordBox.width > 0, Math.abs(wordBox.left + wordBox.right - lineBox.left - lineBox.right) < 2], ['"or"', true, true], `${lookName}, the word in the middle`);

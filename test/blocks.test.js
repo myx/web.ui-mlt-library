@@ -603,6 +603,33 @@ const testCases = {
 		const drawnNode = testStage.appendChild(drawBlock({ kind: "day-bars", groupings: [{ name: "room", options: ["yard", "hall", "roof"].map((roomId) => ({ id: roomId, name: roomId })) }], rows: [{ day: "2026-05-04", room: "roof", value: 3 }, { day: "2026-05-04", room: "hall", value: 1 }] }));
 		assertEqual([...drawnNode.querySelectorAll("bars-legend li")].map((lineNode) => [lineNode.querySelector("i").dataset.series, lineNode.querySelector("span").textContent]), [["2", "hall"], ["3", "roof"]], "the place among the options");
 		assertEqual([...drawnNode.querySelectorAll("[data-series]")].map((markNode) => getComputedStyle(markNode).getPropertyValue("print-color-adjust") || getComputedStyle(markNode).getPropertyValue("-webkit-print-color-adjust")), Array(4).fill("exact"), "on paper");
+	},
+
+	"a line goes by the time of its points, from the least to the greatest, and says the last one"() {
+		const drawnNode = testStage.appendChild(drawBlock({ kind: "line", label: "Lamp hours", measure: { kind: "number", unit: "h" }, points: [{ moment: "2026-05-08", value: 6 }, { moment: "2026-05-04", value: 2 }, { moment: "2026-05-05", value: 4 }] }));
+		const shownNow = () => [drawnNode.querySelector("line-moment").textContent, drawnNode.querySelector("line-value").textContent, drawnNode.querySelector("line-plot > i").style.insetInlineStart, drawnNode.querySelector("line-plot > i").style.insetBlockStart], plotNode = drawnNode.querySelector("line-plot");
+		assertEqual(drawnNode.querySelector("path").getAttribute("d"), "M0 100L25 50L100 0", "in the order of time, with the days between");
+		assertEqual([shownNow(), [...drawnNode.querySelectorAll("line-edges > *")].map((edgeNode) => edgeNode.textContent), plotNode.getAttribute("aria-label")], [["May 8, 2026", "6 h", "100%", "0%"], ["May 4, 2026", "May 8, 2026"], "Lamp hours"], "at rest");
+		const plotBox = plotNode.getBoundingClientRect();
+		plotNode.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: plotBox.left + plotBox.width * .3 }));
+		assertEqual(shownNow(), ["May 5, 2026", "4 h", "25%", "50%"], "the nearest to the pointer");
+		plotNode.dispatchEvent(new PointerEvent("pointerleave"));
+		assertEqual(shownNow()[0], "May 8, 2026", "it goes");
+		for (const keyName of ["ArrowLeft", "Home", "ArrowLeft"]) {
+			plotNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
+		}
+		assertEqual(shownNow()[0], "May 4, 2026", "by keys, and it stops at the first");
+		plotNode.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+		assertEqual(shownNow()[0], "May 5, 2026", "one step on from the first");
+		plotNode.dispatchEvent(new FocusEvent("blur"));
+		assertEqual(shownNow()[0], "May 8, 2026", "left by keys");
+	},
+
+	"a line is broken where nothing was measured, and stands in the middle where nothing changes"() {
+		const pathOf = (pointList, ofKind) => drawBlock({ kind: "line", of: ofKind, points: pointList }).querySelector("path")?.getAttribute("d");
+		assertEqual(pathOf([0, 1, 2, 3, 4].map((dayIndex) => ({ moment: 1000 * dayIndex, value: [0, 10, null, 5, 5][dayIndex] })), "moment"), "M0 100L25 0M75 50L100 50", "a gap");
+		assertEqual([pathOf([{ moment: "2026-05-04", value: 3 }, { moment: "2026-05-05", value: 3 }]), pathOf([{ moment: "2026-05-04", value: 3 }])], ["M0 50L100 50", "M50 50Z"], "no change, and one point alone");
+		assertEqual([[], [{ moment: "2026-05-04", value: null }]].map((pointList) => drawBlock({ kind: "line", points: pointList }).querySelectorAll("line-none").length), [1, 1], "nothing yet");
 	}
 };
 

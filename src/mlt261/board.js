@@ -16,7 +16,10 @@ export function panelNode({ id: panelId, title: panelTitle, moment: readMoment, 
 			commandName ? el("button", { type: "button", "mlt-click": commandName, "data-arg": commandArgument }, titleNode) : titleNode,
 			readMoment && valueNode(readMoment, { kind: "elapsed" })),
 		panelState && el("panel-state", { class: `panel-${panelState}` }, stateReason),
-		contentNodes.length > 0 && el("panel-body", null, ...contentNodes));
+		contentNodes.length > 0 && el("panel-body", { onClick({ currentTarget: bodyNode, target: clickedNode }) {
+			// a figure that answers the pointer lies above the button of the title, so its press is handed on
+			commandName && !clickedNode.closest("a, button, input, select, textarea, summary") && bodyNode.parentNode.querySelector(":scope > panel-head > button").click();
+		} }, ...contentNodes));
 }
 
 /** Panels in the order a person gave them. `arrangement` is `{ order, hidden }`, two lists of IDs, as `onArrange` told it before. */
@@ -52,6 +55,51 @@ export class PanelBoard {
 			this.#draw();
 			this.#onArrange({ order: [...this.#panelOrder], hidden: [...this.#hiddenPanels] });
 		});
+		boardNode.addEventListener("pointerdown", (pressEvent) => {
+			const draggedPanel = pressEvent.button === 0 && pressEvent.target.closest("drag-handle")?.closest("board-panel");
+			if (!draggedPanel) {
+				return;
+			}
+			pressEvent.preventDefault();
+			const dragEnd = new AbortController(), listenOptions = { signal: dragEnd.signal, capture: true };
+			let targetPanel = null;
+			const markTarget = (newTarget) => {
+				targetPanel?.classList.remove("drop-before", "drop-after");
+				targetPanel = newTarget;
+				// it takes the place of the other, which gives way to the side that it came from
+				targetPanel?.classList.add(draggedPanel.compareDocumentPosition(targetPanel) & Node.DOCUMENT_POSITION_FOLLOWING ? "drop-after" : "drop-before");
+			};
+			const endDrag = () => {
+				dragEnd.abort();
+				draggedPanel.classList.remove("dragged");
+				markTarget(null);
+			};
+			draggedPanel.classList.add("dragged");
+			window.addEventListener("pointermove", ({ clientX: pointerAcross, clientY: pointerDown }) => {
+				const pointedPanel = document.elementFromPoint(pointerAcross, pointerDown)?.closest("board-panel");
+				markTarget(pointedPanel?.parentNode === boardNode && pointedPanel !== draggedPanel ? pointedPanel : null);
+				// a panel that is seen in part comes into view, so a long board goes along
+				targetPanel?.scrollIntoView({ block: "nearest" });
+			}, listenOptions);
+			window.addEventListener("pointerup", () => {
+				const targetId = targetPanel?.dataset.panel, isAfter = targetPanel?.classList.contains("drop-after"), panelId = draggedPanel.dataset.panel;
+				endDrag();
+				if (targetId !== undefined) {
+					this.#panelOrder = this.#panelOrder.filter((orderedId) => orderedId !== panelId);
+					this.#panelOrder.splice(this.#panelOrder.indexOf(targetId) + (isAfter ? 1 : 0), 0, panelId);
+					this.#draw();
+					this.#onArrange({ order: [...this.#panelOrder], hidden: [...this.#hiddenPanels] });
+				}
+			}, listenOptions);
+			window.addEventListener("pointercancel", endDrag, listenOptions);
+			window.addEventListener("keydown", (keyEvent) => {
+				if (keyEvent.key === "Escape") {
+					keyEvent.stopImmediatePropagation();
+					keyEvent.preventDefault();
+					endDrag();
+				}
+			}, listenOptions);
+		});
 	}
 
 	get isArranging() {
@@ -76,7 +124,7 @@ export class PanelBoard {
 		syncList(this.#boardNode, shownPanels.map((panelId) => panelById.get(panelId)), {
 			build: (panelData) => {
 				const madeNode = panelNode(panelData, ...[this.#drawContent(panelData)].flat().filter(Boolean));
-				madeNode.append(el("panel-bar", null, ...["move-earlier", "move-later", "hide"].map((buttonName) => buttonNode(buttonName, null, { look: "command" }))));
+				madeNode.append(el("panel-bar", null, ...["move-earlier", "move-later", "hide"].map((buttonName) => buttonNode(buttonName, null, { look: "command" })), el("drag-handle", { "data-i": "drag", "aria-hidden": "true" })));
 				return madeNode;
 			}
 		});

@@ -10,8 +10,7 @@ Audience: developers who build an application with MLT, or MLT itself.
 
 ## Dashboard and figures
 
-- Panels put in order by dragging, beside the buttons.
-- A line over time, and a small chart in a cell.
+- A small chart in a cell of a table.
 
 ## Lists and tables
 

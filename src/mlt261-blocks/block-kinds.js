@@ -7,6 +7,7 @@ import { PartFinder } from "../mlt261/part-finder.js";
 import { linkNode, valueNode } from "../mlt261/values.js";
 import { dayBarsNodes } from "./day-bars.js";
 import { markdownNodes } from "./markdown.js";
+import { timeLineNodes } from "./time-line.js";
 
 // a detail in words longer than this folds by itself
 const DETAIL_LENGTH = 300;
@@ -258,6 +259,8 @@ export const BLOCK_KINDS = {
 	})),
 
 	"day-bars": dayBarsNodes,
+
+	line: timeLineNodes,
 
 	/** One measure over several names, from zero up. The value stands beside each bar, so the chart is its own table. */
 	chart(blockData) {
