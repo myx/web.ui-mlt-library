@@ -319,6 +319,27 @@ const testCases = {
 		assertEqual(marksNow(), ["", "", ""], "nothing follows the pointer once it is let go");
 	},
 
+	async "panels of unequal height leave no hole, and the eye reads them in their order"() {
+		testStage.style.inlineSize = "900px";
+		const panelHeights = { team: 60, machine: 300, disks: 80, tasks: 40, spending: 120, hosts: 30 }, { boardNode } = drawBoard({ drawContent: ({ id: panelId }) => el("div", { style: { "block-size": `${panelHeights[panelId]}px` } }) }, Object.keys(panelHeights).map((panelId) => ({ id: panelId, title: panelId })));
+		const nextLayout = () => new Promise((resolveNow) => { const layoutObserver = new ResizeObserver(() => { layoutObserver.disconnect(); setTimeout(resolveNow); }); layoutObserver.observe(boardNode); });
+		const boxesNow = () => [...boardNode.children].map((boardPanel) => boardPanel.getBoundingClientRect()), boardGap = parseFloat(getComputedStyle(boardNode).columnGap);
+		const holesNow = () => boxesNow().flatMap((upperBox, upperIndex, boxList) => {
+			const lowerBox = boxList.slice(upperIndex + 1).find(({ left: lowerLeft }) => Math.abs(lowerLeft - upperBox.left) < 1);
+			return lowerBox && Math.abs(lowerBox.top - upperBox.bottom - boardGap) > 1.5 ? [lowerBox.top - upperBox.bottom] : [];
+		});
+		const isInOrder = () => boxesNow().every((panelBox, panelIndex, boxList) => panelIndex === 0 || panelBox.top > boxList[panelIndex - 1].top || (panelBox.top === boxList[panelIndex - 1].top && panelBox.left > boxList[panelIndex - 1].left));
+		try {
+			await nextLayout();
+			assertEqual([new Set(boxesNow().map(({ left: panelLeft }) => Math.round(panelLeft))).size > 1, holesNow(), isInOrder()], [true, [], true], "side by side, with the gap alone between them");
+			boardNode.querySelector("[data-panel=team] panel-body > div").style.blockSize = "200px";
+			await nextLayout();
+			assertEqual([holesNow(), isInOrder()], [[], true], "and after one has grown");
+		} finally {
+			testStage.style.removeProperty("inline-size");
+		}
+	},
+
 	"a drag that is given up changes nothing"() {
 		const toldArrangements = [], heardKeys = [], { boardNode, panelBoard } = drawBoard({ onArrange: (newArrangement) => toldArrangements.push(newArrangement) }), handleNode = boardNode.querySelector("drag-handle"), lastBox = () => boardNode.lastElementChild.getBoundingClientRect();
 		panelBoard.isArranging = true;

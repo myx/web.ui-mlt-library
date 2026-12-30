@@ -391,6 +391,8 @@ panelBoard.show([
 arrangeButton.addEventListener("click", () => { panelBoard.isArranging = !panelBoard.isArranging; });
 ```
 
+Panels keep their own height, and each stands right below another with the gap alone between them. The next panel takes the highest free place, and no panel begins above the one before it. So the eye, the keyboard and a screen reader meet them in one order. Below the last panels the board ends as they do.
+
 | Field of a panel | Meaning |
 |---|---|
 | `id`, `title` | Its ID on the board, and its name |

@@ -1845,6 +1845,18 @@
 		align-items: start;
 	}
 
+	/* on paper the width is another one, so the rows that were counted do not hold */
+	@media not print {
+		panel-board.packed {
+			grid-auto-rows: 1px;
+			row-gap: 0;
+		}
+
+		panel-board.packed > board-panel {
+			grid-row-end: span var(--panel-rows, 1);
+		}
+	}
+
 	board-panel {
 		position: relative;
 		display: grid;

@@ -31,6 +31,7 @@ export class PanelBoard {
 	#onArrange;
 	#drawContent;
 	#panelList = [];
+	#heightObserver;
 
 	constructor(boardNode, { arrangement: { order: panelOrder = [], hidden: hiddenPanels = [] } = {}, onArrange = () => {}, drawContent }) {
 		this.#boardNode = boardNode;
@@ -38,6 +39,14 @@ export class PanelBoard {
 		this.#hiddenPanels = new Set(hiddenPanels);
 		this.#onArrange = onArrange;
 		this.#drawContent = drawContent;
+		// a panel takes as many thin rows as it is high, so the next one stands right below it
+		this.#heightObserver = new ResizeObserver((sizeEntries) => {
+			const panelGap = parseFloat(getComputedStyle(boardNode).columnGap) || 0;
+			for (const { target: boardPanel, borderBoxSize: [{ blockSize: panelHeight }] } of sizeEntries) {
+				boardPanel.style.setProperty("--panel-rows", Math.max(1, Math.ceil(panelHeight + panelGap)));
+			}
+			boardNode.classList.add("packed");
+		});
 		boardNode.addEventListener("click", ({ target: clickedNode }) => {
 			const pressedButton = clickedNode.closest("panel-bar > button");
 			if (!pressedButton || pressedButton.hasAttribute("aria-disabled")) {
@@ -103,6 +112,7 @@ export class PanelBoard {
 			build: (panelData) => {
 				const madeNode = panelNode(panelData, ...[this.#drawContent(panelData)].flat().filter(Boolean));
 				madeNode.append(el("panel-bar", null, ...["move-earlier", "move-later", "hide"].map((buttonName) => buttonNode(buttonName, null, { look: "command" })), el("drag-handle", { "data-i": "drag", "aria-hidden": "true" })));
+				this.#heightObserver.observe(madeNode);
 				return madeNode;
 			}
 		});
