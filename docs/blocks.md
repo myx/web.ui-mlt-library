@@ -34,7 +34,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 
 | Kind | Fields | Shows |
 |---|---|---|
-| `text` | `text`, `level` | A text with its line ends. `level` is `error` or `warn` |
+| `text` | `text`, `level` | A text with its line ends. `level` is one of the [levels](controls.md#levels) |
 | `message` | `text`, `level`, `icon`, `reason`, `code`, `detail`, `isFolded` | The same, and it has the role `status`, so a screen reader says it by itself. `reason` is the short name of what happened, and `code` the one to look up. `detail` is a text or a block. It is folded with `isFolded`, and a long text by itself unless `isFolded` is `false` |
 | `markdown` | `text`, `hasContents`, `findLabel` | A formatted text, see below |
 | `record` | `fields`, `values` | Names and values side by side. A field is a pair of name and value, or a declaration, see below |

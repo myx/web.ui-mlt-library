@@ -88,7 +88,7 @@ const testCases = {
 
 	"a problem says what is wrong, why, and what to do next, without being opened"() {
 		const rowNode = testStage.appendChild(mlt.problemNode({ id: "p1", level: "error", name: "The hall is dark", cause: "The fuse is out", next: "Put in a new fuse", moment: "2026-12-29T10:00:00Z", command: "open", argument: "p1" }, mlt.buttonNode("retry", "retry", { argument: "p1" })));
-		assertEqual([rowNode.localName, rowNode.dataset.level, rowNode.dataset.i, getComputedStyle(rowNode.querySelector("problem-level"), "::after").content], ["problem-row", "error", "close", '"Error"'], "how bad it is, to see and to hear");
+		assertEqual([rowNode.localName, rowNode.dataset.level, rowNode.dataset.i, getComputedStyle(rowNode.querySelector("problem-level"), "::after").content], ["problem-row", "error", "error", '"Error"'], "how bad it is, to see and to hear");
 		assertEqual(["button b", "problem-cause", "problem-next"].map((partSelector) => rowNode.querySelector(partSelector).textContent), ["The hall is dark", "The fuse is out", "Put in a new fuse"], "its words");
 		assertEqual([rowNode.querySelectorAll("time").length, [...rowNode.querySelectorAll("[mlt-click]")].map((commandNode) => `${commandNode.getAttribute("mlt-click")} ${commandNode.dataset.arg}`)], [1, ["open p1", "retry p1"]], "its moment and its commands");
 		rowNode.scrollIntoView();
@@ -97,6 +97,9 @@ const testCases = {
 	},
 
 	"a problem with a name alone has no empty places, and a level nobody knows is a warning"() {
+		const levelRow = testStage.appendChild(mlt.problemNode({ name: "Drop the hall", level: "danger", cause: "It cannot be undone" })), partTops = ["b", "problem-level", "problem-cause"].map((partName) => levelRow.querySelector(partName).getBoundingClientRect().top);
+		assertEqual([levelRow.dataset.level, levelRow.dataset.i, partTops.join() === [...partTops].sort((oneTop, otherTop) => oneTop - otherTop).join()], ["danger", "danger", true], "danger, its word under the name");
+		levelRow.remove();
 		const rowNode = testStage.appendChild(mlt.problemNode({ name: "Dark", level: "odd" }));
 		assertEqual([rowNode.dataset.level, rowNode.querySelectorAll("problem-cause, problem-next, problem-acts, time, button").length, rowNode.querySelector("b").textContent], ["warn", 0, "Dark"], "the row");
 	},
@@ -196,6 +199,14 @@ const testCases = {
 	},
 
 	"an output that runs can be stopped from its bar, and one that has ended cannot"() {
+		const levelOutput = new mlt.OutputView(testStage.appendChild(el("output-view")), { label: "Levels" }), lineLooks = () => [...testStage.querySelectorAll("output-line")].map((lineNode) => [lineNode.textContent, lineNode.dataset.level, lineNode.dataset.i, lineNode.querySelectorAll("problem-level").length].join(" "));
+		levelOutput.show(["one", { text: "two", level: "warn" }]);
+		const firstLooks = lineLooks(), keptLine = testStage.querySelector("output-line:last-child").firstChild;
+		levelOutput.show(["one", { text: "two", level: "warn" }, { text: "three", level: "danger" }]);
+		assertEqual([firstLooks, keptLine.isConnected, lineLooks()], [["one   0", "two warn warn 1"], true, ["one   0", "two warn warn 1", "three danger danger 1"]], "a line may have a level");
+		levelOutput.show(["one", { text: "two", level: "warn" }, "three and more"]);
+		assertEqual(lineLooks().at(-1), "three and more   0", "and lose it as it grows");
+		testStage.querySelector("output-view").remove();
 		const outputNode = testStage.appendChild(el("output-view")), buildOutput = new mlt.OutputView(outputNode, { label: "Build", findLabel: "Find", buttons: [mlt.buttonNode("stop", "stop", { argument: "b1", look: "danger" })] });
 		buildOutput.show(["One"]);
 		const stopButton = outputNode.querySelector("output-bar > button.button-stop"), listNode = outputNode.querySelector("output-list");

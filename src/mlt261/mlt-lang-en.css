@@ -32,6 +32,7 @@
 	problem-level.level-warn::after { content: "Warning"; }
 	problem-level.level-info::after { content: "Note"; }
 	problem-level.level-done::after { content: "Done"; }
+	problem-level.level-danger::after { content: "Danger"; }
 	button.button-stop::after { content: "Stop"; }
 	:is(bars-none, line-none)::before { content: "Nothing yet"; }
 	span.series-other::before { content: "Other"; }

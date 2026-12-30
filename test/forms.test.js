@@ -338,14 +338,16 @@ const testCases = {
 	async "the words, the picture, what it is about, the detail and the link stand in their places"() {
 		const { plane, box } = createDialogs();
 		plane.openDialog("error", { text: el("view-text", { "data-t": "own" }), about: [el("p", null, "a lamp"), el("p", null, "a hall")], detail: "line 7", commands: ["retry"] });
-		assertEqual([...box().querySelector("modal-body").children].map((partNode) => partNode.localName), ["view-image", "view-text", "p", "p", "view-detail", "form"], "the order");
-		assertEqual([box().querySelector("view-text").dataset.t, box().querySelector("details").open, box().querySelector("details > p").textContent, box().querySelector("view-image").dataset.i], ["own", false, "line 7", "warn"], "each");
+		assertEqual([...box().querySelector("modal-body").children].map((partNode) => partNode.localName), ["view-image", "problem-level", "view-text", "p", "p", "view-detail", "form"], "the order");
+		assertEqual([box().querySelector("view-text").dataset.t, box().querySelector("details").open, box().querySelector("details > p").textContent, box().querySelector("view-image").dataset.i], ["own", false, "line 7", "error"], "each");
 		plane.openDialog("link", { link: "https://rig.example/i/1" });
 		assertEqual([document.activeElement.href, box().querySelector("view-commands > button").className], ["https://rig.example/i/1", "button-ok main"], "a link has the focus");
 		plane.openDialog("message", { icon: "person" });
 		assertEqual([box().dataset.tone, box().dataset.kind], ["person", undefined], "a picture of the application has its own tone");
 		const pictureOf = (dialogData) => { plane.openDialog("confirm", dialogData); return box().querySelector("view-image").dataset.i; };
-		assertEqual([pictureOf({}), pictureOf({ kind: "danger" }), pictureOf({ kind: "success" }), pictureOf({ kind: "danger", icon: "trash" })], ["question", "warn", "check", "trash"], "a kind brings its picture");
+		assertEqual([pictureOf({}), pictureOf({ kind: "danger" }), pictureOf({ kind: "success" }), pictureOf({ kind: "danger", icon: "trash" })], ["question", "danger", "check", "trash"], "a kind brings its picture");
+		const levelOf = (dialogData) => { pictureOf(dialogData); const levelNode = box().querySelector("modal-body > problem-level"); const [levelBox, bodyBox] = [levelNode, box().querySelector("modal-body")].map((partNode) => partNode?.getBoundingClientRect()); return [levelNode?.className ?? "", levelBox ? levelBox.width > 9 && Math.abs(levelBox.left + levelBox.right - bodyBox.left - bodyBox.right) < 4 : false]; };
+		assertEqual([levelOf({ kind: "danger" }), levelOf({ kind: "alert" }), levelOf({})], [["level-danger", true], ["level-warn", false], ["", false]], "and the word of its level, which danger shows to everybody");
 	},
 	async "a press anywhere closes a message of words alone"() {
 		const { plane, box } = createDialogs();

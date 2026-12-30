@@ -66,7 +66,7 @@ listNode.append(problemNode({ level: "error", name: "The hall is dark", cause: "
 	buttonNode("retry", "retry", { argument: "p1" })));
 ```
 
-- `level` is `error`, `warn` or `info`. Any other is shown as `warn`. The language file has its word for a screen reader.
+- `level` is one of the [levels](#levels). Any other is shown as `warn`.
 - `cause`, `next` and `moment` may be left out, and take no place then.
 - With a `command` a press anywhere on the row raises it. The `actNodes`, the buttons of the next act, keep their own press.
 
@@ -156,7 +156,7 @@ el("button", { "mlt-click": "restart", "data-hint": "The lamps go out for a minu
 const closeBalloon = plane.showBalloon({ text: "Kitchen has connected", level: "done" }, buttonNode("open", "open-lamp", { argument: "kitchen" }));
 ```
 
-- `text` is a text or an element. `level` is `info`, `warn`, `error` or `done`, and `info` where it is none of these.
+- `text` is a text or an element. `level` is one of the [levels](#levels), and `info` where it is none of these.
 - `actNode` is one button or link, where there is something to do. Its press raises its command and closes the balloon.
 - The same news again is the same balloon with a count, and has its time anew. One whose button has a function in place of a command, such as an "Undo", is always a balloon of its own.
 - It goes by itself after a time that grows with its length, five seconds at least. Nothing goes while the pointer or the focus is in one of them. Three stand at once, and the next ones wait for a place.
@@ -342,7 +342,7 @@ const buildOutput = new OutputView(document.querySelector("output-view"), { labe
 buildOutput.show(lines, firstNumber);
 ```
 
-`OutputView` shows the lines that a task writes, as texts in their order. Each call gives all lines that are kept, and only what is new is drawn. The last line may have grown since.
+`OutputView` shows the lines that a task writes, in their order. A line is a text, or `{ text, level }` with one of the [levels](#levels). Each call gives all lines that are kept, and only what is new is drawn. The last line may have grown since.
 
 - It follows its end and stays where a person reads, as a conversation does, with the same button `newest`.
 - `firstNumber` is the number of the first line given, and 0 when left out. An application that keeps only the last lines counts it up, and the list says that older lines are not kept.
@@ -518,3 +518,19 @@ These are markup alone, drawn by the stylesheets:
 | `<search-field data-i="search"><input type="search"></search-field>` | A search field with its picture, for the head of a screen |
 | `<or-line><b></b></or-line>` | A broken line with the word "or", between two ways |
 | `<button class="provider" aria-disabled="true">` in `view-commands` | The button of a sign-in provider. It is grey while `aria-disabled` says that its script is not there yet |
+
+## Levels
+
+A colour says how grave a thing is, and never stands for looks alone. A dialog, a problem in a list, a balloon, a block of text and a line of a log have the same five levels.
+
+| Level | What it says | In a dialog, `kind` |
+|---|---|---|
+| `info` | Good to know | `info` |
+| `done` | It worked | `success` |
+| `warn` | Look at this, nothing is lost | `alert` |
+| `error` | It failed | `error` |
+| `danger` | An act that cannot be undone, or that reaches a system in use, other people or a paid service | `danger` |
+
+- Each has one picture and one word, so no level is told by its colour alone. A screen reader reads the word. That of `danger` is seen by everybody.
+- A dialog of the kind `danger` starts on Cancel, so a stray Enter does nothing.
+- `setLevel(node, level)` marks an element of the application, such as a row of its own list. It gives the picture and the word. The colour of such an element is the stylesheet of the application's own, by `[data-level=danger]`.

@@ -57,6 +57,12 @@ const testCases = {
 		const textNode = drawBlock({ kind: "text", level: "warn", text: "one\ntwo" }).querySelector("p"), messageNode = drawBlock({ kind: "message", level: "error", text: "Off" }).querySelector("p");
 		assertEqual([textNode.dataset.level, textNode.innerText, textNode.getAttribute("role")], ["warn", "one\ntwo", null], "the text");
 		assertEqual([messageNode.dataset.level, messageNode.getAttribute("role")], ["error", "status"], "the message");
+		const levelLooks = ["info", "done", "warn", "error", "danger"].map((levelName) => {
+			const levelText = drawBlock({ kind: "text", level: levelName, text: "Hall" }).querySelector("p"), pictureStyle = getComputedStyle(levelText, "::before"), wordNode = levelText.querySelector("problem-level");
+			return [levelText.dataset.i, pictureStyle.position, parseFloat(pictureStyle.width) > 9, getComputedStyle(wordNode, "::after").content, wordNode.getBoundingClientRect().width > 9].join(" ");
+		});
+		assertEqual(levelLooks, ['info absolute true "Note" false', 'check absolute true "Done" false', 'warn absolute true "Warning" false', 'error absolute true "Error" false', 'danger absolute true "Danger" true'], "a level has a picture and a word, never its colour alone");
+		assertEqual([drawBlock({ kind: "text", level: "odd", text: "Hall" }).querySelector("p").outerHTML, drawBlock({ kind: "message", level: "error", icon: "lamp", text: "Off" }).querySelector("p").dataset.i], ["<p>Hall</p>", undefined], "no such level, and a message with a picture of its own");
 	},
 
 	"a record shows its fields in pairs"() {

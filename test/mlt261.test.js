@@ -1613,6 +1613,9 @@ const testCases = {
 		const readStack = () => [...stackNode.querySelectorAll("balloon-note")].map((balloonNode) => `${balloonNode.dataset.level} ${balloonNode.querySelector("balloon-text").textContent}${balloonNode.querySelector(".count")?.textContent ?? ""}`).join("|");
 		assertEqual([stackNode.getAttribute("role"), stackNode.getAttribute("aria-atomic"), stackNode.childElementCount].join(), "status,false,0", "it stands there before");
 		focusedInput.focus();
+		const closeDanger = testedPlane.showBalloon({ text: "Dropped", level: "danger" });
+		assertEqual([readStack(), stackNode.querySelector("balloon-note").dataset.i].join(), "danger Dropped,danger", "danger is a level of its own");
+		closeDanger();
 		const closeFirst = testedPlane.showBalloon({ text: "Connected", level: "done" });
 		testedPlane.showBalloon({ text: el("b", null, "Update"), level: "no-such" });
 		testedPlane.showBalloon({ text: "Connected", level: "done" });

@@ -35,7 +35,7 @@ What the data may hold, for each of them:
 
 - `title` and `text`: a text, or an element of the application. Without a title the words come from the stylesheet of the language.
 - `about`: an element or a list of them, shown after the text. `detail`: a text that is folded.
-- `kind`: `alert`, `error`, `danger`, `info` or `success`. It gives the ground, the text colour, the head and the picture. `icon` is another picture. An `icon` with no `kind` gives the box the tone of that picture, as `data-tone`.
+- `kind`: `alert`, `error`, `danger`, `info` or `success`. It gives the ground, the text colour, the head and the picture, and is one of the [levels](controls.md#levels): `alert` is `warn`, and `success` is `done`. `icon` is another picture. An `icon` with no `kind` gives the box the tone of that picture, as `data-tone`.
 - `commands`: the names of its buttons. An empty list leaves OK alone. With the kind `danger` they are harmful ones, and the box starts on Cancel.
 - `fields`, `values`, `word`, `plan` and `blocks`, as those of a form. `askPlan(planName, formValues)` gives the plan. `formId` names the form: one added with `addForms` brings its fields, its commands and its picture, and a template may lay it out. The `fields` follow those of that form.
 

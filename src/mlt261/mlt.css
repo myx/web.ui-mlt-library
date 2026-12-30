@@ -290,6 +290,8 @@
 	:is([data-i^="device"], [data-icon^="device"])::before { mask-image: url(i/device.svg); }
 	:is([data-i^="group"], [data-icon^="group"])::before { mask-image: url(i/group.svg); }
 	:is([data-i="account"], [data-icon="account"])::before { mask-image: url(i/account.svg); }
+	:is([data-i="danger"], [data-icon="danger"])::before { mask-image: url(i/danger.svg); }
+	:is([data-i="error"], [data-icon="error"])::before { mask-image: url(i/error.svg); }
 	:is([data-i="device-ceiling"], [data-icon="device-ceiling"])::before { mask-image: url(i/device-ceiling.svg); }
 	:is([data-i="device-server"], [data-icon="device-server"])::before { mask-image: url(i/device-server.svg); }
 	:is([data-i="device-wifi2"], [data-icon="device-wifi2"])::before { mask-image: url(i/device-wifi2.svg); }
@@ -2437,12 +2439,50 @@
 		overflow-wrap: anywhere;
 	}
 
-	step-state, problem-level, wait-word, .picture-open::after {
+	step-state, problem-level:not(.level-danger), wait-word, .picture-open::after {
 		position: absolute;
 		inline-size: 1px;
 		block-size: 1px;
 		overflow: hidden;
 		white-space: nowrap;
+	}
+
+	/* the word of the gravest level is seen by everybody */
+	.level-danger {
+		flex: none;
+		justify-self: start;
+		inline-size: fit-content;
+		padding: .1em .5em;
+		border-radius: .3em;
+		font-size: .8em;
+		font-weight: 700;
+	}
+
+	problem-row > .level-danger {
+		grid-column: 2 / -1;
+	}
+
+	modal-body > .level-danger {
+		margin-inline: auto;
+	}
+
+	/* a text or a line of a log with a level has its picture before the first line */
+	:is(p, output-line)[data-level] {
+		position: relative;
+	}
+
+	:is(p, output-line)[data-level][data-i] {
+		padding-inline-start: 1.7em;
+	}
+
+	:is(p, output-line)[data-level][data-i]::before {
+		position: absolute;
+		inset-block-start: .1em;
+		inset-inline-start: 0;
+	}
+
+	:is(p, output-line) > .level-danger {
+		margin-inline-end: .5em;
 	}
 
 	/* A press that waits. A quick answer shows no mark. */

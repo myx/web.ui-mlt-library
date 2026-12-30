@@ -6,6 +6,7 @@ import { commonHeads } from "../mlt261/common-heads.js";
 import { copyNode } from "../mlt261/copy.js";
 import { ItemCalendar } from "../mlt261/item-calendar.js";
 import { itemNode, stepNode } from "../mlt261/items.js";
+import { setLevel } from "../mlt261/levels.js";
 import { el, raiseState, safeUrl } from "../mlt261/markup.js";
 import { openPanel } from "../mlt261/panel.js";
 import { PartFinder } from "../mlt261/part-finder.js";
@@ -69,13 +70,13 @@ function itemsNode(itemList, listPath, blockTools) {
 }
 
 export const BLOCK_KINDS = {
-	text: (blockData) => el("p", { "data-level": blockData.level }, blockData.text),
+	text: (blockData) => setLevel(el("p", null, blockData.text), blockData.level),
 
 	message(blockData, blockPath, blockTools) {
 		const detailNode = blockData.detail?.kind ? blockNode(blockData.detail, `${blockPath}/detail`, blockTools) : blockData.detail && el("p", null, blockData.detail);
-		return [el("p", { "data-level": blockData.level, role: "status" },
+		return [setLevel(el("p", { role: "status" },
 			(blockData.icon || blockData.reason || blockData.code) && el("message-head", { "data-icon": blockData.icon }, blockData.reason && el("b", null, blockData.reason), blockData.code && el("code", null, blockData.code)),
-			blockData.text),
+			blockData.text), blockData.level, !blockData.icon),
 		detailNode && (blockData.isFolded ?? blockData.detail.length > DETAIL_LENGTH) ? el("details", null, el("summary", { class: "more-detail" }), detailNode) : detailNode];
 	},
 
