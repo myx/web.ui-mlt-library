@@ -15,9 +15,9 @@ Audience: developers who build an application with MLT.
 | `mlt-click-empty="unpick"`, on the plane | A press on empty space, unless a box is open or a text is selected |
 
 - The open screen gets a command first, by its `onEvent`. Where that does not answer `true`, the plane raises the event `mlt:command`, which `plane.onCommand(handler)` hears. Its `detail` is `{ command, target, data }`.
-- Escape raises `click-button-close`.
+- Escape closes the context pane where it lies over the page and no box is open. Else it raises `click-button-close`.
 - The application, a service and an element of your own raise commands too, and a field hears its own. See "The bus" in [elements.md](elements.md).
-- A function may stand in place of a name, as the property `mltClick` or `mltEnter` of the element.
+- A function may stand in place of a name, as the property `mltClick` or `mltEnter` of the element. The property `mltEnterClick` is the selector of `mlt-enter-click`, and `mltName` the name of an empty `mlt-click`.
 - MLT knows no service. The application, or `followCommands` of MPA, answers the commands.
 
 ## The set of buttons
@@ -31,22 +31,25 @@ A button is known by its name alone. The set gives its icon, and the stylesheet 
 
 **The picture stands in `::before`, and the words in `::after`.** `mlt.css` draws the picture of an element with `data-i` or `data-icon`, in the colour of its text. A stylesheet of a language that writes the words of a button in `::before` loses them behind the picture.
 
-- The library has these pictures, in the folder `i`: `add`, `back`, `check`, `close`, `connect`, `copy`, `info`, `install`, `key`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `question`, `remove`, `reset`, `retry`, `run`, `search`, `send`, `stop`, `to-do` and `warn`.
+- The library has these pictures, in the folder `i`: `add`, `back`, `check`, `close`, `connect`, `copy`, `info`, `install`, `key`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `question`, `remove`, `reset`, `retry`, `run`, `search`, `send`, `stop`, `to-do`, `turn` and `warn`. For persons and devices there are `account`, `person`, `group`, `group1` to `group4`, `device`, `device-ceiling`, `device-server`, `device-wifi2` and `device-wifi4`. A kind of group or device with no picture of its own has that of its family. `drag` is the handle, and `unknown` the neutral one.
 - An application adds its own in a later layer: `[data-i="lamp"]::before { mask-image: url(i/lamp.svg); }`. A name with no picture shows a neutral one, a dot in a ring, so nothing is ever drawn as a hole.
 - A button in a head shows its picture alone, and its word stays its accessible name. The class `worded` shows both.
 
 | Picture | Buttons of the library |
 |---|---|
-| `check` | `ok`, `confirm` |
+| `check` | `ok`, `confirm`, `take-hours` |
 | `close` | `cancel`, `close`, `clear`, `hide` |
-| `back` | `back`, `move-earlier` |
-| `retry` | `retry`, `refresh`, `new-version`, `reset` |
+| `back` | `back`, `calendar-back`, `move-earlier` |
+| `retry` | `retry`, `refresh`, `new-version` |
 | `logout` | `leave` |
 | `key` | `sign-in` |
 | `link` | `open-address` |
-| `next` | `move-later` |
+| `next` | `calendar-on`, `go`, `move-later`, `move-to`, `next-gone` |
+| `copy` | `copy`, `other-days` |
+| `question` | `help` |
+| `turn` | `turn-order` |
 | `more` | `show-more` |
-| The name of the button | `add`, `copy`, `install`, `menu`, `newest`, `open`, `open-tab`, `remove`, `send`, `stop` |
+| The name of the button | `add`, `install`, `menu`, `newest`, `open`, `open-tab`, `remove`, `reset`, `send`, `stop` |
 
 ```js
 addButtons({ lamp: ["light-lamp"] });
@@ -128,7 +131,9 @@ model.addEventListener("change", () => menu.draw());
 | `new MenuStack(host, { openKeys, keepOpen })` | Makes the stack in an element, such as `plane.contextBody` |
 | `show(readMenus)` | Takes the function that gives the menus, and draws them |
 | `draw()` | Asks that function again, and draws what changed |
+| `open(entryKey)` | Opens an entry by its key, such as `account/language` |
 | `openCard(readCard)`, `back()` | Puts one menu over the pane, and takes it off |
+| `depth` | How many menus lie over the pane |
 
 ## A button with a menu, and a panel
 

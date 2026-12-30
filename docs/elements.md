@@ -57,7 +57,7 @@ plane.onCommand(({ detail: { command, target, data } }) => { … });
 
 - All of them go the same way: the open screen is asked first, by its `onEvent`, and then every `onCommand` hears it.
 - `target` is the element that raised it, and `null` where there is none.
-- A handler that calls `preventDefault()` refuses. `plane.command` and `dispatchEvent` then give `false` to the one who raised it.
+- A handler that calls `preventDefault()` refuses. `plane.command` then gives `false` to the one who raised it. `dispatchEvent` does so too where the event was made with `cancelable: true`.
 - **A command with a text goes into the field that has its name.** `find` with `{ text: "hall" }` writes the word into the field with `mlt-input="find"`, and the field raises the command, so it is heard once. Where the word stands there already, the command passes as it is.
 - **A part with a state takes part as a field does.** It has its name on the bus from the application, raises the command when a person changes it, and follows the same command from outside. Then it raises it itself, so it is heard once. What stands there already passes as it is.
 
@@ -65,7 +65,7 @@ plane.onCommand(({ detail: { command, target, data } }) => { … });
 |---|---|---|
 | `RecordTable` | `command` | `{ order: { by, isDown }, filters }`. From outside either may be left out and then stays. `filters` are all of them, so one that is not named goes |
 | `SectionList` | `command` | `{ id, isOpen }` of one section |
-| `tabs` and `card`, blocks | `pageCommand` of the tools given to `blockNode`, never of the block | `{ page }`, its path `<block>/<page>` |
+| `tabs` and `card`, blocks | `pageCommand` of the tools given to `blockNode`, never of the block | `{ page }`, its path: `<block>/<page>` of `tabs`, `<block>/pages/<page>` of a `card` |
 
 - A part of your own does the same with the attribute `mlt-input="<name>"` and the property `mltInput(data)`. It gives `undefined` where it has nothing to change, else it raises the command and gives the answer of `dispatchEvent`.
 - With this an application keeps a view of a person and brings it back: `keptValues.setData("lamps-view", data)` in `onCommand`, and `plane.command("lamps-view", null, keptValues.getData("lamps-view", {}))` at the next start.

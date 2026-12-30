@@ -74,7 +74,7 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - After a publish, compare what the address serves with `library-files.txt`, file by file.
 - `raw.githubusercontent.com` serves a script as `text/plain` with `nosniff`, so a browser runs no module from it. It is an address for a host to download from. A page needs an address that serves a JavaScript type and `Access-Control-Allow-Origin`.
 - The source of an export line ends with a slash. Without it the build puts the folder inside itself.
-- The build that prepares the page of an application from its settings is planned. It will be a package of its own, not a part of this library.
+- The build that makes an application ready for its hosts is `build-application.py` of `ui-mpa-library`. This library has none.
 - The plan of the library is the epic `epic-blueprint-20261228T1820Z-mlt-library`: S102 for the way to the CDN, S106 for the controls, S117 for the floor that MLT and MPA are measured by, S118 for the split and the contracts.
 
 ## Rules of the source

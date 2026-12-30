@@ -76,7 +76,7 @@ The library knows no command. The application makes what a person presses:
 
 | Tool | Called for | Gets |
 |---|---|---|
-| `itemNode` | An item of a `menu`, of `commands`, or of the `menu` of a `card` or a setting | The item, and its path `<block>/<item>`, `<block>/commands/<item>` or `<block>/menu/<item>`. In `settings` it is `<block>/<setting>/<item>` |
+| `itemNode` | An item of a `menu`, of `commands`, or of the `menu` of a `card` or a setting | The item, and its path `<block>/<item>`, `<block>/commands/<item>` or `<block>/menu/<item>`. In `settings` it is `<block>/<setting>/<item>`. A cell of a `table` in a column of the kind `command` is such an item too, with the path `<block>/<row>/<cell>` |
 | `menuNode` | A row of a `table`, or an entry of a `calendar`, that has a `menu` | The path `<block>/<row>`, and the row. For an entry it is `<block>/<id>`, and the entry |
 | `formNode` | A `form` | The block, and its path |
 | `readBlocks` | Optional. A page of `tabs` with an `address`, at its first opening | The address and the `values`. It gives a promise of the elements to show. The message of a failure is shown in their place. With no such tool the page has no tab |
@@ -101,6 +101,7 @@ A path names one place in the answer. A block inside another adds its place to t
 | A `list` | `<block>/<item>` |
 | A `select` | `<block>/<option>` |
 | `tabs` | `<block>/<page>` |
+| A `help` | `<block>/help` |
 | `columns` | `<block>/<block inside>` |
 | A `card` | `<block>/facts/<field>` and `<block>/pages/<page>` |
 

@@ -47,7 +47,7 @@ await languageChannel.applyPreferred();
 ```
 
 - A swap changes one stylesheet, and nothing is drawn again. It settles when the new sheet is there, and the old one goes only then. A sheet that does not load rejects it.
-- `names`, `current` and `define(name)` say and extend what there is. `{ name: "handheld", use: "simple" }` is another name for a style.
+- `names`, `current` and `define(name)` say and extend what there is. `resolve(name)` gives the name that would be applied, and `id` is that of the link. `{ name: "handheld", use: "simple" }` is another name for a style.
 - An unknown name gives the `fallback`. With none, it is an error.
 - `looks({ id, base, names, fallback })` is the same for files named `mlt-look-<name>.css`, and `languages({ id, base, names, fallback })` for `mlt-lang-<name>.css`. `applyPreferred()` takes the first language of the person that is there, and writes it as the `lang` of the page.
 
@@ -57,11 +57,11 @@ The words of the library are there in English, Russian, German and Italian: `mlt
 
 ## Four aspects of a style
 
-A style has a layer for each aspect. An aspect sets its own properties and no others, so one aspect can be overridden and the rest stays.
+There is a layer for each aspect, and a style has those in which it differs. An aspect sets its own properties and no others, so one aspect can be overridden and the rest stays.
 
 | Layer | What it sets |
 |---|---|
-| `mlt.look.element` | Weight, slant and opacity of texts and pictures |
+| `mlt.look.element` | Weight, slant and opacity of texts and pictures, and the space between letters |
 | `mlt.look.layout` | Sizes, spaces, columns, order |
 | `mlt.look.decor` | Corners, line widths, shadows, patterns, and movement, which stands inside `@media (prefers-reduced-motion: no-preference)` |
 | `mlt.look.colour` | Colours and fonts, all as properties |
@@ -89,12 +89,23 @@ A style with no tones paints all things alike, with no change in the application
 
 - A text has a contrast of at least 4.5 on its background. A head, a heading and a main button are large and bold, and have at least 3. An entered text colour that is harder to read gives way to black or white.
 - `colourBack` decides whether the interface is light or dark. Without it, the browser decides.
-- The screens that say a state keep their own heads.
+- The screens that say a state keep their own heads. In `boring` they have the head of the style, and so that of a brand.
 - `--ui-logo` is the logo, and `--ui-logo-mark` a small square mark, each as `url("https://…")` with the whole address. The mark stands in a narrow head beside other things, and the logo wherever there is room. With one of them alone it serves both.
 - `--ui-font` names a font that the application has loaded, and `--ui-font-space` the space between its letters, such as `-.02em`.
 - The line of the organisation at the foot of a page is no part of the style: `plane.showFootLine(text)`, in [page.md](page.md).
 
 Set the colours of a brand on the style that the organisation chose, and take them away on every other one. A person who takes another style then gets it as it was made.
+
+A brand may also set a colour of the style by its property on the root element, as `--ui-line: light-dark(#a9adb8, #49505f)`:
+
+| Properties | What they colour |
+|---|---|
+| `--ui-back`, `--ui-raised`, `--ui-sunken`, `--ui-ink`, `--ui-line`, `--ui-title` | The page: its ground, what stands above and below it, the text, the lines and the headings |
+| `--ui-pane`, `--ui-pane-stripe`, `--ui-pane-ink` | The pane of the menus |
+| `--ui-head`, `--ui-head-ink` | The head of a screen and of a box |
+| `--ui-command`, `--ui-command-ink`, `--ui-main`, `--ui-main-ink` | A command, and the main one |
+| `--ui-pick` | What is chosen |
+| `--ui-ok`, `--ui-ask`, `--ui-bad`, `--ui-calm`, each also with `-back` | The text and the ground of a state |
 
 ## Density of the colours
 

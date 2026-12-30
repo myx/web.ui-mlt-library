@@ -32,7 +32,7 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `day` | A date alone as `YYYY-MM-DD`, or `null`. No time zone shifts it |
 | `clock` | A time of day alone as `HH:MM`, or `null` |
 | `mail` | An address with one `@`, a text on both sides of it and no space, or `null` |
-| `phone` | Digits, spaces, `+`, `-`, `.`, `(`, `)`, with three digits at least, or `null`. With `isGrouped` the number stands in groups while it is typed, and is sent as its digits after a `+`. The groups are those of the mobile numbers of its country, known by the code after the `+`. A number with no `+` or of another code has groups of three |
+| `phone` | Digits, spaces, `+`, `-`, `.`, `(`, `)`, with three digits at least, or `null`. With `isGrouped` the number stands in groups while it is typed, and is sent as its digits, after a `+` where one was typed. The groups are those of the mobile numbers of its country, known by the code after the `+`. A number with no `+` or of another code has groups of three |
 | `flag` | `true` or `false`. With `isOpen`, `true`, `false` or `null`, picked by radios with the classes `option-yes` and `option-no`. With `hasEnd` it may end by itself: then it is `{ until }`, a moment in UTC, in place of `true` |
 | `map` | A record of texts by name, `{}` where empty. It is typed as rows of a name and a value, whose labels have the classes `label-mapName` and `label-mapValue`. A row with neither is left out. The second of two equal names, and a value with no name, are wrong |
 | `choice`, `record` | The `id` as a text, or `null`. `radio`, `tabs` and `search` that are not `required` have a first option "None", the class `option-none` |
@@ -47,7 +47,7 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `rows` | A list of records |
 | `group` | A record by the names of its fields |
 | `copy` | None. It shows a text, or the link of an address, with the button that copies it: see "A link, and a text to copy" in [controls.md](controls.md) |
-| `link` | With `isTyped`, a whole address of `https`, `http`, `mailto` or `tel` as a text, or `null`. `max` and `pattern` hold as for a `text`. An address of `http` is taken, and only one of the page's own host gets a link |
+| `link` | With `isTyped`, a whole address of `https`, `http`, `mailto` or `tel` as a text, or `null`. `max` and `pattern` hold as for a `text`. An address of `http` is taken, and only one of the page's own origin gets a link |
 | `link`, `code` and `period` with no `isTyped`, `bytes`, `elapsed`, `list` | As it came. It is shown as [values.md](values.md) says, and nobody types it |
 | `block` | None, and no control: see "A block among the fields" |
 
@@ -55,7 +55,7 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 
 | Of a field | Meaning |
 |---|---|
-| `name`, `kind` | Required. Two fields of one name are an error, and so is an unknown kind |
+| `name`, `kind` | Required. Two fields of one name are an error, and so is an unknown kind of a field that is shown |
 | `label`, `hint` | Texts of the service. With no `label`, the label has the class `label-<name>` for the stylesheet of the language |
 | `value` | The value it starts with |
 | `required` | It cannot stay empty. A `flag` must be on. An open `flag` must be answered, and No is an answer. A `map` needs one name |
@@ -211,7 +211,7 @@ A field of the kind `block` shows what is no field, such as a table to look at, 
 
 `FIELD_KINDS` holds the kinds of the library by their names, so a kind of your own can call one of them.
 
-A kind of field is known by its name. `addFieldKinds({ host: createHost })` adds one for every form, and takes the place of one with that name. For one form alone, `controls: { byName: { host: createHost }, byKind: { choice: createChoice } }` replaces the control of one field, or of a whole kind. A name goes before a kind, and both before what was added. The function gets the field and returns a control:
+A kind of field is known by its name. `addFieldKinds({ host: createHost })` adds one for every form, and takes the place of one with that name. For one form alone, `controls: { byName: { host: createHost }, byKind: { choice: createChoice } }` replaces the control of one field, or of a whole kind. A name goes before a kind, and both before what was added. The function gets the field, and as its second argument the tools of the form: `controls`, `records`, `find`, `findChosen` and `blocks`, as they were given to it. It returns a control:
 
 | Part | Does |
 |---|---|
@@ -219,6 +219,7 @@ A kind of field is known by its name. `addFieldKinds({ host: createHost })` adds
 | `read()` | Gives the value. `undefined` is no value of the form |
 | `write(value)` | Shows a value, or nothing for `null` |
 | `fault()` | Optional. Gives the word of a fault, a class of `form-error`, or an empty text |
+| The event `control-fault` | Optional. A control that learns of a fault later raises it on its `node`, with `bubbles: true`. The form then reads `fault()` again |
 | `refuse(record)` | Optional. Shows the texts of the fields inside, and gives back those it cannot show, each as `name: text` |
 
 A control that is no native field raises a bubbling `input` event when its value changes.

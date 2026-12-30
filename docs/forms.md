@@ -87,9 +87,12 @@ A form is known by its ID. `addForms` adds one, and `new Form({ id })` or a dial
 
 ```js
 addForms({ lamp: { icon: "lamp", fields: [{ name: "place", kind: "text", required: true }], commands: ["add"] } });
-const form = new Form({ id: "lamp" }, { send });
-plane.openDialog("ask-value", { formId: "lamp", send });
+const form = new Form({ id: "lamp" }, { send: (commandName, formValues) => service.ask("add-lamp", formValues) });
+plane.openDialog("ask-value", { formId: "lamp", send: (formValues) => service.ask("add-lamp", formValues) });
 ```
+
+- The `send` of a form gets the name of the command first, and that of a dialog gets the values first.
+- A command that is a text, as `"add"`, is `{ name: "add" }`. Its word and its picture are those of the button with that name.
 
 - An ID that is there takes the new form. So an application replaces one of the library, such as `sign-in-code`, and nothing else changes.
 - What the data of a `new Form` gives goes before what was added. An ID that nobody added, with no `fields` in the data, is an error.

@@ -42,6 +42,6 @@ What the data may hold, for each of them:
 An application makes one its own in two ways:
 
 - **By a template** with the ID `mlt-dialog-<id>`. It holds a `modal-body`. `header-body`, `view-image`, `view-text`, `view-detail` and `view-commands` name the places. A text, a detail and commands with no place follow at the end.
-- **By a function**: `plane.addDialogs({ "<id>": (plane, data) => <a promise> })`. A dialog of its own is added the same way, and may open a basic one. An ID that nobody added is an error.
+- **By a function**: `plane.addDialogs({ "<id>": (plane, data) => <a promise> })`. A dialog of its own is added the same way, and may open a basic one. An ID that nobody added is an error, and `plane.dialogIds` lists those that are there.
 
 Escape, a press beside the box and the button in its head close it. With something typed in it they ask first, in the box itself, with `Back` and `Leave`. The same again, or typing on, goes back to the text. `Cancel` closes at once, and while a command is under way nothing is asked. `plane.closeModal()` closes the box on top with no question, and `plane.view.isTouched` says whether something is typed there. One box is open at a time.

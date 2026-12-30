@@ -177,7 +177,7 @@ siteLink.dataset.i = "open-tab";
 commandsNode.append(siteLink);
 ```
 
-`copyNode(text)` is a text with a small button that copies it, and an address in it is that link. A click on the link opens the tab. Where the browser blocks the tab, the address is copied and a line says so. A click with a key held is left to the browser. The element is `value-copy`, with the class `copied`, `blocked` or `refused`, and the words stand in the stylesheet of the language.
+`copyNode(text, ownNode)` is a text with a small button that copies it, and an address in it is that link. `ownNode` may be left out. It is an element that shows the text in another way, and is never a link. A click on the link opens the tab. Where the browser blocks the tab, the address is copied and a line says so. A click with a key held is left to the browser. The element is `value-copy`, with the class `copied`, `blocked` or `refused`, and the words stand in the stylesheet of the language.
 
 ## A list that follows its data
 
@@ -221,7 +221,7 @@ workList.show([
 - An item is that of `itemNode`, and its `id` is a text.
 - **A row is moved in three ways**: by its two buttons, by dragging its handle with the mouse or a finger, and by keys. Shift with an arrow up or down moves it by one, and Shift with Home or End to an end. Escape gives a drag up.
 - A row goes at once, and is marked as busy until the answer. Where the promise fails, the row goes back and says why. Where it gives `false`, the row goes back and says nothing.
-- A row that is moved again before the answer goes on. The service then gets the last place, after its first answer.
+- A row that is moved again before the answer goes on. The service then gets the last place, after its first answer. Where that answer refuses the move, the row goes back and the later place is not asked for.
 - `show(items)` gives the list anew, in the order of the service. A row whose move is not answered stays where it goes.
 - `pickedItems` are the chosen ones, and `unpick()` chooses none. An item that is gone is chosen no more.
 - After a move a screen reader hears the place, such as "2 / 8".
@@ -245,13 +245,13 @@ notesButton.addEventListener("click", () => notesSide.isOpen ? notesSide.close()
 | `label` | Its title, and its name for a screen reader |
 | `edge` | `start`, `end`, `top` or `bottom`. `end` where it is left out |
 | `size` | Its part of the whole in percent, from 15 to 70. 30 where it is left out |
-| `onSize(size)` | Hears the new size once a pull ends, and after each key. The application keeps it |
+| `onSize(size)` | Hears a new size once a pull ends, and after a key. The application keeps it. A size that did not change is not told |
 | `onToggle(isOpen)` | Hears each opening and closing, whoever did it |
 
 - What stood in the host goes into `contentNode`. The application fills `bodyNode`. Both scroll each for itself.
 - The host needs a height of its own, as a `screen-body` has it.
 - **The edge is pulled** by the mouse or by a finger, and Escape gives the pull up. The arrow keys move it by 5 percent the way they point. Home and End give the least and the greatest size.
-- **In a plane under 800 pixels wide the side lies over the content**, behind a shade. It takes the focus, and the content takes no press. The shade, the close button and Escape close it, and the focus goes back. It has a size of its own there.
+- **In a plane under 800 pixels wide the side lies over the content**, behind a shade. It takes the focus, and the content takes no press. The shade, the close button and Escape close it, and the focus goes back. It has a size of its own there. `isOver` says whether the side lies so.
 - A side that stood beside the content closes as the window gets narrow. So on a phone open it only after a press.
 - One host takes one side. For two, the second one gets the `contentNode` of the first as its host.
 
@@ -423,20 +423,20 @@ const lampTable = new RecordTable(document.querySelector("screen-body"), {
 lampTable.show(lampPage.rows, { hasMore: lampPage.hasMore, total: lampPage.total });
 ```
 
-A row is `{ id, cells, isMarked, command, argument }`. `id` is a text, and `cells` has the values by the names of the columns. With a `command` its first cell opens it.
+A row is `{ id, cells, isMarked, command, argument }`. `id` is a text, and `cells` has the values by the names of the columns. With a `command` a button opens it, in the first column that has no `actNode`.
 
 | Given | Meaning |
 |---|---|
 | `columns` | Declared as fields. `canSort` makes the head a button, and `canFilter` gives a filter: a choice where the column has `options`, else a text to find |
 | `order` | `{ by, isDown }`, the order it starts with |
-| `readPage` | Reads rows from the service. It answers `{ rows, hasMore, total }`, and `total` may be left out |
+| `readPage` | Reads rows from the service. It answers `{ rows, hasMore, total }`, and `total` may be left out. `from` is how many rows are there already. `count` comes only with `refresh()`, and asks for as many rows as there are |
 | `menuNode(row)` | The menu of a row, or nothing |
 | `command` | Its name on the bus, for the order and the filters, see "The bus" in [elements.md](elements.md) |
 | `actNodes(rows)` | What can be done with the picked rows. With it each row has a box to pick it |
 | `hasNumbers` | Each row has the number of its place, which follows the order and the filters |
 
 - A column may have an `icon` beside its name. Columns side by side with the same `group` stand under one common head of that name.
-- A column with `kind: "command"` and `actNode(row)` holds one act of the row, such as a button. It answers nothing where the row has none. The button that opens a row stands in the first column with a value.
+- A column with `kind: "command"` and `actNode(row)` holds one act of the row, such as a button. It answers nothing where the row has none. The button that opens a row stands in the first column with no `actNode`.
 - **With every row at hand the table orders and filters by itself.** Where the service said `hasMore`, it asks the service for each order, filter and next page. The rows stand until the answer, and only the newest answer counts. A text is asked for once the typing rests.
 - A row with no value in the ordered column stands last, in both directions.
 - `filters` has the ID of an option or the typed text, by the name of the column.
@@ -457,7 +457,7 @@ lampBoard.show([{ id: "a", stage: "new", name: "Hall lamp", lines: ["Ada, until 
 ```
 
 - A column stands for each stage, with the count of its cards. A card is `{ id, stage }` with the fields of [an item](#an-item). `id` is a text. A card whose stage is not among `stages` is not shown.
-- A card moves by its button `move-to`, by `Shift` with an arrow key, and by its handle, with the mouse or a finger. All three offer only what `movesOf(card)` gives. Without `movesOf` every other stage is allowed, and a card with no move has no handle.
+- A card moves by its button `move-to`, by `Shift` with the left or right arrow key, and by its handle, with the mouse or a finger. All three offer only what `movesOf(card)` gives. Without `movesOf` every other stage is allowed, and a card with no move has no handle.
 - `moveCard(card, stageId)` does the move, and may ask the person first. **The card goes to its new column at once.** Where the call throws, it goes back and shows the message of the error. With the answer `false` it goes back with no reason.
 - A card whose move is not answered takes no other one. `show()` leaves it where it goes.
 - `menuNode(card)` gives a card its own menu.
@@ -479,16 +479,17 @@ runCalendar.open();
 { id: "n4", kind: "night", moment: "2026-05-04T02:00:00+03:00", until: "2026-05-04T03:30:00+03:00", name: "Nightly copy", state: "failed", command: "open", argument: "n4" }
 ```
 
+- `view` is the first view, `week` where it is left out. `readNow()` gives the time now in place of `Date.now`, as in a test.
 - An entry is `{ id, kind, moment, until }` with the fields of [an item](#an-item). `moment` and `until` take each form that `momentNode` takes. `until` may be left out.
 - `readEntries({ from, until })` is asked for a span when that span is opened, and never for more. Both are texts in UTC. An answer to a span that was left meanwhile is dropped. Where the call fails, its message stands there with a button to try again.
 - `refresh()` asks for the shown span again, as when the service says that something changed. What is shown stays until the answer, and an open fold and the focus stay as well.
 - `open({ view, day })` shows another view, `day`, `week`, `month` or `list`, and the span that holds the day, a text such as `2026-05-04`. A week begins on Monday.
 - **Entries of one `kind` and `state` in one hour are one row with their count**, which opens. So one that failed never hides among those that did not. An entry with no `kind` stands alone.
 - **A month shows whole weeks**, so it asks for the days of the months beside it too. Those have another ground, and the first day of each month is named with it. There a day has one row for each `kind` and `state`, and four rows at most. The last one then counts the others, and says `failed` where one of them failed. A press on it, or on a date, opens that day.
-- A line marks now. A past entry has a whole line at its side, one that runs a double line, and one to come a broken line. The list says it in a word too, and a screen reader hears that word in every view.
+- A line marks now in a day, a week and a list. A past entry has a whole line at its side, one that runs a double line, and one to come a broken line. The list says it in a word too, and a screen reader hears that word in every view.
 - With less than 600 px of room a day, a week and a month are lists by day. The table comes back with the room. The list of a month has the days alone that hold something.
-- All times are those of `zone`, by default the zone of the browser. Its name stands above only where the two differ. A day on which the clock changes has its true length.
-- The Tab key stops once in the entries. The up and down arrows go by time, and the left and right ones to the nearest entry of another day. In a month the up and down arrows go through a day, then to the week beside it, and the left and right ones to the date beside.
+- All times are those of `zone`, by default the zone of the browser. Its name stands above only where the two differ. On a day when the clock changes the span asked for has its true length, and the table keeps its 24 rows.
+- The Tab key stops once in the entries. The up and down arrows go by time, and the left and right ones to the nearest entry of another day. In a list there are only up and down. In a month the up and down arrows go through a day, then to the week beside it, and the left and right ones to the date beside.
 - `menuNode(entry)` gives an entry its own menu.
 - An entry that began before the span and still goes on stands at the start of the span.
 
