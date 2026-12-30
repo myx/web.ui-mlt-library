@@ -6,5 +6,5 @@ Audience: developers who build an application with MLT, or MLT itself.
 
 - A clock that shows the time now. The kind of value `elapsed` counts from a moment or to one, and shows no clock.
 - A picture for a kind of field, given with `addFieldKinds`.
-- A block that draws the data of [charts.md](charts.md): bars, lines, areas, a pie or a table, with a legend, a pointer and switches.
+- For the data of [charts.md](charts.md): bars by category, a pie, a histogram, a pointer, switches between the ways to look, and a colour that stays with its source when the ranking changes.
 

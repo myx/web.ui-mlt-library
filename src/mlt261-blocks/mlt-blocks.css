@@ -276,7 +276,7 @@
 		font-size: .85em;
 	}
 
-	bars-legend > ul {
+	view-block :is(bars-legend, chart-legend) > ul {
 		display: flex;
 		flex-wrap: wrap;
 		gap: .3em 1.5em;
@@ -304,11 +304,187 @@
 		max-block-size: 24em;
 	}
 
-	bars-table :is(th, td) {
+	view-block bars-table :is(th, td) {
 		padding: .2em .6em;
 		white-space: nowrap;
 		text-align: end;
 		font-variant-numeric: tabular-nums;
+	}
+
+	/* the span of time and the sum on top, and the scale beside the plot. Time goes from left to right in every language */
+	chart-head {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1em;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-block-end: .8em;
+	}
+
+	chart-head > b {
+		font-size: 1.3em;
+		font-variant-numeric: tabular-nums;
+	}
+
+	chart-frame {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		gap: .4em var(--lt-gap);
+		margin-block: .6em;
+		direction: ltr;
+	}
+
+	chart-scale {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		margin-block: -.6em;
+		font-size: .85em;
+		line-height: 1.2;
+		text-align: end;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	chart-plot,
+	chart-lines {
+		position: relative;
+		display: flex;
+		grid-area: 1 / 2;
+		min-inline-size: 0;
+		block-size: 14em;
+	}
+
+	chart-lines > i {
+		position: absolute;
+		inset-inline: 0;
+		border-block-end: 1px solid;
+		opacity: .4;
+	}
+
+	chart-lines > .zero {
+		opacity: 1;
+	}
+
+	chart-bucket {
+		position: relative;
+		flex: 1;
+		min-inline-size: 0;
+	}
+
+	/* a small part keeps a line of its colour, and a gap parts it from the next one */
+	chart-bucket > i {
+		position: absolute;
+		inset-inline: 0;
+		box-sizing: border-box;
+		inline-size: 70%;
+		min-block-size: 3px;
+		max-inline-size: 24px;
+		margin-inline: auto;
+		border-block-start: 2px solid transparent;
+		background-clip: padding-box;
+	}
+
+	chart-bucket > .below {
+		border-block: 0 solid transparent;
+		border-block-end-width: 2px;
+	}
+
+	chart-bucket > .outer {
+		border-width: 0;
+		border-start-start-radius: 4px;
+		border-start-end-radius: 4px;
+	}
+
+	chart-bucket > .below.outer {
+		border-radius: 0 0 4px 4px;
+	}
+
+	chart-bucket.unknown {
+		background-image: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 6px);
+		opacity: .15;
+	}
+
+	.unfinished {
+		opacity: .5;
+	}
+
+	chart-plot > svg {
+		inline-size: 100%;
+		block-size: 100%;
+		overflow: visible;
+	}
+
+	chart-plot path {
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		vector-effect: non-scaling-stroke;
+	}
+
+	chart-plot.lines path {
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2px;
+	}
+
+	chart-plot.lines > svg > .unfinished {
+		stroke-dasharray: 2 5;
+		opacity: 1;
+	}
+
+	chart-plot.areas path {
+		fill: currentColor;
+		stroke-width: 1.5px;
+	}
+
+	chart-marks {
+		position: relative;
+		grid-column: 2;
+		block-size: 1.2em;
+		font-size: .85em;
+		line-height: 1.2;
+		white-space: nowrap;
+	}
+
+	chart-marks > * {
+		position: absolute;
+		translate: -50%;
+	}
+
+	chart-marks > .first {
+		translate: -.6em;
+	}
+
+	chart-marks > .last {
+		translate: calc(-100% + .6em);
+	}
+
+	chart-legend li {
+		display: flex;
+		gap: .4em;
+		align-items: center;
+		min-inline-size: 0;
+	}
+
+	chart-legend li > i {
+		flex: none;
+		inline-size: .8em;
+		block-size: .8em;
+		border-radius: 2px;
+	}
+
+	chart-legend li > span {
+		overflow-wrap: anywhere;
+	}
+
+	chart-legend b {
+		flex: none;
+		font-variant-numeric: tabular-nums;
+	}
+
+	view-block bars-table tbody th {
+		font-weight: inherit;
+		text-align: start;
 	}
 
 	line-head {
@@ -443,18 +619,18 @@
 		inset-inline-end: 0;
 	}
 
-	view-block[data-kind="chart"] :is(th, td) {
+	view-block[data-kind="chart"] > table :is(th, td) {
 		border: 0;
 		font-weight: inherit;
 		vertical-align: middle;
 	}
 
-	view-block[data-kind="chart"] :is(th, td:last-child) {
+	view-block[data-kind="chart"] > table :is(th, td:last-child) {
 		inline-size: 1%;
 		white-space: nowrap;
 	}
 
-	view-block[data-kind="chart"] td:last-child {
+	view-block[data-kind="chart"] > table td:last-child {
 		font-variant-numeric: tabular-nums;
 		text-align: end;
 	}

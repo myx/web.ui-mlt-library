@@ -35,6 +35,7 @@
 	button.button-stop::after { content: "Остановить"; }
 	:is(bars-none, line-none)::before { content: "Пока ничего"; }
 	span.series-other::before { content: "Другое"; }
+	span.chart-rest::before { content: "Остальные"; }
 	span.series-none::before { content: "Нет"; }
 	span.series-sum::before { content: "Всего"; }
 	summary.as-table::before { content: "В виде таблицы"; }

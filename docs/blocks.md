@@ -54,6 +54,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `calendar` | `label`, `zone`, `view`, `day`, and `entries`, or `address` with `values` | Things at a time, such as schedules and routines, see below |
 | `steps` | `items` of `name`, `state`, `hint`, `moment`, `reason`, `parts` | Steps in their order, as `stepNode` draws them, see "Steps" in [controls.md](controls.md). `state` is `done`, `now`, `failed` or `skipped`, and any other is still to do |
 | `figures` | `items` of `name`, `value`, `note`, `state` | Single numbers, large |
+| `chart` | `sources`, `measure`, and `moments` or `categories` | Figures of several sources over time or by category, see [charts.md](charts.md) |
 | `chart` | `items` of `name`, `value`, `label` | One bar a name, from zero up, with its value beside it. It takes no value below zero |
 
 - **A value is a text, a number, `{ time }` or a block of its own.** A block stands as a value in a `record`, in a cell of a `table` and in the `detail` of a `message`, at any depth. `{ time }` is a moment in seconds since 1970. Numbers and moments are written as the language of the page writes them, and a moment in the time zone of the person.

@@ -23,7 +23,7 @@ const ASPECT_PROPERTIES = {
 	"mlt.look.element": /^(font-(weight|style)|opacity|letter-spacing|text-decoration)/,
 	"mlt.look.layout": /^(display|align-|justify-|grid|row-gap|column-gap|gap|padding|margin|min-|max-|inline-size|block-size|font-size|line-height|order|z-index|scrollbar-width)/,
 	"mlt.look.decor": /^(border-.*(width|style|radius)|outline|box-shadow|background-image|filter|transform|translate|scale|transition|animation|--look-)/,
-	"mlt.look.colour": /^(color|background-color|border-.*color|scrollbar-color|font-family|--(ui|tone)-)/
+	"mlt.look.colour": /^(color|background-color|border-.*color|stroke$|scrollbar-color|font-family|--(ui|tone)-)/
 };
 
 /** Every property that a style sets, as `aspect property`, with the aspect empty outside a layer. */
@@ -374,7 +374,7 @@ const testCases = {
 		];
 		await eachLook([1, 2, 3, 4, 5, 6, 7, 8, 9, "other"].map((seriesKey) => `<i data-series="${seriesKey}"></i>`).join(""), (lookStage, styleName, lookName) => {
 			const markNodes = [...lookStage.children], markColours = markNodes.map((markNode) => getComputedStyle(markNode).backgroundColor);
-			assertEqual(markNodes.filter((markNode, markIndex) => markColours[markIndex] === "rgba(0, 0, 0, 0)").map((markNode) => markNode.dataset.series), [], `${lookName}, without a colour`);
+			assertEqual(markNodes.filter((markNode, markIndex) => markColours[markIndex] === getComputedStyle(lookStage).color).map((markNode) => markNode.dataset.series), [], `${lookName}, without a colour`);
 			const linearColours = markColours.map((markColour) => colourParts(markColour).map((colourPart) => colourPart / 255).map((lightPart) => lightPart <= .04045 ? lightPart / 12.92 : ((lightPart + .055) / 1.055) ** 2.4));
 			assertEqual(eyeKinds.flatMap(([eyeName, leastDistance, eyeRows]) => {
 				const seenColours = linearColours.map((linearColour) => mixRows([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]],

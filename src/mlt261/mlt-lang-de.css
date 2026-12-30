@@ -35,6 +35,7 @@
 	button.button-stop::after { content: "Anhalten"; }
 	:is(bars-none, line-none)::before { content: "Noch nichts"; }
 	span.series-other::before { content: "Andere"; }
+	span.chart-rest::before { content: "Übrige"; }
 	span.series-none::before { content: "Keine"; }
 	span.series-sum::before { content: "Gesamt"; }
 	summary.as-table::before { content: "Als Tabelle"; }

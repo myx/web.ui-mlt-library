@@ -11,6 +11,7 @@ import { openPanel } from "../mlt261/panel.js";
 import { PartFinder } from "../mlt261/part-finder.js";
 import { shapeNode } from "../mlt261/shape.js";
 import { linkNode, valueNode } from "../mlt261/values.js";
+import { chartNodes } from "./chart-view.js";
 import { compareNodes } from "./compare.js";
 import { dayBarsNodes } from "./day-bars.js";
 import { markdownNodes } from "./markdown.js";
@@ -315,8 +316,11 @@ export const BLOCK_KINDS = {
 
 	line: timeLineNodes,
 
-	/** One measure over several names, from zero up. The value stands beside each bar, so the chart is its own table. */
+	/** With `sources` the figures of `chartNodes`. With `items` one measure over several names, from zero up. The value stands beside each bar, so the chart is its own table. */
 	chart(blockData) {
+		if (blockData.sources) {
+			return chartNodes(blockData);
+		}
 		const greatestValue = Math.max(...blockData.items.map((barData) => barData.value));
 		return el("table", null, el("tbody", null, ...blockData.items.map((barData) => el("tr", null,
 			el("th", { scope: "row" }, barData.name),

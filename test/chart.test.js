@@ -1,8 +1,8 @@
 // Runs in chart.html. A test passes when its function returns, and fails when it throws.
 
-const { chartFigures } = await import(`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/chart-figures.js`);
+const [{ chartFigures }, { blockNode }] = await Promise.all(["chart-figures.js", "index.js"].map((fileName) => import(`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/${fileName}`)));
 
-const testReport = document.getElementById("testReport");
+const testReport = document.getElementById("testReport"), testStage = document.getElementById("testStage");
 let failedCount = 0;
 
 function assertEqual(actualValue, expectedValue, checkedMatter) {
@@ -22,115 +22,265 @@ function assertThrows(chartData, messagePattern, checkedMatter) {
 	assertEqual(messagePattern.test(String(thrownError?.message)), true, `${checkedMatter}, thrown: ${thrownError?.message}`);
 }
 
-const THREE_HOURS = { step: 3600, moments: ["2026-05-04T10:00:00Z", "2026-05-04T11:00:00Z", "2026-05-04T12:00:00Z"] };
-const WEEK_DAYS = { groups: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((dayId) => ({ id: dayId, name: `Day ${dayId}` })) };
-const AMOUNT = { measure: { kind: "number", nature: "amount" } }, LEVEL = { measure: { kind: "number", nature: "level" } }, RATIO = { measure: { kind: "number", nature: "ratio" } };
+const THREE_HOURS = { eachLasts: "hour", moments: ["2026-05-04T10:00:00Z", "2026-05-04T11:00:00Z", "2026-05-04T12:00:00Z"] };
+const WEEK_DAYS = { categories: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((dayId) => ({ id: dayId, name: `Day ${dayId}` })) };
+const AMOUNT = { measure: { kind: "number", addsUp: "always" } }, LEVEL = { measure: { kind: "number", addsUp: "notOverTime" } }, RATIO = { measure: { kind: "number", addsUp: "never" } };
 
 /** So many sources. The first ones hold the most, and each has its figure in the middle bucket alone. */
 const manySources = (sourceCount) => Array.from({ length: sourceCount }, (emptySlot, sourceIndex) => ({ id: `s${sourceIndex}`, name: `Source ${sourceIndex}`, values: [null, sourceCount - sourceIndex, null] }));
-const lineIds = (lineList) => lineList.map(({ lineId, isRest }) => isRest ? "rest" : lineId);
-const lineTotals = (lineList) => lineList.map(({ totalFigure }) => totalFigure);
+const rowIds = (rowList) => rowList.map(({ rowId, isRest }) => isRest ? "rest" : rowId);
+const rowTotals = (rowList) => rowList.map(({ rowTotal }) => rowTotal);
+const drawChart = (chartData) => testStage.appendChild(blockNode({ kind: "chart", label: "Visits", ...chartData }, "0", {}));
+const textsOf = (drawnNode, cssSelector) => [...drawnNode.querySelectorAll(cssSelector)].map((foundNode) => foundNode.textContent);
+const stylesOf = (drawnNode, cssSelector, ...styleNames) => [...drawnNode.querySelectorAll(cssSelector)].map((foundNode) => styleNames.map((styleName) => foundNode.style.getPropertyValue(styleName)).join(" "));
+const pathsOf = (drawnNode) => [...drawnNode.querySelectorAll("path")].map((pathNode) => pathNode.getAttribute("d"));
+/** So many days in a row from Friday, 1 May 2026. */
+const manyDays = (dayCount) => ({ eachLasts: "day", moments: Array.from({ length: dayCount }, (emptySlot, dayIndex) => new Date(Date.UTC(2026, 4, 1 + dayIndex)).toISOString().slice(0, 10)) });
 const addAll = (figureList) => figureList.reduce((figureSum, oneFigure) => figureSum + (oneFigure ?? 0), 0);
 
 const testCases = {
-	"moments make a trend, groups make a distribution, and both or none is said"() {
+	"moments make a trend, categories make a distribution, and both or none is said"() {
 		assertEqual(chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: [] }).chartType, "trend", "with moments");
-		assertEqual(chartFigures({ ...AMOUNT, ...WEEK_DAYS, sources: [] }).chartType, "distribution", "with groups");
-		assertThrows({ ...AMOUNT, ...THREE_HOURS, ...WEEK_DAYS, sources: [] }, /moments or groups/, "with both");
-		assertThrows({ ...AMOUNT, sources: [] }, /moments or groups/, "with none");
+		assertEqual(chartFigures({ ...AMOUNT, ...WEEK_DAYS, sources: [] }).chartType, "distribution", "with categories");
+		assertThrows({ ...AMOUNT, ...THREE_HOURS, ...WEEK_DAYS, sources: [] }, /moments or categories/, "with both");
+		assertThrows({ ...AMOUNT, sources: [] }, /moments or categories/, "with none");
 	},
 
 	"76 sources give nine names and a rest that is the greatest of all, with its number and its true sum"() {
-		const { sourceLines, wholeTotal } = chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: manySources(76).reverse() }), restLine = sourceLines.at(-1);
-		assertEqual(lineIds(sourceLines), ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "rest"], "the order");
-		assertEqual([restLine.lineCount, restLine.totalFigure, restLine.figures], [67, 67 * 68 / 2, [null, 67 * 68 / 2, null]], "the rest");
-		assertEqual(restLine.totalFigure > sourceLines[0].totalFigure, true, "the rest is the greatest");
-		assertEqual([wholeTotal, addAll(lineTotals(sourceLines))], [76 * 77 / 2, 76 * 77 / 2], "the sum of all");
-		assertEqual([restLine.memberLines.length, restLine.memberLines[0].lineId, restLine.memberLines[0].totalFigure, restLine.unlistedCount], [67, "s9", 67, 0], "what the rest opens into");
+		const { sourceRows, grandTotal } = chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: manySources(76).reverse() }), restRow = sourceRows.at(-1);
+		assertEqual(rowIds(sourceRows), ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "rest"], "the order");
+		assertEqual([restRow.rowCount, restRow.rowTotal, restRow.figures], [67, 67 * 68 / 2, [null, 67 * 68 / 2, null]], "the rest");
+		assertEqual(restRow.rowTotal > sourceRows[0].rowTotal, true, "the rest is the greatest");
+		assertEqual([grandTotal, addAll(rowTotals(sourceRows))], [76 * 77 / 2, 76 * 77 / 2], "the sum of all");
+		assertEqual([restRow.memberRows.length, restRow.memberRows[0].rowId, restRow.memberRows[0].rowTotal, restRow.leftOutCount], [67, "s9", 67, 0], "what the rest opens into");
 	},
 
 	"what the service added up itself joins the rest, is counted and is not listed"() {
-		const restLine = chartFigures({ ...AMOUNT, ...THREE_HOURS, limit: 2, sources: manySources(3), rest: { sources: { count: 64, values: [5, 100, null] } } }).sourceLines.at(-1);
-		assertEqual([restLine.lineCount, restLine.unlistedCount, lineIds(restLine.memberLines), restLine.figures, restLine.totalFigure], [65, 64, ["s2"], [5, 101, null], 106], "the rest");
-		assertEqual(lineIds(chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: manySources(3) }).sourceLines), ["s0", "s1", "s2"], "with nothing left over there is no rest");
+		const restRow = chartFigures({ ...AMOUNT, ...THREE_HOURS, maxNamed: 2, sources: manySources(3), leftOut: { sources: { count: 64, values: [5, 100, null] } } }).sourceRows.at(-1);
+		assertEqual([restRow.rowCount, restRow.leftOutCount, rowIds(restRow.memberRows), restRow.figures, restRow.rowTotal], [65, 64, ["s2"], [5, 101, null], 106], "the rest");
+		assertEqual(rowIds(chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: manySources(3) }).sourceRows), ["s0", "s1", "s2"], "with nothing left over there is no rest");
 	},
 
 	"a level is ranked by its latest value, and is never added over time"() {
 		const levelSources = [{ id: "was", values: [900, 800, 1] }, { id: "is", values: [1, 1, 50] }, { id: "gone", values: [999, 999, null] }];
-		const { sourceLines, bucketLines, wholeTotal } = chartFigures({ ...LEVEL, ...THREE_HOURS, sources: levelSources });
-		assertEqual([lineIds(sourceLines), lineTotals(sourceLines)], [["is", "was", "gone"], [50, 1, null]], "the order and the totals");
-		assertEqual([lineTotals(bucketLines), wholeTotal], [[1900, 1800, 51], 51], "added over sources at each moment");
+		const { sourceRows, bucketRows, grandTotal } = chartFigures({ ...LEVEL, ...THREE_HOURS, sources: levelSources });
+		assertEqual([rowIds(sourceRows), rowTotals(sourceRows)], [["is", "was", "gone"], [50, 1, null]], "the order and the totals");
+		assertEqual([rowTotals(bucketRows), grandTotal], [[1900, 1800, 51], 51], "added over sources at each moment");
 		assertThrows({ ...LEVEL, ...THREE_HOURS, sources: levelSources, rankBy: "sum" }, /rankBy/, "a level by its sum over time");
 	},
 
-	"a level over named groups is added both ways"() {
-		const { sourceLines, bucketLines, wholeTotal } = chartFigures({ ...LEVEL, groups: [{ id: "north" }, { id: "south" }], sources: [{ id: "small", values: [1, 2] }, { id: "large", values: [10, 20] }] });
-		assertEqual([lineIds(sourceLines), lineTotals(sourceLines), lineTotals(bucketLines), wholeTotal], [["large", "small"], [30, 3], [11, 22], 33], "the totals");
+	"a level over categories is added both ways"() {
+		const { sourceRows, bucketRows, grandTotal } = chartFigures({ ...LEVEL, categories: [{ id: "north" }, { id: "south" }], sources: [{ id: "small", values: [1, 2] }, { id: "large", values: [10, 20] }] });
+		assertEqual([rowIds(sourceRows), rowTotals(sourceRows), rowTotals(bucketRows), grandTotal], [["large", "small"], [30, 3], [11, 22], 33], "the totals");
 	},
 
 	"a ratio is never added: no total, a rest with a number alone, and the whole as the service gives it"() {
-		const { sourceLines, bucketLines, wholeTotal } = chartFigures({ ...RATIO, ...THREE_HOURS, limit: 1, sources: [{ id: "low", values: [90, 90, 5] }, { id: "high", values: [1, 1, 30] }], rest: { sources: { count: 4 } }, whole: { values: [40, 41, 12] } });
-		assertEqual([lineIds(sourceLines), lineTotals(sourceLines), sourceLines[0].figures], [["high", "rest"], [null, null], [1, 1, 30]], "ranked by the latest value");
-		assertEqual([sourceLines[1].lineCount, sourceLines[1].figures], [5, [null, null, null]], "the rest");
-		assertEqual([lineTotals(bucketLines), wholeTotal], [[40, 41, 12], null], "the whole");
-		assertEqual(lineTotals(chartFigures({ ...RATIO, ...THREE_HOURS, sources: [{ id: "one", values: [1, 2, 3] }] }).bucketLines), [null, null, null], "with no whole given");
+		const { sourceRows, bucketRows, grandTotal } = chartFigures({ ...RATIO, ...THREE_HOURS, maxNamed: 1, sources: [{ id: "low", values: [90, 90, 5] }, { id: "high", values: [1, 1, 30] }], leftOut: { sources: { count: 4 } }, overallValues: [40, 41, 12] });
+		assertEqual([rowIds(sourceRows), rowTotals(sourceRows), sourceRows[0].figures], [["high", "rest"], [null, null], [1, 1, 30]], "ranked by the latest value");
+		assertEqual([sourceRows[1].rowCount, sourceRows[1].figures], [5, [null, null, null]], "the rest");
+		assertEqual([rowTotals(bucketRows), grandTotal], [[40, 41, 12], null], "the whole");
+		assertEqual(rowTotals(chartFigures({ ...RATIO, ...THREE_HOURS, sources: [{ id: "one", values: [1, 2, 3] }] }).bucketRows), [null, null, null], "with no whole given");
 		assertThrows({ ...RATIO, ...THREE_HOURS, sources: [], rankBy: "sum" }, /rankBy/, "a ratio by its sum");
 	},
 
 	"a gap is no zero"() {
-		const { sourceLines, bucketLines } = chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: [{ id: "one", values: [0, null, 2] }, { id: "two", values: [null, null, 1] }, { id: "none", values: [null, null, null] }] });
-		assertEqual(sourceLines.map(({ figures }) => figures), [[0, null, 2], [null, null, 1], [null, null, null]], "the figures");
-		assertEqual([lineTotals(sourceLines), lineTotals(bucketLines)], [[2, 1, null], [0, null, 3]], "the totals");
+		const { sourceRows, bucketRows } = chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: [{ id: "one", values: [0, null, 2] }, { id: "two", values: [null, null, 1] }, { id: "none", values: [null, null, null] }] });
+		assertEqual(sourceRows.map(({ figures }) => figures), [[0, null, 2], [null, null, 1], [null, null, null]], "the figures");
+		assertEqual([rowTotals(sourceRows), rowTotals(bucketRows)], [[2, 1, null], [0, null, 3]], "the totals");
 	},
 
 	"an amount may be ranked by its latest value"() {
 		const twoSources = [{ id: "much", values: [100, 100, 1] }, { id: "now", values: [0, 0, 9] }];
-		assertEqual(lineIds(chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: twoSources }).sourceLines), ["much", "now"], "by the sum");
-		assertEqual(lineIds(chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: twoSources, rankBy: "latest" }).sourceLines), ["now", "much"], "by the latest value");
-		assertThrows({ ...AMOUNT, ...WEEK_DAYS, sources: [], rankBy: "latest" }, /rankBy/, "groups have no latest one");
+		assertEqual(rowIds(chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: twoSources }).sourceRows), ["much", "now"], "by the sum");
+		assertEqual(rowIds(chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: twoSources, rankBy: "latest" }).sourceRows), ["now", "much"], "by the latest value");
+		assertThrows({ ...AMOUNT, ...WEEK_DAYS, sources: [], rankBy: "latest" }, /rankBy/, "categories have no latest one");
 	},
 
 	"weekdays keep their order, and an empty Wednesday its place"() {
-		const { bucketLines, sourceLines } = chartFigures({ ...AMOUNT, ...WEEK_DAYS, sources: [{ id: "visits", values: [1, 9, null, 4, 5, 0, 30] }] });
-		assertEqual([lineIds(bucketLines), lineTotals(bucketLines)], [["mon", "tue", "wed", "thu", "fri", "sat", "sun"], [1, 9, null, 4, 5, 0, 30]], "the days");
-		assertEqual([bucketLines[2].shownName, sourceLines[0].figures[2]], ["Day wed", null], "Wednesday");
+		const { bucketRows, sourceRows } = chartFigures({ ...AMOUNT, ...WEEK_DAYS, sources: [{ id: "visits", values: [1, 9, null, 4, 5, 0, 30] }] });
+		assertEqual([rowIds(bucketRows), rowTotals(bucketRows)], [["mon", "tue", "wed", "thu", "fri", "sat", "sun"], [1, 9, null, 4, 5, 0, 30]], "the days");
+		assertEqual([bucketRows[2].shownName, sourceRows[0].figures[2]], ["Day wed", null], "Wednesday");
 	},
 
 	"200 countries by rank give nine and a rest, and all of them in the order of the service without it"() {
-		const countryChart = { ...AMOUNT, groups: Array.from({ length: 200 }, (emptySlot, countryIndex) => ({ id: `c${countryIndex}` })), sources: [{ id: "users", values: Array.from({ length: 200 }, (emptySlot, countryIndex) => countryIndex + 1) }] };
-		const { bucketLines, sourceLines, wholeTotal } = chartFigures({ ...countryChart, groupOrder: "rank" });
-		assertEqual(lineIds(bucketLines), ["c199", "c198", "c197", "c196", "c195", "c194", "c193", "c192", "c191", "rest"], "the order");
-		assertEqual([bucketLines.at(-1).lineCount, bucketLines.at(-1).totalFigure, sourceLines[0].figures.at(-1), wholeTotal], [191, 191 * 192 / 2, 191 * 192 / 2, 200 * 201 / 2], "the rest and the whole");
-		assertEqual([bucketLines.at(-1).memberLines[0].lineId, bucketLines.at(-1).memberLines[0].totalFigure], ["c190", 191], "what the rest opens into");
-		assertEqual(chartFigures(countryChart).bucketLines.length, 200, "with no order said nothing is cut");
+		const countryChart = { ...AMOUNT, categories: Array.from({ length: 200 }, (emptySlot, countryIndex) => ({ id: `c${countryIndex}` })), sources: [{ id: "users", values: Array.from({ length: 200 }, (emptySlot, countryIndex) => countryIndex + 1) }] };
+		const { bucketRows, sourceRows, grandTotal } = chartFigures({ ...countryChart, categoryOrder: "greatestFirst" });
+		assertEqual(rowIds(bucketRows), ["c199", "c198", "c197", "c196", "c195", "c194", "c193", "c192", "c191", "rest"], "the order");
+		assertEqual([bucketRows.at(-1).rowCount, bucketRows.at(-1).rowTotal, sourceRows[0].figures.at(-1), grandTotal], [191, 191 * 192 / 2, 191 * 192 / 2, 200 * 201 / 2], "the rest and the whole");
+		assertEqual([bucketRows.at(-1).memberRows[0].rowId, bucketRows.at(-1).memberRows[0].rowTotal], ["c190", 191], "what the rest opens into");
+		assertEqual(chartFigures(countryChart).bucketRows.length, 200, "with no order said nothing is cut");
 	},
 
-	"sources and groups both cut: the corner of both rests has its sum too"() {
-		const { sourceLines, bucketLines, wholeTotal } = chartFigures({
-			...AMOUNT, limit: 1, groupOrder: "rank", groups: [{ id: "small" }, { id: "large" }],
+	"sources and categories both cut: the corner of both rests has its sum too"() {
+		const { sourceRows, bucketRows, grandTotal } = chartFigures({
+			...AMOUNT, maxNamed: 1, categoryOrder: "greatestFirst", categories: [{ id: "small" }, { id: "large" }],
 			sources: [{ id: "minor", values: [1, 2] }, { id: "major", values: [10, 20] }],
-			rest: { sources: { count: 3, values: [100, 200] }, groups: { count: 5, values: [1000, 2000] }, both: 7 }
+			leftOut: { sources: { count: 3, values: [100, 200], inLeftOutCategories: 7 }, categories: { count: 5, values: [1000, 2000] } }
 		});
-		assertEqual([lineIds(sourceLines), lineIds(bucketLines)], [["major", "rest"], ["large", "rest"]], "the lines");
-		assertEqual(sourceLines.map(({ figures }) => figures), [[20, 10 + 2000], [2 + 200, 1 + 100 + 1000 + 7]], "each source by each group");
-		assertEqual([sourceLines[1].lineCount, bucketLines[1].lineCount, bucketLines[1].unlistedCount], [4, 6, 5], "the numbers");
-		assertEqual([lineTotals(sourceLines), lineTotals(bucketLines), wholeTotal], [[2030, 1310], [222, 3118], 3340], "one sum both ways");
+		assertEqual([rowIds(sourceRows), rowIds(bucketRows)], [["major", "rest"], ["large", "rest"]], "the lines");
+		assertEqual(sourceRows.map(({ figures }) => figures), [[20, 10 + 2000], [2 + 200, 1 + 100 + 1000 + 7]], "each source by each category");
+		assertEqual([sourceRows[1].rowCount, bucketRows[1].rowCount, bucketRows[1].leftOutCount], [4, 6, 5], "the numbers");
+		assertEqual([rowTotals(sourceRows), rowTotals(bucketRows), grandTotal], [[2030, 1310], [222, 3118], 3340], "one sum both ways");
 	},
 
-	"a pie by source and a pie by group have one and the same total"() {
+	"a pie by source and a pie by category have one and the same total"() {
 		for (const chartNature of [AMOUNT, LEVEL]) {
-			const { sourceLines, bucketLines, wholeTotal } = chartFigures({ ...chartNature, ...WEEK_DAYS, limit: 2, groupOrder: "rank", sources: [[3, 1, null, 4, 1, 5, 9], [2, 6, 5, 3, 5, 8, 9], [7, 9, 3, 2, 3, 8, 4]].map((dayFigures, sourceIndex) => ({ id: `s${sourceIndex}`, values: dayFigures })) });
-			assertEqual([addAll(lineTotals(sourceLines)), addAll(lineTotals(bucketLines)), wholeTotal], [97, 97, 97], chartNature.measure.nature);
+			const { sourceRows, bucketRows, grandTotal } = chartFigures({ ...chartNature, ...WEEK_DAYS, maxNamed: 2, categoryOrder: "greatestFirst", sources: [[3, 1, null, 4, 1, 5, 9], [2, 6, 5, 3, 5, 8, 9], [7, 9, 3, 2, 3, 8, 4]].map((dayFigures, sourceIndex) => ({ id: `s${sourceIndex}`, values: dayFigures })) });
+			assertEqual([addAll(rowTotals(sourceRows)), addAll(rowTotals(bucketRows)), grandTotal], [97, 97, 97], chartNature.measure.addsUp);
 		}
 	},
 
 	"data that does not fit is said, with the name of what is wrong"() {
 		assertThrows({ ...AMOUNT, ...THREE_HOURS, sources: [{ id: "short", values: [1, 2] }] }, /short/, "fewer values than buckets");
-		assertThrows({ ...AMOUNT, ...WEEK_DAYS, sources: [], rest: { groups: { count: 2, values: [1] } } }, /rest of the groups/, "a rest of the groups with more values than sources");
-		assertThrows({ ...AMOUNT, ...THREE_HOURS, sources: [], rest: { groups: { count: 2, values: [] } } }, /rest of the groups/, "a rest of the groups in a trend");
-		assertThrows({ measure: { kind: "number" }, ...THREE_HOURS, sources: [] }, /nature/, "a measure of no nature");
+		assertThrows({ ...AMOUNT, ...WEEK_DAYS, sources: [], leftOut: { categories: { count: 2, values: [1] } } }, /leftOut.categories/, "left out categories with more values than sources");
+		assertThrows({ ...AMOUNT, ...THREE_HOURS, sources: [], leftOut: { categories: { count: 2, values: [] } } }, /leftOut.categories/, "left out categories in a trend");
+		assertThrows({ measure: { kind: "number" }, ...THREE_HOURS, sources: [] }, /addsUp/, "a measure that does not say what adds up");
 		assertThrows({ ...AMOUNT, ...THREE_HOURS, sources: [], rankBy: "name" }, /rankBy/, "an unknown rank");
-		assertThrows({ ...AMOUNT, ...WEEK_DAYS, sources: [], groupOrder: "name" }, /groupOrder/, "an unknown order");
+		assertThrows({ ...AMOUNT, ...WEEK_DAYS, sources: [], categoryOrder: "name" }, /categoryOrder/, "an unknown order");
+	},
+
+	"what adds up over time is drawn as stacked bars from zero, with round steps"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: [{ id: "hall", name: "Hall", values: [3, null, 6] }, { id: "yard", name: "Yard", values: [1, null, 0] }] });
+		assertEqual(textsOf(drawnNode, "chart-scale > *"), ["6", "4", "2", "0"], "the scale");
+		assertEqual(stylesOf(drawnNode, "chart-bucket > i", "inset-block-end", "block-size"), ["0% 50%", "50% 16.6667%", "0% 100%"], "the parts of the bars");
+		assertEqual([...drawnNode.querySelectorAll("chart-bucket")].map((bucketNode) => [bucketNode.className, [...bucketNode.children].map(({ dataset }) => dataset.series).join()]), [["", "1,2"], ["unknown", ""], ["", "1"]], "a day nobody knows is marked, and a zero has no bar");
+		assertEqual(textsOf(drawnNode, "chart-legend li"), ["Hall9", "Yard1"], "the legend");
+		assertEqual(textsOf(drawnNode, "chart-head > *"), ["May 1 – 3, 2026", "10"], "the span of time and the sum stand on top");
+	},
+
+	"the bars are narrow, and a chart stretches to its place"() {
+		testStage.style.width = "640px";
+		try {
+			const drawnNode = drawChart({ ...AMOUNT, ...manyDays(4), sources: [{ id: "hall", values: [3, 4, 5, 6] }] }), frameBox = drawnNode.querySelector("chart-frame").getBoundingClientRect(), barBox = drawnNode.querySelector("chart-bucket > i").getBoundingClientRect(), bucketBox = drawnNode.querySelector("chart-bucket").getBoundingClientRect();
+			assertEqual([Math.round(frameBox.width), barBox.width], [Math.round(drawnNode.getBoundingClientRect().width), 24], "the frame and a bar");
+			assertEqual(Math.abs(barBox.left + barBox.right - bucketBox.left - bucketBox.right) < 1, true, "a bar stands in the middle of its place");
+			assertEqual(drawChart({ ...AMOUNT, ...manyDays(120), sources: [{ id: "hall", values: Array(120).fill(1) }] }).scrollWidth <= 640, true, "many bars fit too");
+		} finally {
+			testStage.style.width = "";
+		}
+	},
+
+	"steps are round for whole numbers, for time and for large amounts"() {
+		const scaleOf = (measureData, ...figureList) => textsOf(drawChart({ measure: { addsUp: "always", ...measureData }, ...manyDays(figureList.length), sources: [{ id: "hall", values: figureList }] }), "chart-scale > *").reverse();
+		assertEqual(scaleOf({ kind: "number" }, 1, 0), ["0", "1"], "one visit is not cut in parts");
+		assertEqual(scaleOf({ kind: "number" }, 7), ["0", "2", "4", "6", "8"], "seven");
+		assertEqual(scaleOf({ kind: "number" }, .35), ["0", "0.1", "0.2", "0.3", "0.4"], "less than one");
+		assertEqual(scaleOf({ kind: "period" }, 5400), ["0 sec", "30 min", "1 hr", "1 hr 30 min"], "an hour and a half");
+		assertEqual(scaleOf({ kind: "number" }, 3400000), ["0", "1M", "2M", "3M", "4M"], "millions");
+		assertEqual(scaleOf({ kind: "number" }, 0, 0), ["0", "1"], "nothing but zeros");
+		assertEqual(scaleOf({ kind: "number" }, 4100).at(-1), "5K", "the top is close to the greatest bar");
+		assertEqual(scaleOf({ kind: "money", currency: "EUR" }, 1800), ["€0", "€500", "€1K", "€1.5K", "€2K"], "money has no cents where the steps have none");
+	},
+
+	"a level and a ratio are lines, a gap breaks them, and the scale need not begin at zero"() {
+		const levelNode = drawChart({ ...LEVEL, ...manyDays(4), sources: [{ id: "disk", name: "Disk", values: [90, 95, null, 92] }] });
+		assertEqual([levelNode.querySelectorAll("chart-bucket > i").length, textsOf(levelNode, "chart-scale > *")], [0, ["95", "94", "93", "92", "91", "90"]], "the scale");
+		assertEqual(pathsOf(levelNode), ["M12.5 100L37.5 0M87.5 60Z"], "the line, and a point alone");
+		const ratioNode = drawChart({ ...RATIO, ...manyDays(2), drawAs: "bars", sources: [{ id: "one", values: [1, 2] }, { id: "two", values: [2, 4] }] });
+		assertEqual([ratioNode.querySelectorAll("chart-bucket > i").length, pathsOf(ratioNode).length, textsOf(ratioNode, "chart-head > *").length], [0, 2, 1], "a ratio is never stacked, whatever is asked, and has no sum");
+	},
+
+	"areas are stacked from zero"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), drawAs: "areas", sources: [{ id: "low", values: [2, 2] }, { id: "top", values: [1, 2] }] });
+		assertEqual([textsOf(drawnNode, "chart-scale > *"), pathsOf(drawnNode)], [["4", "3", "2", "1", "0"], ["M25 50L75 50L75 100L25 100Z", "M25 25L75 0L75 50L25 50Z"]], "the areas");
+	},
+
+	"as part of the whole every bar is full, and a day of zeros has none"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), isPartOfWhole: true, sources: [{ id: "hall", values: [3, 1, 0] }, { id: "yard", values: [1, 1, 0] }] });
+		assertEqual([textsOf(drawnNode, "chart-scale > *").at(0), stylesOf(drawnNode, "chart-bucket > i", "inset-block-end", "block-size")], ["100%", ["0% 75%", "75% 25%", "0% 50%", "50% 50%"]], "the parts");
+		assertEqual(textsOf(drawnNode, "chart-legend b"), ["4", "2"], "the legend says the amounts");
+	},
+
+	"the rest is grey, last, and says how many it holds. One source alone has no legend"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...THREE_HOURS, sources: manySources(76) }), restNode = drawnNode.querySelector("chart-legend li:last-child");
+		assertEqual([restNode.querySelector("i").dataset.series, restNode.querySelector("small").textContent, restNode.querySelector("b").textContent], ["other", "67", "2,278"], "the rest in the legend");
+		assertEqual(getComputedStyle(restNode.querySelector(".chart-rest"), "::before").content, "\"The Rest\"", "its name");
+		assertEqual([...drawnNode.querySelectorAll("chart-bucket > i")].at(-1).dataset.series, "other", "the outer edge of the stack");
+		assertEqual(drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [1, 2] }] }).querySelectorAll("chart-legend").length, 0, "one source");
+	},
+
+	"a few marks of time stand at round places"() {
+		const marksOf = (chartTime) => textsOf(drawChart({ ...AMOUNT, ...chartTime, sources: [{ id: "hall", values: chartTime.moments.map(() => 1) }] }), "chart-marks > *").map((markText) => markText.replace(/\s/g, " "));
+		assertEqual(marksOf(manyDays(30)), ["May 4", "May 11", "May 18", "May 25"], "a month of days has its Mondays");
+		assertEqual(marksOf(manyDays(7)), ["May 1", "May 3", "May 5", "May 7"], "a week has every other day");
+		assertEqual(marksOf({ eachLasts: "month", moments: Array.from({ length: 12 }, (emptySlot, monthIndex) => `2026-${String(monthIndex + 1).padStart(2, "0")}-01`) }), ["2026", "Apr", "Jul", "Oct"], "a year has its quarters");
+		const dayStart = new Date(2026, 4, 4).getTime();
+		assertEqual(marksOf({ eachLasts: "hour", moments: Array.from({ length: 24 }, (emptySlot, hourIndex) => new Date(dayStart + hourIndex * 3600000).toISOString()) }), ["May 4", "6:00 AM", "12:00 PM", "6:00 PM"], "a day has its quarters, where the person is");
+	},
+
+	"a stretch that is not over looks unfinished"() {
+		const openDays = { ...manyDays(3), isLastUnfinished: true, sources: [{ id: "hall", values: [1, 2, 1] }] };
+		assertEqual([...drawChart({ ...AMOUNT, ...openDays }).querySelectorAll("chart-bucket")].map(({ className }) => className), ["", "", "unfinished"], "a bar");
+		assertEqual([...drawChart({ ...LEVEL, ...openDays }).querySelectorAll("path")].map((pathNode) => [pathNode.getAttribute("class"), pathNode.getAttribute("d")]), [[null, "M16.6667 100L50 0"], ["unfinished", "M50 0L83.3333 100"]], "a line");
+	},
+
+	"what is below zero goes down from the line of zero"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(1), sources: [{ id: "in", values: [6] }, { id: "out", values: [-2] }] });
+		assertEqual([textsOf(drawnNode, "chart-scale > *"), stylesOf(drawnNode, "chart-bucket > i", "inset-block-end", "block-size")], [["6", "4", "2", "0", "-2"], ["25% 75%", "0% 25%"]], "the two parts");
+		assertEqual(stylesOf(drawnNode, "chart-lines > .zero", "inset-block-end"), ["25%"], "the line of zero");
+	},
+
+	"the same figures stand in a table, where a gap is empty and a zero is a zero"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", name: "Hall", values: [3, null] }, { id: "yard", name: "Yard", values: [0, 5] }] });
+		assertEqual([...drawnNode.querySelectorAll("tbody tr")].map((rowNode) => textsOf(rowNode, "td")), [["0", "3", "3"], ["5", "", "5"]], "the rows, with the greatest source first");
+		assertEqual(drawChart({ ...AMOUNT, ...WEEK_DAYS, sources: [{ id: "visits", values: [1, 9, null, 4, 5, 0, 30] }] }).querySelectorAll("tbody tr").length, 7, "categories stand in a table");
+	},
+
+	"a legend stands in rows from the edge, for a chart and for the bars by day"() {
+		testStage.style.width = "640px";
+		try {
+			for (const legendNode of [
+				drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [1, 2] }, { id: "yard", values: [1, 2] }] }).querySelector("chart-legend"),
+				testStage.appendChild(blockNode({ kind: "day-bars", label: "Visits", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", room: "hall", value: 3 }, { day: "2026-05-04", room: "yard", value: 2 }] }, "0", {})).querySelector("bars-legend")]) {
+				const [oneBox, otherBox] = [...legendNode.querySelectorAll("li")].map((itemNode) => itemNode.getBoundingClientRect());
+				assertEqual([oneBox.left - legendNode.closest("view-block").getBoundingClientRect().left, oneBox.top === otherBox.top], [0, true], legendNode.localName);
+			}
+		} finally {
+			testStage.style.width = "";
+		}
+	},
+
+	"a long name breaks in the legend, and its figure does not"() {
+		testStage.style.width = "300px";
+		try {
+			const figureNode = drawChart({ ...AMOUNT, ...manyDays(1), sources: [{ id: "one", name: "A department with a very long name that goes on and on", values: [5571398] }, { id: "two", values: [1] }] }).querySelector("chart-legend b");
+			assertEqual([figureNode.getClientRects().length, figureNode.offsetHeight < 1.5 * parseFloat(getComputedStyle(figureNode).fontSize) * 1.5], [1, true], "the figure stands in one line");
+		} finally {
+			testStage.style.width = "";
+		}
+	},
+
+	"in the table every figure stands at the end of its column, and has a line below"() {
+		for (const drawnNode of [
+			drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [1, 2] }, { id: "yard", values: [1, 2] }] }),
+			testStage.appendChild(blockNode({ kind: "day-bars", label: "Visits", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", room: "hall", value: 3 }, { day: "2026-05-04", room: "yard", value: 2 }] }, "0", {}))]) {
+			drawnNode.querySelector("details").open = true;
+			const cellLooks = [...drawnNode.querySelectorAll("bars-table tbody tr:first-child > *")].map((cellNode) => getComputedStyle(cellNode)).map(({ textAlign, borderBottomWidth }) => `${textAlign} ${borderBottomWidth}`);
+			assertEqual(cellLooks, ["start 1px", "end 1px", "end 1px", "end 1px"], drawnNode.dataset.kind);
+		}
+	},
+
+	"the outer ends of a bar are round, up and down, and a full bar reaches the line of 100%"() {
+		const roundEnds = (drawnNode) => [...drawnNode.querySelectorAll("chart-bucket > i")].map((partNode) => getComputedStyle(partNode)).map((partStyle) => [partStyle.borderTopLeftRadius, partStyle.borderBottomLeftRadius, partStyle.borderTopWidth, partStyle.borderBottomWidth].map(parseFloat).join(" "));
+		assertEqual(roundEnds(drawChart({ ...AMOUNT, ...manyDays(1), sources: [{ id: "one", values: [6] }, { id: "two", values: [3] }, { id: "out", values: [-2] }] })), ["0 0 2 0", "4 0 0 0", "0 4 0 0"], "two parts up and one down");
+	},
+
+	"a chart names nine sources at most, as there are nine colours"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...THREE_HOURS, maxNamed: 20, sources: manySources(30) });
+		assertEqual([...drawnNode.querySelectorAll("chart-legend li > i")].map(({ dataset }) => dataset.series), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "other"], "the colours");
+	},
+
+	"whole days are written as days"() {
+		const spanOf = (startHour, hourCount) => textsOf(drawChart({ ...AMOUNT, eachLasts: "hour", moments: Array.from({ length: hourCount }, (emptySlot, hourIndex) => new Date(2026, 4, 4, startHour + hourIndex).toISOString()), sources: [{ id: "hall", values: Array(hourCount).fill(1) }] }), "chart-head > span")[0].replace(/\s/g, " ");
+		assertEqual([spanOf(0, 24), spanOf(0, 48), spanOf(9, 3)], ["May 4, 2026", "May 4 – 5, 2026", "May 4, 2026, 9:00 AM – 12:00 PM"], "the span");
+	},
+
+	"wrong data says so in the place of the chart, no data says that, and a name is never markup"() {
+		assertEqual(/short has 1 values for 2/.test(textsOf(drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "short", values: [1] }] }), "[role=alert]")[0]), true, "wrong data");
+		assertEqual(/drawAs/.test(textsOf(drawChart({ ...AMOUNT, ...manyDays(1), drawAs: "rings", sources: [{ id: "hall", values: [1] }] }), "[role=alert]")[0]), true, "an unknown way to draw");
+		assertEqual([[], [{ id: "hall", values: [null, null] }]].map((sourceList) => drawChart({ ...AMOUNT, ...manyDays(2), sources: sourceList }).querySelectorAll("bars-none").length), [1, 1], "no data");
+		const badName = "<img src=x onerror=alert(1)>", badNode = drawChart({ ...AMOUNT, ...manyDays(1), sources: [{ id: "one", name: badName, values: [1] }, { id: "two", values: [1] }] });
+		assertEqual([badNode.querySelectorAll("img").length, badNode.textContent.includes(badName)], [0, true], "a name");
 	}
 };
 
@@ -143,6 +293,7 @@ for (const [caseName, caseBody] of Object.entries(testCases)) {
 		failedCount += 1;
 		reportItem.textContent = `FAIL ${caseName}: ${caughtError.message}`;
 	}
+	testStage.replaceChildren();
 	testReport.append(reportItem);
 }
 document.title = `${failedCount === 0 ? "PASS" : "FAIL"} mlt261 chart tests`;

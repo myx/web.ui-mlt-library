@@ -3,38 +3,38 @@
 /** What is not known adds nothing, and with nothing known there is no sum. */
 const addFigures = (figureList) => figureList.reduce((figureSum, oneFigure) => oneFigure === null ? figureSum : (figureSum ?? 0) + oneFigure, null);
 
-/** The first lines by rank, or as given with no `rankOf`. All others, and `unlistedLine` of the service, become one rest at the end. */
-function foldLines(givenLines, unlistedLine, lineLimit, rankOf, isAdded, totalOf) {
-	const totalLines = givenLines.map((givenLine) => ({ ...givenLine, totalFigure: totalOf(givenLine) }));
-	const orderedLines = rankOf ? totalLines.map((totalLine) => ({ totalLine, rankFigure: rankOf(totalLine) ?? -Infinity })).sort((oneRank, otherRank) => oneRank.rankFigure === otherRank.rankFigure ? 0 : otherRank.rankFigure - oneRank.rankFigure).map(({ totalLine }) => totalLine) : totalLines;
-	const memberLines = orderedLines.slice(lineLimit), unlistedCount = unlistedLine?.count ?? 0;
-	if (memberLines.length + unlistedCount === 0) {
-		return orderedLines;
+/** The first rows by rank, or as given with no `rankOf`. All others, and `leftOutRow` of the service, become one rest at the end. */
+function foldRows(givenRows, leftOutRow, rowLimit, rankOf, isAdded, totalOf) {
+	const totalRows = givenRows.map((givenRow) => ({ ...givenRow, rowTotal: totalOf(givenRow) }));
+	const orderedRows = rankOf ? totalRows.map((totalRow) => ({ totalRow, rankFigure: rankOf(totalRow) ?? -Infinity })).sort((oneRank, otherRank) => oneRank.rankFigure === otherRank.rankFigure ? 0 : otherRank.rankFigure - oneRank.rankFigure).map(({ totalRow }) => totalRow) : totalRows;
+	const memberRows = orderedRows.slice(rowLimit), leftOutCount = leftOutRow?.count ?? 0;
+	if (memberRows.length + leftOutCount === 0) {
+		return orderedRows;
 	}
-	const addedLines = unlistedLine ? [...memberLines, unlistedLine] : memberLines;
-	const restLine = { isRest: true, lineCount: memberLines.length + unlistedCount, unlistedCount, memberLines, figures: addedLines[0].figures.map((emptySlot, figureIndex) => isAdded ? addFigures(addedLines.map(({ figures }) => figures[figureIndex])) : null) };
-	return [...orderedLines.slice(0, lineLimit), { ...restLine, totalFigure: totalOf(restLine) }];
+	const addedRows = leftOutRow ? [...memberRows, leftOutRow] : memberRows;
+	const restRow = { isRest: true, rowCount: memberRows.length + leftOutCount, leftOutCount, memberRows, figures: addedRows[0].figures.map((emptySlot, figureIndex) => isAdded ? addFigures(addedRows.map(({ figures }) => figures[figureIndex])) : null) };
+	return [...orderedRows.slice(0, rowLimit), { ...restRow, rowTotal: totalOf(restRow) }];
 }
 
-/** The lines of a chart by source and by bucket. `null` is not known. Data that does not fit is an error. */
-export function chartFigures({ measure: { nature: measureNature }, moments: momentList, groups: groupList, groupOrder = "given", sources: sourceList, rest: { sources: restSources, groups: restGroups, both: bothFigure = null } = {}, whole: { values: wholeFigures } = {}, limit: lineLimit = 9, rankBy: rankName }) {
-	const isTrend = momentList !== undefined, isAdded = measureNature !== "ratio", isAddedAcross = measureNature === "amount" || (isAdded && !isTrend);
-	if (isTrend === (groupList !== undefined)) {
-		throw new TypeError("A chart has moments or groups, and never both");
+/** The rows of a chart by source and by bucket. `null` is not known. Data that does not fit is an error. */
+export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentList, categories: categoryList, categoryOrder = "asGiven", sources: sourceList, leftOut: { sources: leftOutSources, categories: leftOutCategories } = {}, overallValues, maxNamed: rowLimit = 9, rankBy: rankName }) {
+	const isTrend = momentList !== undefined, isAdded = addsWhen !== "never", isAddedAcross = addsWhen === "always" || (isAdded && !isTrend);
+	if (isTrend === (categoryList !== undefined)) {
+		throw new TypeError("A chart has moments or categories, and never both");
 	}
-	if (!["amount", "level", "ratio"].includes(measureNature)) {
-		throw new TypeError(`The nature of a measure is amount, level or ratio, not ${measureNature}`);
+	if (!["always", "notOverTime", "never"].includes(addsWhen)) {
+		throw new TypeError(`The addsUp of a measure is always, notOverTime or never, not ${addsWhen}`);
 	}
 	if (![undefined, ...isAddedAcross ? ["sum"] : [], ...isTrend ? ["latest"] : []].includes(rankName)) {
 		throw new TypeError(`This chart has no rankBy ${rankName}`);
 	}
-	if (!["given", "rank"].includes(groupOrder)) {
-		throw new TypeError(`The groupOrder is given or rank, not ${groupOrder}`);
+	if (!["asGiven", "greatestFirst"].includes(categoryOrder)) {
+		throw new TypeError(`The categoryOrder is asGiven or greatestFirst, not ${categoryOrder}`);
 	}
-	if (restGroups && (isTrend || (isAdded && restGroups.values.length !== sourceList.length))) {
-		throw new RangeError("The rest of the groups is for a chart of groups, with one value for each source");
+	if (leftOutCategories && (isTrend || (isAdded && leftOutCategories.values.length !== sourceList.length))) {
+		throw new RangeError("leftOut.categories is for a chart of categories, with one value for each source");
 	}
-	const bucketHeads = isTrend ? momentList.map((bucketMoment) => ({ lineId: bucketMoment })) : groupList.map(({ id: groupId, name: groupName }) => ({ lineId: groupId, shownName: groupName }));
+	const bucketHeads = isTrend ? momentList.map((bucketMoment) => ({ rowId: bucketMoment })) : categoryList.map(({ id: categoryId, name: categoryName }) => ({ rowId: categoryId, shownName: categoryName }));
 	/** The figures a service sent for each bucket. They stand by place, so one missing would move all others. */
 	const checkedFigures = (figureList, ownerName) => {
 		if (figureList.length !== bucketHeads.length) {
@@ -43,22 +43,22 @@ export function chartFigures({ measure: { nature: measureNature }, moments: mome
 		return figureList;
 	};
 	const sourceFigures = sourceList.map(({ id: sourceId, values: figureList }) => checkedFigures(figureList, sourceId));
-	restSources && isAdded && sourceFigures.push(checkedFigures(restSources.values, "The rest of the sources"));
-	wholeFigures && checkedFigures(wholeFigures, "The whole");
-	const bucketLines = foldLines(
-		bucketHeads.map((bucketHead, bucketIndex) => ({ ...bucketHead, figures: sourceFigures.map((figureList) => figureList[bucketIndex]), wholeFigure: wholeFigures?.[bucketIndex] ?? null })),
-		restGroups && { count: restGroups.count, figures: isAdded ? [...restGroups.values, ...restSources ? [bothFigure] : []] : sourceFigures.map(() => null) },
-		groupOrder === "rank" ? lineLimit : Infinity,
-		groupOrder === "rank" && (({ figures, totalFigure }) => totalFigure ?? (!isAdded && figures.length === 1 ? figures[0] : null)),
-		isAdded, ({ figures, wholeFigure = null }) => isAdded ? addFigures(figures) : wholeFigure
+	leftOutSources && isAdded && sourceFigures.push(checkedFigures(leftOutSources.values, "leftOut.sources"));
+	overallValues && checkedFigures(overallValues, "overallValues");
+	const bucketRows = foldRows(
+		bucketHeads.map((bucketHead, bucketIndex) => ({ ...bucketHead, figures: sourceFigures.map((figureList) => figureList[bucketIndex]), overallFigure: overallValues?.[bucketIndex] ?? null })),
+		leftOutCategories && { count: leftOutCategories.count, figures: isAdded ? [...leftOutCategories.values, ...leftOutSources ? [leftOutSources.inLeftOutCategories ?? null] : []] : sourceFigures.map(() => null) },
+		categoryOrder === "greatestFirst" ? rowLimit : Infinity,
+		categoryOrder === "greatestFirst" && (({ figures, rowTotal }) => rowTotal ?? (!isAdded && figures.length === 1 ? figures[0] : null)),
+		isAdded, ({ figures, overallFigure = null }) => isAdded ? addFigures(figures) : overallFigure
 	);
-	const foldedFigures = (sourceIndex) => bucketLines.map(({ figures }) => figures[sourceIndex]), totalOf = (figureList) => isAddedAcross ? addFigures(figureList) : isAdded ? figureList.at(-1) ?? null : null;
-	const sourceLines = foldLines(
-		sourceList.map(({ id: sourceId, name: sourceName, state: sourceState }, sourceIndex) => ({ lineId: sourceId, shownName: sourceName, sourceState, figures: foldedFigures(sourceIndex) })),
-		restSources && { count: restSources.count, figures: isAdded ? foldedFigures(sourceList.length) : bucketLines.map(() => null) },
-		lineLimit,
-		({ figures, totalFigure }) => isTrend && (rankName === "latest" || !isAddedAcross) ? figures.at(-1) : totalFigure ?? (!isAdded && figures.length === 1 ? figures[0] : null),
+	const foldedFigures = (sourceIndex) => bucketRows.map(({ figures }) => figures[sourceIndex]), totalOf = (figureList) => isAddedAcross ? addFigures(figureList) : isAdded ? figureList.at(-1) ?? null : null;
+	const sourceRows = foldRows(
+		sourceList.map(({ id: sourceId, name: sourceName, state: sourceState }, sourceIndex) => ({ rowId: sourceId, shownName: sourceName, sourceState, figures: foldedFigures(sourceIndex) })),
+		leftOutSources && { count: leftOutSources.count, figures: isAdded ? foldedFigures(sourceList.length) : bucketRows.map(() => null) },
+		rowLimit,
+		({ figures, rowTotal }) => isTrend && (rankName === "latest" || !isAddedAcross) ? figures.at(-1) : rowTotal ?? (!isAdded && figures.length === 1 ? figures[0] : null),
 		isAdded, ({ figures }) => totalOf(figures)
 	);
-	return { chartType: isTrend ? "trend" : "distribution", sourceLines, bucketLines, wholeTotal: totalOf(bucketLines.map(({ totalFigure }) => totalFigure)) };
+	return { chartType: isTrend ? "trend" : "distribution", sourceRows, bucketRows, grandTotal: totalOf(bucketRows.map(({ rowTotal }) => rowTotal)) };
 }
