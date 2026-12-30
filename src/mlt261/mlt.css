@@ -84,6 +84,8 @@
 		/* The side of the context pane, for a skin to set: 0 the end of the line, 1 its start. */
 		--lt-pane-start: 0;
 		--lt-pane-open: 0;
+		/* The width of a pane that may lie over the page. */
+		--lt-pane-size: clamp(min(80cqi, 8.5rem), 20cqi, 22rem);
 		--lt-gap: 0.4em;
 		--lt-radius: 0.25em;
 	}
@@ -139,6 +141,7 @@
 
 	plane {
 		container: plane / inline-size;
+		--lt-line-way: 1;
 		--lt-safe-start: var(--lt-safe-left);
 		--lt-safe-end: var(--lt-safe-right);
 
@@ -156,6 +159,7 @@
 	}
 
 	plane:dir(rtl) {
+		--lt-line-way: -1;
 		--lt-safe-start: var(--lt-safe-right);
 		--lt-safe-end: var(--lt-safe-left);
 	}
@@ -1576,6 +1580,52 @@
 		translate: calc(-100% * var(--lt-pane-start));
 	}
 
+	/* A pane that may lie over the page: it keeps its width while it moves, and the page keeps its place. */
+	plane[data-context-over] > screen {
+		--lt-right-context-sz: 0px;
+		--lt-pane-open: 0;
+	}
+
+	plane[data-context-over] > context-screen {
+		inline-size: var(--lt-pane-size);
+		visibility: hidden;
+	}
+
+	plane[data-context-over] > context-screen.-lt-open {
+		visibility: visible;
+	}
+
+	pane-shade {
+		position: absolute;
+		inset: 0;
+		z-index: 690;
+		visibility: hidden;
+		opacity: 0;
+		background-color: rgb(0 0 0 / 0.45);
+	}
+
+	context-screen.-lt-open ~ pane-shade {
+		visibility: visible;
+		opacity: 1;
+	}
+
+	/* where there is room for both, the pane always stands beside the page */
+	@container plane (inline-size >= 800px) {
+		plane[data-context-over="narrow"] > screen {
+			--lt-right-context-sz: var(--lt-pane-size);
+			--lt-pane-open: 1;
+		}
+
+		plane[data-context-over="narrow"] > context-screen {
+			--lt-right-context-sz: var(--lt-pane-size);
+			visibility: visible;
+		}
+
+		plane[data-context-over="narrow"] > pane-shade {
+			display: none;
+		}
+	}
+
 	context-body {
 		display: block;
 		block-size: 100%;
@@ -1932,6 +1982,29 @@
 			transition: inline-size 165ms ease-out, transform 165ms ease-out, visibility 165ms ease-out;
 		}
 
+		plane[data-context-over] > context-screen:not(.-lt-open) {
+			transform: translateX(calc(100% * var(--lt-line-way) * (1 - 2 * var(--lt-pane-start))));
+		}
+
+		@container plane (inline-size >= 800px) {
+			plane[data-context-over="narrow"] > context-screen:not(.-lt-open) {
+				transform: none;
+			}
+		}
+
+		/* its room changes only with the window */
+		plane[data-context-over] > screen {
+			transition: none;
+		}
+
+		pane-shade {
+			transition: opacity 175ms ease-in, visibility 175ms ease-in;
+		}
+
+		context-screen.-lt-open ~ pane-shade {
+			transition: opacity 155ms ease-out, visibility 155ms ease-out;
+		}
+
 		button[aria-busy="true"] {
 			transition: opacity 150ms ease 250ms;
 		}
@@ -1945,6 +2018,23 @@
 	@keyframes mlt-disappear {
 		from { opacity: 1; }
 		to { opacity: 0; }
+	}
+
+	/* a style may name these in place of the plain ones */
+	@keyframes mlt-rise {
+		from { opacity: 0; transform: scale(.9); }
+	}
+
+	@keyframes mlt-spin-out {
+		to { opacity: 0; transform: scale(0) rotate(270deg); }
+	}
+
+	@keyframes mlt-fold {
+		to { opacity: 0; transform: scale(0); }
+	}
+
+	@keyframes mlt-widen {
+		from { scale: 0; }
 	}
 
 	@keyframes mlt-stay {

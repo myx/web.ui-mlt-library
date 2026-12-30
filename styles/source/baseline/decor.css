@@ -1,7 +1,7 @@
 /* baseline: striped pane, glossy buttons that are raised at rest, lifted under the pointer and pressed in */
 @layer mlt.look.decor {
 	:root {
-		--look-raised: inset .1em .1em .5em rgb(255 255 255 / .5), -.075em -.075em .125em rgb(255 255 255 / .5), .1em .1em .1em rgb(0 0 0 / .5), 0 0 .25em currentColor;
+		--look-raised: inset .1em .1em .5em rgb(255 255 255 / .5), -.075em -.075em .125em rgb(255 255 255 / .75), .1em .1em .1em rgb(0 0 0 / .5), 0 0 .25em currentColor;
 		--look-lifted: inset .1em .1em .1em rgb(255 255 255 / .75), -.075em -.075em .125em rgb(255 255 255 / .5), .15em .15em .2em rgb(0 0 0 / .5), 0 0 .2em currentColor;
 		--look-pressed: inset .1em .1em .1em rgb(0 0 0 / .75), .01em .01em .01em rgb(0 0 0 / .25);
 		--look-chosen: inset 0 0 .6em .1em #7ff, 0 0 0 .12em var(--ui-title), 0 0 .6em .5em #7ff;
@@ -21,7 +21,7 @@
 	index-menu > button:hover { box-shadow: var(--look-lifted); } index-menu > button[aria-pressed=true] { background-image: linear-gradient(rgb(255 255 255 / .28), transparent 60%); box-shadow: 0 0 .4em .2em #7ff; }
 	menu-section > menu-head { border-style: solid; border-width: .1em 0 0 .1em; border-start-start-radius: .4rem; box-shadow: .1em .3em .75em rgb(0 0 0 / .5); } menu-section[data-menu=top] > menu-head { border-width: 0; box-shadow: none; }
 
-	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { border-radius: .4em; box-shadow: var(--look-raised); }
+	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { border-radius: .25em; box-shadow: var(--look-raised); }
 	:is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover { box-shadow: var(--look-lifted); }
 	:is(.command, menu-block button):active, :is(view-commands, form-commands) > :is(button, a):active { box-shadow: var(--look-pressed); }
 	:is(.command, menu-block button)[aria-pressed=true] { box-shadow: var(--look-chosen); }
@@ -31,8 +31,12 @@
 	.tile:active { box-shadow: -.1em -.1em .15em light-dark(#fff, #444), .05em .05em .1em rgb(0 0 0 / .66); }
 	.tile[aria-pressed=true] { box-shadow: var(--look-chosen); }
 	pane-block, .card { border-radius: .4em; box-shadow: .1em .1em .2em rgb(0 0 0 / .45); }
-	modal-screen { border-style: solid; border-width: .1em; border-radius: .4rem .4rem .075rem .4rem; box-shadow: inset -.25rem -.25rem .5rem -.25rem #fff, inset -.35rem -.35rem .2rem -.3rem rgb(255 255 255 / .5), .25rem .25rem .25rem rgb(0 0 0 / .5); }
-	modal-head { border-start-start-radius: .3rem; border-start-end-radius: .3rem; }
+	modal-screen { border-style: solid; border-width: .1em; border-radius: .4rem .4rem .075rem .4rem; box-shadow: inset -.25rem -.25rem .5rem -.25rem #fff, inset .125rem .25rem .5rem -.25rem #000, inset -.35rem -.35rem .2rem -.3rem rgb(255 255 255 / .5), .25rem .25rem .25rem rgb(0 0 0 / .5); }
+	modal-head { border-start-start-radius: .4rem; border-start-end-radius: .4rem; }
+
+	/* a pane over the page has a light edge, round corners on the side of the page and a shadow on it, and no stripes */
+	plane[data-context-over=always] > context-screen { background-image: none; border-start-start-radius: .4rem; border-end-start-radius: .4rem; box-shadow: inset .02rem .04rem .01rem .04rem #fff, 0 .5rem .25rem .25rem rgb(0 0 0 / .25); }
+	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen { background-image: none; border-start-start-radius: .4rem; border-end-start-radius: .4rem; box-shadow: inset .02rem .04rem .01rem .04rem #fff, 0 .5rem .25rem .25rem rgb(0 0 0 / .25); } }
 
 	view-frame { border-style: solid; border-width: .35em; border-radius: .4rem; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); }
 	/* a provider of a sign-in cannot be used until its script is there */
@@ -40,6 +44,10 @@
 
 	@media (prefers-reduced-motion: no-preference) {
 		.tile::before, .tile::after { transition: color .14s, background-color .14s, border-color .14s, box-shadow .14s, transform .14s, translate .14s, opacity .22s; }
+		:is(screen, modal-screen, modal-plane).ui-appear { animation-name: mlt-rise; } modal-screen.ui-disappear { animation-name: mlt-spin-out; } modal-plane.ui-disappear { animation-name: mlt-fold; }
+		plane[data-context-over] > context-screen.-lt-open ~ pane-shade { animation: mlt-rise 155ms linear; }
+		plane[data-context-over=always] > context-screen.-lt-open { animation: mlt-widen 165ms linear; }
+		@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen.-lt-open { animation: mlt-widen 165ms linear; } }
 		.tile:is(:hover, [aria-pressed=true])::after { translate: .25em 0; } .tile:hover::before { transform: scale(1.12); }
 	}
 }

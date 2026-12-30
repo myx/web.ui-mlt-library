@@ -118,4 +118,4 @@ For a look in any browser, serve the pages:
 python3 test/run-tests.py --serve
 ```
 
-Then open `http://127.0.0.1:8262/ui-mlt-library/test/`, and `forms.html`, `blocks.html`, `styles.html` or `sync-list.html` beside it. Each page lists its tests, and its title starts with `PASS` or `FAIL`. `looks/index.html` shows every decoration in every style. `src/mlt261/demo.html` tests the published entry point alone.
+Then open `http://127.0.0.1:8262/ui-mlt-library/test/`, and `forms.html`, `blocks.html`, `styles.html` or `sync-list.html` beside it. Each page lists its tests, and its title starts with `PASS` or `FAIL`. `looks/index.html` shows every decoration in every style. `src/mlt261/demo.html` tests the published entry point alone. `looks/live.html` has a menu and a box that open: its address takes `style=<name>`, `scheme=dark`, and `moving` for motion where the system asks for less.

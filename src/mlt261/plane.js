@@ -46,13 +46,16 @@ export class Plane {
 	#waitingNode = null;
 	#noteNode;
 	#noteTimer = 0;
+	#shadeNode = null;
+	#paneOpener = null;
 	// the kept screens, in the order they were opened
 	#windowScreens = new Set();
 	#dialogMakers = new Map();
 	#stateMakers = new Map(Object.entries(BASIC_STATES).map(([stateName, stateParts]) => [stateName, () => this.enter(new ScreenNamed(this.templates, stateName, stateParts))]));
 	#lineNode = el("net-line", { class: "connection", role: "status" }, el("span"), buttonNode("retry", "retry"));
 
-	constructor(rootElement, { templates: templateSet, contextTemplate = null } = {}) {
+	/** `contextOver` lets the pane of the menus lie over the page: "always", or "narrow" for a pane that stands beside the page where there is room for both. */
+	constructor(rootElement, { templates: templateSet, contextTemplate = null, contextOver = null } = {}) {
 		if (!rootElement) {
 			throw new TypeError("mlt: Plane needs its root element");
 		}
@@ -85,6 +88,16 @@ export class Plane {
 			this.context = templateSet.get(contextTemplate);
 			this.contextBody = this.context.querySelector("context-body");
 			rootElement.append(this.context);
+			if (contextOver) {
+				rootElement.dataset.contextOver = contextOver;
+				this.context.tabIndex = -1;
+				this.#shadeNode = rootElement.appendChild(el("pane-shade"));
+				this.#shadeNode.mltClick = () => this.closeContext();
+				// a window that turns puts the pane beside the page, or over it
+				const sizeObserver = new ResizeObserver(() => this.checkContext());
+				sizeObserver.observe(rootElement);
+				this.signal.addEventListener("abort", () => sizeObserver.disconnect());
+			}
 		}
 
 		// both stand there from the start, because a screen reader hears only a change of what it knows
@@ -123,6 +136,7 @@ export class Plane {
 		clearTimeout(this.#noteTimer);
 		this.#noteNode.remove();
 		this.#lineNode.remove();
+		this.#shadeNode?.remove();
 		while (this.view) {
 			const leavingScreen = this.view;
 			this.view = leavingScreen.parent || null;
@@ -138,6 +152,7 @@ export class Plane {
 	 * screen's is destroyed first -- this walk is the plane's, not the screen's.
 	 */
 	enter(enteringScreen) {
+		enteringScreen.isModal || enteringScreen.isBlocker || this.isContextOver && this.closeContext();
 		enteringScreen.plane = this;
 		enteringScreen.create();
 		let isWindowMoved = enteringScreen.isKept;
@@ -248,9 +263,35 @@ export class Plane {
 		return Boolean(isActive);
 	}
 
+	/** Whether the pane is open and lies over the page, which is dimmed and out of reach then. */
+	get isContextOver() {
+		return Boolean(this.#shadeNode && this.context.classList.contains("-lt-open") && getComputedStyle(this.#shadeNode).display !== "none");
+	}
+
+	/** Opens the pane. One that lies over the page takes the focus. */
+	openContext() {
+		const isOverBefore = this.isContextOver;
+		this.contextClass("-lt-open", true);
+		if (this.isContextOver && !isOverBefore) {
+			this.#paneOpener = document.activeElement;
+			this.screen === this.view && this.context.focus({ preventScroll: true });
+		}
+		return this.checkContext();
+	}
+
+	/** Closes the pane, and gives the focus back to what had it. */
+	closeContext() {
+		const isFocusInside = this.context?.contains(document.activeElement);
+		this.contextClass("-lt-open", false);
+		this.checkContext();
+		isFocusInside && this.#paneOpener?.focus({ preventScroll: true });
+		this.#paneOpener = null;
+		return this;
+	}
+
 	/** Whether CSS is currently showing the context pane. The stylesheet decides, not JS. */
 	contextShown() {
-		const contextSize = getComputedStyle(this.element)
+		const contextSize = getComputedStyle(this.context ?? this.element)
 			.getPropertyValue("--lt-right-context-sz")
 			.trim();
 		return contextSize !== "" && contextSize !== "0" ? contextSize : false;
@@ -258,6 +299,12 @@ export class Plane {
 
 	checkContext() {
 		this.contextClass("-lt-element-focused", this.focusedElement);
+		if (this.#shadeNode) {
+			const isPageHeld = this.isContextOver || Boolean(this.view && (this.view.isModal || this.view.isBlocker));
+			for (const pageScreen of this.element.querySelectorAll(":scope > screen")) {
+				pageScreen.inert = isPageHeld;
+			}
+		}
 		return this;
 	}
 
@@ -391,7 +438,11 @@ export class Plane {
 			return;
 		}
 		if (keyEvent.key === "Escape") {
-			this.command("click-button-close", keyEvent.target);
+			if (this.screen === this.view && this.isContextOver) {
+				this.closeContext();
+			} else {
+				this.command("click-button-close", keyEvent.target);
+			}
 			keyEvent.preventDefault();
 			keyEvent.stopPropagation();
 			return;

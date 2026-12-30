@@ -2,5 +2,8 @@
 @layer mlt.look.layout {
 	screen-head, modal-head { z-index: 3; }
 	index-menu { padding: .7em; }
+	modal-body { padding: .5rem; }
+	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { gap: .3em; padding: .2em .6em .2em .4em; line-height: 1.5; }
+	header-side > button[data-i]::before { inline-size: 2em; block-size: 2em; }
 	.-ui-scrollable { scrollbar-width: thin; }
 }

@@ -92,6 +92,7 @@ A plane is one root with one stack of screens.
 | `say(...parts)` | Tells shortly that something is done, for the eye and for a screen reader. Texts or elements, for four seconds |
 | `windows`, `onWindows(handler)` | See "Windows" |
 | `context`, `contextBody` | The pane of the menus, and the place its content goes into |
+| `openContext()`, `closeContext()`, `isContextOver` | Opens and closes the pane. Says whether it is open and lies over the page. See "The pane of the menus" |
 | `contextClass(name, isActive)`, `contextShown()` | Puts a class on the pane. Says whether the pane is in sight |
 | `focusedElement`, `focusElement(node)` | The chosen thing of the open screen |
 | `signal` | For listeners that end with the plane |
@@ -205,7 +206,7 @@ The layer `mlt.motion` holds all of it, and a style tunes it in a later layer. A
 |---|---|
 | A screen | The new one fades in over the old one, which stays until then |
 | A box and its dimmed layer | The box grows and shrinks, and the layer fades |
-| The menu pane | Slides in and out. Its sections, entries and cards unfold |
+| The menu pane | Slides in and out, and the cover of the page behind it fades. Its sections, entries and cards unfold |
 | A button, an entry, a tile | Lifts a hair under the pointer, and gives under the press |
 | The chosen tile | Stays lifted. In a narrow place with the pane open the other tiles are dimmed, with less motion too |
 | A row of `syncList` | Comes, goes, and lights up once when it changed |
@@ -213,6 +214,25 @@ The layer `mlt.motion` holds all of it, and a style tunes it in a later layer. A
 - The classes are `ui-appear` and `ui-disappear` for a screen and a box, and `ui-row-in`, `ui-row-out` and `ui-row-light` for a row. Each is taken off when its motion is over.
 - A list that is drawn for the first time does not move, and neither do more than 20 rows at once.
 - A row that goes stays in the page, `inert`, until its motion is over. Count the items, not the elements.
+
+## The pane of the menus
+
+The option `contextOver` of `Plane` says where the pane stands:
+
+| `contextOver` | The pane |
+|---|---|
+| Not given | Stands beside the page while it is open, and the page gives it room |
+| `"narrow"` | Lies over the page in a plane narrower than 800 px. In a wider one it always stands beside the page |
+| `"always"` | Lies over the page at any width |
+
+A pane that lies over the page:
+
+- Dims the page behind a cover, `pane-shade`, and keeps the pointer and the keyboard out of it.
+- Closes by a press on the cover, by Escape, by `closeContext()` and by a new screen. A box opens over it and leaves it open.
+- Takes the focus, and gives it back as it closes.
+- Has the width `--lt-pane-size`, which an application or a style may set.
+
+Count `isContextOver` as one step in the `readDepth` of `BackSteps`, so the Back button closes the pane too.
 
 ## Room on the screen
 

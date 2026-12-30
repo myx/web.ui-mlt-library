@@ -1,6 +1,17 @@
 /* baseline: the frame of a page in the colour of the heads, and the ring of a provider that is ready */
 @layer mlt.look.colour {
 	view-frame { border-color: var(--ui-head); }
+	modal-plane, pane-shade { background-color: rgb(64 64 64 / .45); }
+	modal-screen:not([data-kind], [data-tone]) { background-color: light-dark(#ececec, #20242e); --ui-head: var(--ui-front, light-dark(#ccc, #3a3d4d)); --ui-head-ink: var(--ui-front-ink, light-dark(#333, #f1f2f7)); }
+	plane[data-context-over=always] > context-screen { color: var(--ui-ink); background-color: light-dark(#ececec, #20242e); }
+	@container plane (inline-size < 800px) { plane[data-context-over=narrow] > context-screen { color: var(--ui-ink); background-color: light-dark(#ececec, #20242e); } }
+
+	/* a command with no tone of its application has the one of what it does */
+	:is(.command, menu-block button, view-commands > button):is([data-i=add], [data-icon=add], [data-i=retry], [data-icon=retry], .main) { --ui-tint-text: light-dark(var(--tint-ink, #050), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #efe), color-mix(in srgb, var(--tint, #efe) 18%, #1c1f29)); }
+	:is(.command, menu-block button, view-commands > button):is([data-i=close], [data-icon=close], [data-i=clear], [data-icon=clear]) { --ui-tint-text: light-dark(var(--tint-ink, #005), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #eef), color-mix(in srgb, var(--tint, #eef) 18%, #1c1f29)); }
+	:is(.command, menu-block button, view-commands > button).button-cancel { --ui-tint-text: light-dark(var(--tint-ink, #333), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #ccc), color-mix(in srgb, var(--tint, #ccc) 18%, #1c1f29)); }
+	view-commands > .main:not(:hover, :active) { color: var(--ui-front-ink, var(--ui-tint-text)); background-color: var(--ui-front, var(--ui-tint-fill)); }
+	@media (hover: hover) { :is(.command, menu-block button):not(.danger, :active):hover, :is(view-commands, form-commands) > :is(button, a):not(.danger, :active):hover { color: light-dark(#000, #fff); background-color: light-dark(#fff, color-mix(in srgb, var(--tint, #e5e5e5) 35%, #1c1f29)); } }
 	view-commands > button.provider:not([aria-disabled=true]) { border-color: light-dark(#2a9d5c, #4ccf86); }
 	@media (hover: hover) { view-commands > button.provider:not([aria-disabled=true]):hover { border-color: light-dark(#1d6fd8, #7ab4ff); } }
 }

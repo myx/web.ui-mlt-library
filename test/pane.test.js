@@ -1,0 +1,146 @@
+// Runs in pane.html. A test passes when its function returns, and fails when it throws.
+
+import * as mlt from "../src/mlt261/index.js";
+
+const { el } = mlt, testReport = document.getElementById("testReport"), testStage = document.getElementById("testStage");
+let failedCount = 0;
+
+function assertEqual(actualValue, expectedValue, checkedMatter) {
+	const [actualText, expectedText] = [JSON.stringify(actualValue), JSON.stringify(expectedValue)];
+	if (actualText !== expectedText) {
+		throw new Error(`${checkedMatter}: expected ${expectedText}, got ${actualText}`);
+	}
+}
+
+const waitUntil = async (isTrue, checkedMatter) => { const lastMoment = Date.now() + 3000; while (!isTrue()) { if (Date.now() > lastMoment) { throw new Error(`${checkedMatter}: never came`); } await new Promise((shortWait) => setTimeout(shortWait, 20)); } };
+
+/** The pane as `mlt-templates.html` has it, and a box, so no file is read here. */
+const paneTemplates = new mlt.TemplateSet();
+document.body.append(
+	el("template", { id: "mlt-context-pane" }), el("template", { id: "mlt-modal-plane" }), el("template", { id: "mlt-modal-center-box" }));
+document.getElementById("mlt-context-pane").content.append(el("context-screen", null, el("context-body", null, el("button", { class: "entry", "mlt-click": "chosen" }, "Entry"))));
+document.getElementById("mlt-modal-plane").content.append(el("modal-plane"));
+document.getElementById("mlt-modal-center-box").content.append(el("modal-screen", null, el("modal-body", null, el("button", null, "OK"))));
+paneTemplates.adopt(document);
+
+class NextScreen extends mlt.ScreenFullView {
+	screen = el("screen", null, "Next");
+
+	get name() {
+		return "test-next";
+	}
+}
+
+const drawPlane = (contextOver, planeWidth = 360) => {
+	const planeNode = testStage.appendChild(el("plane", { style: { position: "relative", "block-size": "300px", "inline-size": `${planeWidth}px` } }, el("screen", { class: "initial" }, el("button", { class: "opener", "mlt-click": "menu" }, "Menu"))));
+	const testPlane = new mlt.Plane(planeNode, { templates: paneTemplates, contextTemplate: "context-pane", contextOver }), heardCommands = [];
+	testPlane.onCommand(({ detail: { command: commandName } }) => { heardCommands.push(commandName); });
+	return { planeNode, testPlane, heardCommands, screenNode: planeNode.querySelector("screen"), openerNode: planeNode.querySelector(".opener"), shadeNode: planeNode.querySelector("pane-shade") };
+};
+const nodeAt = (planeNode, leftPart) => { const { left, top, width } = planeNode.getBoundingClientRect(); return document.elementFromPoint(left + width * leftPart, top + 150)?.localName; };
+/** Every motion is brought to its end, so the place of a thing is its last one. */
+const endMotion = () => document.getAnimations().forEach((nodeAnimation) => nodeAnimation.finish());
+const pressKey = (targetNode, keyName) => { const keyEvent = new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }); targetNode.dispatchEvent(keyEvent); return keyEvent; };
+
+const testCases = {
+	"a pane that lies over the page dims it, blocks it, and leaves it its place"() {
+		const { planeNode, testPlane, screenNode, shadeNode } = drawPlane("always", 1000), planeBox = planeNode.getBoundingClientRect();
+		const placesNow = () => { endMotion(); const paneBox = testPlane.context.getBoundingClientRect(), screenStyle = getComputedStyle(screenNode); return [testPlane.isContextOver, testPlane.context.checkVisibility({ visibilityProperty: true }), Math.round(planeBox.right - paneBox.right), nodeAt(planeNode, .1), screenNode.inert, screenStyle.paddingLeft, screenStyle.paddingRight]; };
+		assertEqual(placesNow().filter((placeData, placeIndex) => placeIndex !== 2), [false, false, "screen", false, "0px", "0px"], "closed");
+		testPlane.openContext();
+		assertEqual(placesNow(), [true, true, 0, "pane-shade", true, "0px", "0px"], "open");
+		assertEqual([getComputedStyle(shadeNode).backgroundColor, getComputedStyle(shadeNode).opacity, Math.round(shadeNode.getBoundingClientRect().width)], ["rgba(0, 0, 0, 0.45)", "1", 1000], "the cover");
+		const layerOf = (layerNode) => Number(getComputedStyle(layerNode).zIndex);
+		assertEqual([layerOf(shadeNode) > layerOf(screenNode), layerOf(testPlane.context) > layerOf(shadeNode)], [true, true], "the cover lies over the page and under the pane");
+		testPlane.closeContext();
+		assertEqual(placesNow().filter((placeData, placeIndex) => placeIndex !== 2), [false, false, "screen", false, "0px", "0px"], "closed again");
+	},
+
+	"a press on the cover and Escape close it, and raise no command of the page"() {
+		const { testPlane, heardCommands, openerNode, shadeNode } = drawPlane("always");
+		openerNode.focus();
+		testPlane.openContext();
+		assertEqual(testPlane.context.contains(document.activeElement), true, "the focus is in the pane");
+		shadeNode.click();
+		assertEqual([testPlane.isContextOver, document.activeElement === openerNode], [false, true], "by a press, and the focus is back");
+		testPlane.openContext();
+		assertEqual([pressKey(document.activeElement, "Escape").defaultPrevented, testPlane.isContextOver, document.activeElement === openerNode, heardCommands], [true, false, true, []], "by the key");
+		pressKey(openerNode, "Escape");
+		assertEqual(heardCommands, ["click-button-close"], "the next Escape is the page's");
+	},
+
+	"in a narrow place it lies over the page, and in a wide one it stands beside it, also when the window turns"() {
+		const { planeNode, testPlane, screenNode } = drawPlane("narrow", 1000), paddingNow = () => { endMotion(); return Math.round(parseFloat(getComputedStyle(screenNode).paddingRight)); };
+		const paneWidth = () => Math.round(testPlane.context.getBoundingClientRect().width), isSeen = () => testPlane.context.checkVisibility({ visibilityProperty: true });
+		assertEqual([isSeen(), testPlane.isContextOver, screenNode.inert, paddingNow() === paneWidth(), paneWidth() < 400, nodeAt(planeNode, .1)], [true, false, false, true, true, "screen"], "wide, with nothing opened");
+		testPlane.openContext();
+		assertEqual([testPlane.isContextOver, screenNode.inert], [false, false], "wide and opened");
+		planeNode.style.inlineSize = "360px";
+		return waitUntil(() => screenNode.inert, "the page is held").then(() => {
+			assertEqual([testPlane.isContextOver, paddingNow(), paneWidth() > 150 && paneWidth() <= 288, nodeAt(planeNode, .1)], [true, 0, true, "pane-shade"], "narrow");
+			planeNode.style.inlineSize = "1000px";
+			return waitUntil(() => !screenNode.inert, "the page is free");
+		});
+	},
+
+	"a new screen closes it, and a box stands over it and leaves the page held as it was"() {
+		const { testPlane, screenNode } = drawPlane("always");
+		testPlane.openContext();
+		testPlane.enter(new mlt.ScreenModal(paneTemplates));
+		assertEqual([testPlane.isContextOver, testPlane.context.inert, screenNode.inert], [true, true, true], "under a box");
+		pressKey(document.activeElement, "Escape");
+		assertEqual(testPlane.isContextOver, true, "the key is the box's");
+		testPlane.closeContext();
+		assertEqual(screenNode.inert, true, "the box still holds the page");
+		testPlane.closeModal();
+		assertEqual(screenNode.inert, false, "nothing holds it");
+		testPlane.openContext();
+		testPlane.enter(new mlt.ScreenModal(paneTemplates));
+		testPlane.closeModal();
+		assertEqual([testPlane.isContextOver, testPlane.context.inert, screenNode.inert], [true, false, true], "the box is gone, the pane is there");
+		testPlane.enter(new NextScreen());
+		assertEqual([testPlane.isContextOver, [...testPlane.element.querySelectorAll("screen")].some((shownScreen) => shownScreen.inert)], [false, false], "a new screen");
+	},
+
+	"it comes from its own side, in both directions of a language, and a window that turns moves no page"() {
+		// a machine may ask for less motion, so it is turned on for this case
+		const motionMedia = [...document.styleSheets].flatMap((styleSheet) => [...styleSheet.cssRules]).filter((layerRule) => layerRule.name === "mlt.motion").flatMap((layerRule) => [...layerRule.cssRules]).find((mediaRule) => mediaRule.media).media, motionText = motionMedia.mediaText;
+		motionMedia.mediaText = "all";
+		const { planeNode, testPlane } = drawPlane("always"), planeBox = planeNode.getBoundingClientRect();
+		for (const [textDirection, paneStart, wantedSide] of [["ltr", "0", "right"], ["ltr", "1", "left"], ["rtl", "0", "left"], ["rtl", "1", "right"]]) {
+			planeNode.dir = textDirection;
+			planeNode.style.setProperty("--lt-pane-start", paneStart);
+			endMotion();
+			const closedBox = testPlane.context.getBoundingClientRect();
+			testPlane.openContext();
+			endMotion();
+			const openBox = testPlane.context.getBoundingClientRect();
+			assertEqual([Math.abs(openBox[wantedSide] - planeBox[wantedSide]) < 1, Math.abs(closedBox.left - openBox.left - openBox.width * (wantedSide === "right" ? 1 : -1)) < 1], [true, true], `${textDirection} ${paneStart}`);
+			testPlane.closeContext();
+		}
+		assertEqual(getComputedStyle(planeNode.querySelector("screen")).transitionDuration, "0s", "the page");
+		motionMedia.mediaText = motionText;
+	},
+
+	"a plane that does not ask for it has no cover, and its pane is pushed in as before"() {
+		const { testPlane, screenNode, shadeNode } = drawPlane(undefined);
+		testPlane.openContext();
+		endMotion();
+		assertEqual([shadeNode, testPlane.isContextOver, screenNode.inert, parseFloat(getComputedStyle(screenNode).paddingRight) > 0], [null, false, false, true], "beside the page");
+	}
+};
+
+for (const [caseName, caseBody] of Object.entries(testCases)) {
+	let failureText = "";
+	try {
+		await caseBody();
+	} catch (caughtError) {
+		failedCount += 1;
+		failureText = `: ${caughtError.message}`;
+	}
+	testStage.replaceChildren();
+	testReport.append(el("li", null, `${failureText ? "FAIL" : "PASS"} ${caseName}${failureText}`));
+}
+
+document.title = `${failedCount ? `FAIL ${failedCount} of` : "PASS"} ${testReport.childElementCount} pane tests`;
+document.documentElement.dataset.testResult = failedCount ? "fail" : "pass";

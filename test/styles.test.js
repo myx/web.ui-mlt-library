@@ -390,22 +390,48 @@ const testCases = {
 		}
 	},
 
-	async "a button under the pointer has its own tone, turned round"() {
+	async "a button under the pointer has its own tone, turned round, and is white in baseline"() {
 		const buttonNode = document.createElement("button");
 		buttonNode.className = "command pointed";
 		buttonNode.style.cssText = "color-scheme: light; --tint: #eeddff; --tint-ink: #332255";
 		document.getElementById("testStage").append(buttonNode);
 		try {
-			for (const styleName of ["baseline", "simple", "desktop"]) {
+			for (const [styleName, ...pointedColours] of [["baseline", "rgb(0, 0, 0)", "rgb(255, 255, 255)"], ["simple", "rgb(238, 221, 255)", "rgb(51, 34, 85)"], ["desktop", "rgb(238, 221, 255)", "rgb(51, 34, 85)"]]) {
 				// no test can point, so the class stands for the pointer
 				document.adoptedStyleSheets = [await new CSSStyleSheet().replace((await fetchText(`${libraryPath}/mlt-style-${styleName}.css`)).replaceAll(":hover", ".pointed").replace(/transition: [^;]+;/g, ""))];
 				const { color, backgroundColor } = getComputedStyle(buttonNode);
-				assertEqual([color, backgroundColor], ["rgb(238, 221, 255)", "rgb(51, 34, 85)"], styleName);
+				assertEqual([color, backgroundColor], pointedColours, styleName);
 			}
 		} finally {
 			document.adoptedStyleSheets = [];
 			buttonNode.remove();
 		}
+	},
+
+	"baseline has the small things of its own, and no other style takes them": () => eachLook("<modal-screen><modal-head></modal-head><modal-body><view-commands><button data-i='retry'>Retry</button><button class='button-cancel' data-i='close'>Cancel</button></view-commands></modal-body></modal-screen>", (lookStage, styleName, lookName) => {
+		const boxStyle = getComputedStyle(lookStage.querySelector("modal-screen")), headStyle = getComputedStyle(lookStage.querySelector("modal-head")), [retryStyle, cancelStyle] = [...lookStage.querySelectorAll("button")].map((oneButton) => getComputedStyle(oneButton));
+		const smallThings = [boxStyle.boxShadow.includes("rgb(0, 0, 0)"), Math.abs(parseFloat(retryStyle.borderRadius) / parseFloat(retryStyle.fontSize) - .25) < .01, retryStyle.fontWeight === "400", headStyle.borderStartStartRadius !== "0px" && headStyle.borderStartStartRadius === boxStyle.borderStartStartRadius];
+		assertEqual(smallThings, Array(4).fill(styleName === "baseline"), lookName);
+		if (lookName === "baseline light") {
+			assertEqual([boxStyle, headStyle, retryStyle, cancelStyle].flatMap((partStyle) => [partStyle.backgroundColor, partStyle.color]), ["rgb(236, 236, 236)", "rgb(35, 38, 46)", "rgb(204, 204, 204)", "rgb(51, 51, 51)", "rgb(238, 255, 238)", "rgb(0, 85, 0)", "rgb(204, 204, 204)", "rgb(51, 51, 51)"], "the grounds and the words of a plain box");
+		}
+	}),
+
+	"a pane over the page stands on a light ground with a shadow in baseline, and a pane beside the page has its stripes": () => eachLook("<plane data-context-over='narrow' style='position: relative; block-size: 200px; inline-size: 360px'><context-screen class='-lt-open'></context-screen><pane-shade></pane-shade></plane>", (lookStage, styleName, lookName) => {
+		if (styleName !== "baseline") {
+			return;
+		}
+		const planeNode = lookStage.querySelector("plane"), paneStyle = getComputedStyle(lookStage.querySelector("context-screen")), paneLook = () => [paneStyle.backgroundImage === "none", paneStyle.boxShadow !== "none", paneStyle.borderStartStartRadius !== "0px"];
+		planeNode.style.inlineSize = "360px";
+		assertEqual(paneLook(), [true, true, true], `${lookName}, over the page`);
+		planeNode.style.inlineSize = "1000px";
+		assertEqual(paneLook(), [false, false, false], `${lookName}, beside the page`);
+	}),
+
+	async "baseline turns a box away as it closes, folds its cover and widens a pane, where motion is wanted"() {
+		const [styleSheet, coreSheet] = await Promise.all([`${libraryPath}/mlt-style-baseline.css`, "../src/mlt261/mlt.css"].map(async (sheetPath) => new CSSStyleSheet().replace(await fetchText(sheetPath))));
+		const frameNames = new Set([...coreSheet.cssRules].flatMap((layerRule) => [...layerRule.cssRules ?? []]).filter((frameRule) => frameRule instanceof CSSKeyframesRule).map((frameRule) => frameRule.name)), styleText = [...styleSheet.cssRules].map((layerRule) => layerRule.cssText).join("\n");
+		assertEqual(["mlt-rise", "mlt-spin-out", "mlt-fold", "mlt-widen"].map((frameName) => [frameNames.has(frameName), styleText.includes(frameName)].join()), Array(4).fill("true,true"), "the frames and their use");
 	},
 
 	async "simple has nothing that is slow to paint"() {
