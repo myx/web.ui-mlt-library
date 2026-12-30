@@ -286,9 +286,10 @@
 		mask: url(i/unknown.svg) center / contain no-repeat;
 	}
 
-	/* a kind of a group or a device that has no picture of its own has the one of its family */
+	/* a kind of a group, a device or a person that has no picture of its own has the one of its family */
 	:is([data-i^="device"], [data-icon^="device"])::before { mask-image: url(i/device.svg); }
 	:is([data-i^="group"], [data-icon^="group"])::before { mask-image: url(i/group.svg); }
+	:is([data-i^="person"], [data-icon^="person"])::before { mask-image: url(i/person.svg); }
 	:is([data-i="account"], [data-icon="account"])::before { mask-image: url(i/account.svg); }
 	:is([data-i="danger"], [data-icon="danger"])::before { mask-image: url(i/danger.svg); }
 	:is([data-i="error"], [data-icon="error"])::before { mask-image: url(i/error.svg); }
@@ -300,7 +301,10 @@
 	:is([data-i="group2"], [data-icon="group2"])::before { mask-image: url(i/group2.svg); }
 	:is([data-i="group3"], [data-icon="group3"])::before { mask-image: url(i/group3.svg); }
 	:is([data-i="group4"], [data-icon="group4"])::before { mask-image: url(i/group4.svg); }
-	:is([data-i="person"], [data-icon="person"])::before { mask-image: url(i/person.svg); }
+	:is([data-i="person1"], [data-icon="person1"])::before { mask-image: url(i/person1.svg); }
+	:is([data-i="person2"], [data-icon="person2"])::before { mask-image: url(i/person2.svg); }
+	:is([data-i="person3"], [data-icon="person3"])::before { mask-image: url(i/person3.svg); }
+	:is([data-i="person4"], [data-icon="person4"])::before { mask-image: url(i/person4.svg); }
 	:is([data-i="add"], [data-icon="add"])::before { mask-image: url(i/add.svg); }
 	:is([data-i="back"], [data-icon="back"])::before { mask-image: url(i/back.svg); }
 	:is([data-i="newest"], [data-icon="newest"])::before { mask-image: url(i/newest.svg); }

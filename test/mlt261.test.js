@@ -558,6 +558,7 @@ const testCases = {
 			const { hostNode } = createMenu([{ id: "look", label: "Look", blocks: [[{ isHeading: true, icon: "account", label: "Style" }, { id: "soft", label: "Soft", isChosen: true }]] }]), headingNode = hostNode.querySelector("menu-heading");
 			assertEqual([pictureOf(headingNode), getComputedStyle(headingNode).display].join(), "account,flex", "a name over the choices");
 			assertEqual(pictureOf(testStage.appendChild(el("button", { "data-i": "no-such-picture" }))), "unknown", "a name with no picture");
+			assertEqual(["person1", "person2", "person3", "person4", "person-odd"].map((iconName) => pictureOf(testStage.appendChild(itemNode({ icon: iconName, name: "Ada" })))).join(), "person1,person2,person3,person4,person", "four pictures that a person may choose, and the one of the family");
 		} finally {
 			layoutLink.remove();
 		}

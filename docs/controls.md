@@ -33,7 +33,7 @@ Buttons and menus are in [commands.md](commands.md), fields in [fields.md](field
 
 - `picture` is the address of a picture of the thing itself, such as a person's. It stands round in the place of `icon`. Where it does not come, the picture of `icon` stands there, so give both.
 - `name` and each of `lines` is a text, an element or a list of these. An empty line is left out. A line `{ icon, text }` has a small picture before it.
-- A kind of group has the pictures `group1` to `group4`, and a kind of device `device-wifi4`, `device-wifi2`, `device-server` and `device-ceiling`. A kind that has no picture shows that of its family, `group` or `device`, so give the kind of a service as `` `device-${kindName}` ``. Any other unknown name shows a dot in a ring.
+- A kind of group has the pictures `group1` to `group4`, and a kind of device `device-wifi4`, `device-wifi2`, `device-server` and `device-ceiling`. A person may choose one of `person1` to `person4`: two game pads, a spaceship and a face. A kind that has no picture shows that of its family, `group`, `device` or `person`, so give the kind of a service as `` `device-${kindName}` ``. Any other unknown name shows a dot in a ring.
 - The library has the pictures `person`, `group` and `account`. A person, a group and an account are items as any other: in a list with a `command`, at the head of a menu or in a card without one.
 - Its layout comes with `mlt.css`, and that of `index-list`, the list of tiles, too.
 - A command of the whole list is a button in its `index-header`, after the name: `buttonNode("add", "add-lamp")`. It stands at the end as a picture, faint until the pointer or the focus comes to the head. Where nothing hovers it is always whole.
