@@ -1,4 +1,4 @@
-// The one set of buttons of an interface. See README, "One set of buttons".
+// The one set of buttons of an interface. See docs/commands.md, "The set of buttons".
 
 import { el } from "./markup.js";
 
@@ -12,8 +12,8 @@ export function addButtons(namesByIcon) {
 }
 
 addButtons({
-	add: ["add"], back: ["back"], check: ["confirm", "ok"], close: ["cancel", "clear", "close"], copy: ["copy"], install: ["install"], key: ["sign-in"], link: ["open-address"],
-	logout: ["leave"], menu: ["menu"], more: ["show-more"], newest: ["newest"], open: ["open"], "open-tab": ["open-tab"], remove: ["remove"], retry: ["new-version", "refresh", "retry"], send: ["send"]
+	add: ["add"], back: ["back", "move-earlier"], check: ["confirm", "ok"], close: ["cancel", "clear", "close", "hide"], copy: ["copy"], install: ["install"], key: ["sign-in"], link: ["open-address"],
+	logout: ["leave"], menu: ["menu"], more: ["show-more"], newest: ["newest"], next: ["move-later"], open: ["open"], "open-tab": ["open-tab"], remove: ["remove"], retry: ["new-version", "refresh", "reset", "retry"], send: ["send"], stop: ["stop"]
 });
 
 export const buttonIcon = (buttonName) => iconOfButton.get(buttonName);

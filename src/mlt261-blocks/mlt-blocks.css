@@ -22,6 +22,91 @@
 		white-space: normal;
 	}
 
+	/* the contents of a long text stand above it, and beside it where there is room */
+	text-parts, text-body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: calc(var(--lt-gap) / 2);
+	}
+
+	/* it stays in sight while the text goes by under it */
+	text-parts > search-field {
+		position: sticky;
+		z-index: 1;
+		inset-block-start: 0;
+	}
+
+	text-parts > search-field ~ text-body * {
+		scroll-margin-block-start: 3em;
+	}
+
+	text-body .part-link {
+		display: inline;
+		padding: 0;
+		font: inherit;
+		color: inherit;
+		text-align: start;
+		text-decoration: underline;
+		background: none;
+		border: 0;
+		box-shadow: none;
+		cursor: pointer;
+	}
+
+	text-body value-copy {
+		align-items: start;
+	}
+
+	text-parts > nav {
+		max-block-size: 12em;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	text-parts > nav::before {
+		font-size: .85em;
+		opacity: .75;
+	}
+
+	text-parts > nav > ol {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	text-parts > nav button {
+		inline-size: 100%;
+		padding-block: .25em;
+		text-align: start;
+	}
+
+	text-parts .h4 { padding-inline-start: 1em; }
+	text-parts .h5 { padding-inline-start: 2em; }
+	text-parts .h6 { padding-inline-start: 3em; }
+
+	@container plane (inline-size > 900px) {
+		text-parts {
+			grid-template-columns: minmax(0, 1fr) minmax(10em, 16em);
+			gap: 1.5em;
+			align-items: start;
+		}
+
+		text-parts > :is(search-field, text-body) {
+			grid-column: 1;
+		}
+
+		text-parts > nav {
+			position: sticky;
+			inset-block-start: 0;
+			grid-area: 1 / 2 / span 2;
+			max-block-size: 80vh;
+		}
+
+		text-body {
+			grid-area: 1 / 1;
+		}
+	}
+
 	view-block[data-kind="record"] > dl, view-block[data-kind="record"] > details > dl {
 		display: grid;
 		grid-template-columns: max-content minmax(0, 1fr);
@@ -100,6 +185,166 @@
 
 	block-items > details[open] {
 		flex-basis: 100%;
+	}
+
+	bars-groupings {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--lt-gap);
+	}
+
+	bars-moment {
+		margin-block-end: .4em;
+		font-weight: 600;
+	}
+
+	/* the scale beside the plot, and the first and the last day below it */
+	bars-frame {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		gap: .3em var(--lt-gap);
+	}
+
+	bars-scale {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		margin-block: -.6em;
+		font-size: .85em;
+		line-height: 1.2;
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+
+	bars-plot {
+		display: flex;
+		justify-content: space-between;
+		grid-area: 1 / 2;
+		block-size: 12em;
+		touch-action: pan-y;
+	}
+
+	bars-lines {
+		display: flex;
+		grid-area: 1 / 2;
+		flex-direction: column;
+		justify-content: space-between;
+	}
+
+	bars-lines > i {
+		block-size: 0;
+		border-block-start: 1px solid;
+	}
+
+	/* the whole height of a day answers the pointer, the bar inside is thin */
+	bars-day {
+		display: flex;
+		flex: 1;
+		flex-direction: column-reverse;
+		align-items: center;
+		min-inline-size: 0;
+	}
+
+	bars-day > i {
+		box-sizing: border-box;
+		inline-size: 70%;
+		max-inline-size: 24px;
+		border-block-start: 2px solid transparent;
+		background-clip: padding-box;
+	}
+
+	bars-day > i:last-child {
+		border-start-start-radius: 4px;
+		border-start-end-radius: 4px;
+	}
+
+	/* the colour is what a mark says, so it stays on paper and under forced colours */
+	[data-series] {
+		forced-color-adjust: none;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	bars-plot:has(.pointed) > bars-day:not(.pointed) {
+		opacity: .45;
+	}
+
+	bars-edges {
+		display: flex;
+		grid-column: 2;
+		justify-content: space-between;
+		font-size: .85em;
+	}
+
+	bars-legend > ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .3em 1.5em;
+		padding: 0;
+		margin: 0;
+		list-style: none;
+	}
+
+	bars-legend li {
+		display: flex;
+		gap: .4em;
+		align-items: center;
+	}
+
+	bars-legend li > i {
+		flex: none;
+		inline-size: .8em;
+		block-size: .8em;
+		border-radius: 2px;
+	}
+
+	bars-table {
+		display: block;
+		overflow: auto;
+		max-block-size: 24em;
+	}
+
+	bars-table :is(th, td) {
+		padding: .2em .6em;
+		white-space: nowrap;
+		text-align: end;
+		font-variant-numeric: tabular-nums;
+	}
+
+	setting-list {
+		display: grid;
+		gap: var(--lt-gap);
+	}
+
+	setting-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: calc(var(--lt-gap) / 2) var(--lt-gap);
+		align-items: baseline;
+		padding: var(--lt-gap);
+		border-inline-start: .3em solid transparent;
+	}
+
+	setting-row > b {
+		flex: 1 1 12em;
+	}
+
+	setting-row > setting-value {
+		overflow-wrap: anywhere;
+	}
+
+	setting-row > :is(setting-source, setting-default, small) {
+		font-size: .85em;
+	}
+
+	setting-row > :is(small, block-items) {
+		flex-basis: 100%;
+	}
+
+	block-items > button:is([data-i], [data-icon]) {
+		display: flex;
+		gap: .4em;
+		align-items: center;
 	}
 
 	view-block block-items, view-block[data-kind="figures"] > dl {

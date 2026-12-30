@@ -1,4 +1,4 @@
-// The one set of commands of an application, each declared once with what it fits. See README, "One set of commands".
+// The one set of commands of an application, each declared once with what it fits. See docs/commands.md, "The set of commands".
 
 import { buttonNode } from "./buttons.js";
 import { el } from "./markup.js";

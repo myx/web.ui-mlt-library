@@ -1,4 +1,4 @@
-// Things that stand inside one another, as a list that folds. See README, "A tree".
+// Things that stand inside one another, as a list that folds. See docs/controls.md, "A tree".
 
 import { itemNode } from "./items.js";
 import { el } from "./markup.js";

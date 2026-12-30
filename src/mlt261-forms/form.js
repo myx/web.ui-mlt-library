@@ -1,4 +1,4 @@
-// A form built from its declaration, on a template of the application where there is one. See README.
+// A form built from its declaration, on a template of the application where there is one. See docs/forms.md.
 
 import { buttonIcon } from "../mlt261/buttons.js";
 import { el } from "../mlt261/markup.js";

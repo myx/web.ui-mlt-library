@@ -3,7 +3,7 @@
 import { el, safeUrl } from "./markup.js";
 
 const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte", "petabyte"];
-const PERIOD_UNITS = [["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
+export const PERIOD_UNITS = [["day", 86400], ["hour", 3600], ["minute", 60], ["second", 1]];
 const STAMP_PATTERN = /(\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z| ?[+-]\d\d:?\d\d))/;
 // the addresses a picture is loaded from: an SVG in a `data:` address is none of them
 const IMAGE_SHAPE = /^(?:https:\/\/|blob:|data:image\/(?!svg)[a-z0-9.+-]+[;,])/i;
@@ -11,8 +11,44 @@ const IMAGE_SHAPE = /^(?:https:\/\/|blob:|data:image\/(?!svg)[a-z0-9.+-]+[;,])/i
 const pageLanguage = () => document.documentElement.lang || undefined;
 const unitText = (unitName, unitCount) => unitCount.toLocaleString(pageLanguage(), { style: "unit", unit: unitName, unitDisplay: "short", maximumFractionDigits: 1 });
 
-/** How a day, a clock, a mail and a phone are written, as their controls and their writers take them. */
+/** The short name of a unit in the language of the page. */
+export const unitName = (knownName) => new Intl.NumberFormat(pageLanguage(), { style: "unit", unit: knownName, unitDisplay: "short" }).formatToParts(1).find(({ type: partType }) => partType === "unit").value;
+
+/** The text of a field with a `format`, with nothing but the characters it takes. */
+export function plainOfFormat(typedText, { format: { characters: takenCharacters = "\\p{L}\\p{N}", isUpper } }) {
+	return (isUpper ? typedText.toUpperCase() : typedText).replace(new RegExp(`[^${takenCharacters}]`, "gu"), "");
+}
+
+/** A plain text in the groups of its format. The size of the last group goes on to the end. */
+export function formatText(plainText, { groups: groupSizes, separator: groupSeparator = " " }) {
+	const shownGroups = [];
+	for (let textPlace = 0; textPlace < plainText.length; textPlace += groupSizes[shownGroups.length - 1] ?? groupSizes.at(-1)) {
+		shownGroups.push(plainText.slice(textPlace, textPlace + (groupSizes[shownGroups.length] ?? groupSizes.at(-1))));
+	}
+	return shownGroups.join(groupSeparator);
+}
+
+/** The names of the days from Monday to Sunday, in the language of the page. */
+export const dayNames = () => Array.from({ length: 7 }, (emptySlot, dayIndex) => new Date(Date.UTC(2024, 0, 1 + dayIndex)).toLocaleDateString(pageLanguage(), { weekday: "long", timeZone: "UTC" }));
+
+const dayPart = (clockText) => (Number(clockText.slice(0, 2)) * 60 + Number(clockText.slice(3))) / 14.4;
+
+/** An address of the net with its mask, such as `192.0.2.0/24` or `2001:db8::/32`. */
+export function isNetwork(networkText) {
+	const [, hostText, maskText] = /^([\da-f:.]+)\/(0|[1-9]\d{0,2})$/i.exec(networkText) ?? [];
+	if (!hostText?.includes(":")) {
+		return hostText !== undefined && maskText <= 32 && /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?!$)|$)){4}$/.test(hostText);
+	}
+	try {
+		return maskText <= 128 && new URL(`http://[${hostText}]/`).hostname !== "";
+	} catch {
+		return false;
+	}
+}
+
+/** How a day, a month, a clock, a mail and a phone are written, as their controls and their writers take them. */
 export const DAY_SHAPE = /^\d{4}-\d\d-\d\d$/;
+export const MONTH_SHAPE = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 export const CLOCK_SHAPE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 export const MAIL_SHAPE = /^[^\s@]+@[^\s@]+$/;
 export const PHONE_SHAPE = /^(?=(?:\D*\d){3})[\d +().-]+$/;
@@ -123,6 +159,18 @@ function countOn() {
 }
 
 const VALUE_WRITERS = {
+	/** What is done of the total. With no total the end is not known. */
+	progress(progressValue) {
+		const { done: doneCount, total: totalCount } = progressValue;
+		if (!Number.isFinite(doneCount)) {
+			return plainText(progressValue);
+		}
+		const isEndKnown = Number.isFinite(totalCount);
+		return el("progress-line", null,
+			el("progress-bar", { role: "progressbar", "aria-valuenow": isEndKnown && String(doneCount), "aria-valuemax": isEndKnown && String(totalCount) },
+				isEndKnown && el("i", { style: { "inline-size": `${totalCount > 0 ? Math.min(100, doneCount / totalCount * 100) : 0}%` } })),
+			el("span", null, isEndKnown ? `${doneCount}/${totalCount}` : String(doneCount)));
+	},
 	moment: momentNode,
 	// a day and a clock are read and written as UTC, so no time zone shifts them
 	day(dayValue) {
@@ -132,6 +180,16 @@ const VALUE_WRITERS = {
 			? el("time", { datetime: dayValue }, shownDate.toLocaleDateString(pageLanguage(), { dateStyle: "medium", timeZone: "UTC" }))
 			: String(dayValue);
 	},
+	month: (monthValue) => MONTH_SHAPE.test(monthValue)
+		? el("time", { datetime: monthValue }, new Date(`${monthValue}-01T00:00:00Z`).toLocaleDateString(pageLanguage(), { month: "long", year: "numeric", timeZone: "UTC" }))
+		: String(monthValue),
+	/** An end that is not there is left open. */
+	span: ({ from: spanStart, to: spanEnd }, fieldData) => el("value-span", null, valueNode(spanStart, { kind: fieldData.of ?? "day" }), " – ", valueNode(spanEnd, { kind: fieldData.of ?? "day" })),
+	money: (moneyValue) => typeof moneyValue.amount !== "number" || !moneyValue.currency ? plainText(moneyValue.amount ?? moneyValue)
+		: moneyValue.amount.toLocaleString(pageLanguage(), { style: "currency", currency: moneyValue.currency }),
+	percent: (percentValue) => typeof percentValue !== "number" ? plainText(percentValue)
+		: (percentValue / 100).toLocaleString(pageLanguage(), { style: "percent", maximumFractionDigits: 2 }),
+	text: (shownText, fieldData) => fieldData.format ? formatText(plainOfFormat(String(shownText), fieldData), fieldData.format) : typeof shownText.time === "number" ? momentNode(shownText) : plainText(shownText),
 	clock: (clockValue) => CLOCK_SHAPE.test(clockValue)
 		? el("time", { datetime: clockValue }, new Date(`1970-01-01T${clockValue}Z`).toLocaleTimeString(pageLanguage(), { timeStyle: "short", timeZone: "UTC" }))
 		: String(clockValue),
@@ -145,7 +203,20 @@ const VALUE_WRITERS = {
 		: [shownNumber.toLocaleString(pageLanguage(), { minimumFractionDigits: fieldData.digits, maximumFractionDigits: fieldData.digits }), fieldData.unit].filter(Boolean).join(" "),
 	map: (shownMap) => typeof shownMap !== "object" ? plainText(shownMap)
 		: el("dl", null, Object.entries(shownMap).map(([entryName, entryText]) => [el("dt", null, entryName), el("dd", null, entryText)])),
-	flag: (isSet, fieldData) => el("input", { type: "checkbox", disabled: true, checked: isSet === true, "aria-label": fieldData.label ?? fieldData.name }),
+	/** Hours that end at or before their beginning go on in the next day. */
+	week(hourList) {
+		const dayRows = dayNames().map((shownName) => ({ shownName, dayBars: [], dayHours: [] }));
+		for (const { day: dayNumber, from: startClock, to: endClock } of hourList) {
+			const startPart = dayPart(startClock), endPart = dayPart(endClock), isOverNight = endPart <= startPart;
+			dayRows[dayNumber - 1].dayHours.push(el("span", null, valueNode(startClock, { kind: "clock" }), " – ", valueNode(endClock, { kind: "clock" })));
+			dayRows[dayNumber - 1].dayBars.push([startPart, (isOverNight ? 100 : endPart) - startPart]);
+			isOverNight && endPart > 0 && dayRows[dayNumber % 7].dayBars.push([0, endPart]);
+		}
+		return el("value-week", null, ...dayRows.map(({ shownName, dayBars, dayHours }) => el("week-day", null, el("b", null, shownName),
+			el("week-bar", { "aria-hidden": "true" }, ...dayBars.map(([barStart, barSize]) => el("i", { style: { "inset-inline-start": `${barStart}%`, "inline-size": `${barSize}%` } }))),
+			el("week-hours", null, ...dayHours))));
+	},
+	flag: (isSet, fieldData) => isSet.until ? el("value-flag", null, valueNode(momentDate(isSet.until) > Date.now(), { ...fieldData, hasEnd: false }), momentNode(isSet.until)) : el("input", { type: "checkbox", disabled: true, checked: isSet === true, "aria-label": fieldData.label ?? fieldData.name }),
 	choice: choiceText,
 	record: choiceText,
 	several: listText,
@@ -196,8 +267,9 @@ const VALUE_WRITERS = {
 
 /** The value as a text or an element. `fieldData` is the declaration a form takes. A kind with no writer gives a plain text. */
 export function valueNode(shownValue, fieldData = {}) {
-	// an open flag with no answer is said in words of the language, never drawn as an empty box
-	return shownValue === null || shownValue === undefined ? (fieldData.kind === "flag" && fieldData.isOpen ? el("span", { class: "flag-unanswered" }) : "")
+	// a secret is there or not there, whatever a service sends. An open flag with no answer is said in words, never drawn as an empty box.
+	return fieldData.kind === "secret" ? el("span", { class: shownValue ? "secret-there" : "secret-missing" })
+		: shownValue === null || shownValue === undefined ? (fieldData.kind === "flag" && fieldData.isOpen ? el("span", { class: "flag-unanswered" }) : "")
 		: Object.hasOwn(VALUE_WRITERS, fieldData.kind) ? VALUE_WRITERS[fieldData.kind](shownValue, fieldData)
 		: typeof shownValue.time === "number" ? momentNode(shownValue) : plainText(shownValue);
 }

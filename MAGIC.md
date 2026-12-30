@@ -4,13 +4,16 @@ Maintainer notes for this package: what matters when you change the code, and th
 
 ## What goes where
 
-Maintainer notes for the MLT library. How to use it, test it and integrate an application is in `README.md`, and in the `README.md` of each folder in `src`.
+`README.md` is for who takes the library up, `docs/` for who builds with it, and this file for who changes it. Each thing is said in one of them. A folder of `src` has a short `README.md` that points to the pages.
 
 - The project belongs to the workspace `util.repository-myx`. Its applications take it from there, and hold no other version of it.
 - The library holds what any application could use. A word, a colour or a screen of one service stays in that service's application.
 - `src/<folder>` is served as it stands. Anything that must not be public stays outside `src`.
 - The CSS is three blocks: the engine (`src/mlt261/mlt.css` and the sheets of the other libraries), the style, the brand. A change belongs to the first block that can hold it alone. Behaviour and geometry of an element go to the engine, appearance to the style, and the values of one organisation to the brand.
 - An application that keeps the files beside its page has exact copies of them. A change is made and tested here first, and the changed files are then copied.
+- A change of what an application sees changes its page of `docs/` in the same work. What is only planned stands in `docs/planned.md` alone, and moves to its page once it is there.
+- A comment in the source names a page and its heading. A heading that is renamed is searched for in `src` first.
+- The test of what `src/` says about the browser floor is `mlt-check.js`: a new feature that nothing works without is added there and in `docs/page.md`.
 
 ## MLT and MPA
 
@@ -25,7 +28,6 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - The icon and the words of a command stand in MLT or in the language file of the application, and its action in MPA or the application. They meet by the ID, so MPA knows no look.
 - `Open` shows a subject inside the application and never leads the page away. `Open in a new tab` goes to its own site. `Address` is an entry only for what no tab opens, never beside the second.
 - An address that is known is used at once, with no request. The service is asked only for one that it must make, by the command of that kind of subject.
-- The design, the contracts and the order of the moves are S118 of the epic `epic-blueprint-20261228T1820Z-mlt-library`. The floor both are measured by is S117 there.
 
 ## Styles
 
@@ -59,6 +61,17 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 
 ## Open
 
-- The export to the CDNs is declared in `project.inf`, one line for each folder of `src`, and no build has run with it. The tree is not published to its repository yet: S102 of the epic. A new folder of `src` gets its line.
+- The export to the CDNs is declared in `project.inf`, one line for each folder of `src`, and no build has run with it. A new folder of `src` gets its line.
 - The source of an export line ends with a slash. Without it the build puts the folder inside itself.
 - The build that prepares the page of an application from its settings is planned. It will be a package of its own, not a part of this library.
+- The plan of the library is the epic `epic-blueprint-20261228T1820Z-mlt-library`: S106 for the controls, S117 for the floor that MLT and MPA are measured by, S118 for the split and the contracts.
+
+## Rules of the source
+
+- **The stylesheet lays out.** A position, a size or a place is a rule of CSS. Two things alone are measured and set by script: a panel at a thing (`panel.js`), and a list that stays at its end or where a person reads (`end-list.js`). A third one needs its reason.
+- **Markup and data go two ways.** `html` takes no `${}`, and `el`, `text` and `setText` make texts. No other `innerHTML` takes anything that came from outside.
+- **Templates come with the page.** There is no loader, because event attributes in fetched markup run once its nodes are adopted.
+- No module holds a plane or a screen. A screen gets its plane when it is entered, and the walk through the stack belongs to the plane.
+- `mlt261-forms` and `mlt261-blocks` import from `mlt261`, never from each other. A form shows a block only by the `blocks` that the application gives.
+- `index.js` of a folder is its one public file, and holds no behaviour.
+- A name that the library keeps for itself, such as a class that a script sets, stands in the page of `docs/` only where an application may use it.

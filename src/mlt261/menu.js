@@ -1,4 +1,4 @@
-// The context pane as a stack of menus, all shown at once, each described as plain data. See README, "The menu stack".
+// The context pane as a stack of menus, all shown at once, each described as plain data. See docs/commands.md, "Menus".
 
 import { buttonIcon } from "./buttons.js";
 import { el } from "./markup.js";

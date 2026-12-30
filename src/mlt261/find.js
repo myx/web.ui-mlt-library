@@ -1,4 +1,4 @@
-// One field that finds in several kinds of things. See README, "A search".
+// One field that finds in several kinds of things. See docs/controls.md, "A search".
 
 import { buttonNode } from "./buttons.js";
 import { itemNode } from "./items.js";

@@ -74,7 +74,7 @@
 	}
 
 	/* a menu and a search have an arrow at their inline end, drawn in the colour of their text, with room kept for it */
-	:is(form-row > select, form-search > input):not([multiple]) {
+	:is(form-row > select, form-money select, form-search > input):not([multiple]) {
 		padding-inline-end: calc(var(--lt-gap) * 2 + 1em);
 		background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
 		background-position: right calc(var(--lt-gap) + 0.35em) center, right var(--lt-gap) center;
@@ -82,13 +82,13 @@
 		background-repeat: no-repeat;
 	}
 
-	:is(form-row > select, form-search > input):not([multiple]):dir(rtl) {
+	:is(form-row > select, form-money select, form-search > input):not([multiple]):dir(rtl) {
 		background-position: left var(--lt-gap) center, left calc(var(--lt-gap) + 0.35em) center;
 	}
 
 	/* in forced colours the browser draws its own arrow */
 	@media (forced-colors: active) {
-		form-row > select:not([multiple]) {
+		:is(form-row > select, form-money select):not([multiple]) {
 			appearance: auto;
 			background-image: none;
 		}
@@ -418,6 +418,68 @@
 		-webkit-user-select: text;
 	}
 
+	form-week > week-day {
+		display: grid;
+		grid-template-columns: 7em minmax(0, 1fr);
+		gap: var(--lt-gap);
+		align-items: start;
+	}
+
+	/* the two ends of one span of hours side by side, and their button after them */
+	form-week form-item {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--lt-gap);
+		align-items: end;
+	}
+
+	form-week form-item > form-row {
+		flex: 1 1 6em;
+	}
+
+	form-flag {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--lt-gap);
+		align-items: center;
+	}
+
+	form-span, form-period, form-money {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--lt-gap);
+	}
+
+	:is(form-span, form-period, form-money) > label {
+		display: flex;
+		flex: 1 1 8em;
+		gap: calc(var(--lt-gap) / 2);
+		align-items: center;
+		min-inline-size: 0;
+	}
+
+	/* the name of each part is only read aloud, so it takes no room */
+	form-money > label {
+		gap: 0;
+	}
+
+	form-money > .money-currency {
+		flex: none;
+	}
+
+	:is(form-span, form-period, form-money) :is(input, select) {
+		min-block-size: var(--lt-clickable-sz);
+		padding: var(--lt-gap);
+		border: 1px solid;
+		border-radius: var(--lt-radius);
+	}
+
+	:is(form-span, form-period, form-money) input {
+		flex: 1;
+		min-inline-size: 0;
+		inline-size: 100%;
+	}
+
 	/* a small picture beside the text, as the button that copies */
 	form-address > a {
 		display: flex;
@@ -449,7 +511,7 @@
 		opacity: 0.25;
 	}
 
-	form-row [aria-invalid="true"]:is(input, select, textarea, form-choice, form-search, form-address) {
+	form-row [aria-invalid="true"]:is(input, select, textarea, form-choice, form-search, form-address, form-span, form-period, form-money) {
 		outline: 2px solid var(--ui-bad, #c22);
 	}
 

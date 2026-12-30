@@ -1,4 +1,4 @@
-// A panel at a thing, and the button with a menu in it. See README, "A panel at a thing".
+// A panel at a thing, and the button with a menu in it. See docs/commands.md, "A button with a menu, and a panel".
 
 import { buttonNode } from "./buttons.js";
 import { el } from "./markup.js";

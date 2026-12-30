@@ -1,0 +1,143 @@
+# Buttons, commands and menus
+
+What a person presses, and how the application hears of it. Back to [README.md](../README.md).
+
+Audience: developers who build an application with MLT.
+
+## How a press becomes a command
+
+| On an element | What raises it |
+|---|---|
+| `mlt-click="save"` | A press. An empty `mlt-click` raises `click-<name>`, by the `name` or the first class of the element |
+| `mlt-enter="save"` | The Enter key in it |
+| `mlt-enter-click="button.main"` | The Enter key presses the element beside it that the selector finds |
+| `mlt-click-empty="unpick"`, on the plane | A press on empty space, unless a box is open or a text is selected |
+
+- The open screen gets a command first, by its `onEvent`. Where that does not answer `true`, the plane raises the event `mlt:command`, which `plane.onCommand(handler)` hears. Its `detail` is `{ command, target, data }`.
+- Escape raises `click-button-close`.
+- A function may stand in place of a name, as the property `mltClick` or `mltEnter` of the element.
+- MLT knows no service. The application, or `followCommands` of MPA, answers the commands.
+
+## The set of buttons
+
+A button is known by its name alone. The set gives its icon, and the stylesheet of the language gives its words, so a button looks and reads the same wherever it stands. The service says which buttons are shown, and nothing about how they look.
+
+- `buttonNode(name, command, { argument, look, isPressed })` draws one: the class is `button-<name>`, with the words of `look` after it.
+- `addButtons({ <icon>: [<name>, …] })` adds the buttons of an application. Those of the library stand in the table below.
+- An entry of a menu and a command of a form take the icon of their name from the set. One that has a label, or an icon of its own, keeps that.
+- `buttonIcon(name)` is the icon of a button, and `undefined` for a name the set does not hold.
+
+**The picture stands in `::before`, and the words in `::after`.** `mlt.css` draws the picture of an element with `data-i` or `data-icon`, in the colour of its text. A stylesheet of a language that writes the words of a button in `::before` loses them behind the picture.
+
+- The library has these pictures, in the folder `i`: `add`, `back`, `check`, `close`, `connect`, `copy`, `info`, `install`, `key`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `question`, `remove`, `retry`, `run`, `search`, `send`, `stop`, `to-do` and `warn`.
+- An application adds its own in a later layer: `[data-i="lamp"]::before { mask-image: url(i/lamp.svg); }`. A name with no picture leaves its room empty.
+- A button in a head shows its picture alone, and its word stays its accessible name. The class `worded` shows both.
+
+| Picture | Buttons of the library |
+|---|---|
+| `check` | `ok`, `confirm` |
+| `close` | `cancel`, `close`, `clear`, `hide` |
+| `back` | `back`, `move-earlier` |
+| `retry` | `retry`, `refresh`, `new-version`, `reset` |
+| `logout` | `leave` |
+| `key` | `sign-in` |
+| `link` | `open-address` |
+| `next` | `move-later` |
+| `more` | `show-more` |
+| The name of the button | `add`, `copy`, `install`, `menu`, `newest`, `open`, `open-tab`, `remove`, `send`, `stop` |
+
+```js
+addButtons({ lamp: ["light-lamp"] });
+headSide.append(buttonNode("light-lamp", "light", { argument: "hall", look: "worded", isPressed: false }));
+```
+
+```css
+@layer mlt.lang { button.button-light-lamp::after { content: "Light"; } }
+```
+
+## The set of commands
+
+An application declares each command once, with the kinds of subject it fits. A menu, a box and the head of a screen then ask the set, and none of them lists commands by hand.
+
+```js
+addButtons({ stop: ["stop-lamp"] });
+addCommands({ "stop-lamp": { kinds: ["lamp"], fits: ({ row }) => row.isLit, refusal: ({ row }) => row.isShared && "Others use it", isDanger: true, isAsking: true } });
+
+const subject = { kind: "lamp", argument: "hall", row };
+menu.show(() => [{ id: "lamp", subject: "hall", blocks: [commandEntries(subject)] }]);
+headSide.append(...commandButtons(subject));
+```
+
+| Of a command | Meaning |
+|---|---|
+| `kinds` | The kinds of subject it fits. One that names none is an error |
+| `fits` | Whether it fits this subject. What does not fit is not there |
+| `refusal`, `value`, `isPressed` | Functions of the subject, which give what an entry of a menu has under the same names |
+| `command`, `icon`, `label`, `isAsking`, `isDanger` | As of an entry of a menu |
+
+- Every function gets the subject whole, so put there what they ask for. Its `argument` is what the command is raised with.
+- The commands stand in the order they were declared. A later declaration of an ID takes the place of the first.
+- A refused command raises nothing. A menu and a box show the reason under the word, and a head shows it on hover.
+- The word of a command stands in the stylesheet of the language twice: `menu-<id>` for a menu, and `button-<id>` for a button.
+- `isAsking` marks a command that opens a box. The box itself is opened by the application, where it answers the command.
+
+## Menus
+
+`MenuStack` shows several menus in the context pane at once, the nearest first: the open window, the selected item, its
+group, the index, the account. The application describes them as data, and the stack draws them.
+
+```js
+const menu = new MenuStack(plane.contextBody, { openKeys: readKept(), keepOpen: writeKept });
+menu.show(() => [
+	selected && { id: "session", subject: selected.id, clearCommand: "unpick", about: describe(selected), blocks: [[{ id: "stop", argument: selected.id, isDanger: true }]] },
+	{ id: "account", blocks: [[{ id: "language", icon: "globe", entries: () => [{ id: "set-language", argument: "en", label: "English", isChosen: true }] }]] }
+]);
+model.addEventListener("change", () => menu.draw());
+```
+
+| Of a menu | Meaning |
+|---|---|
+| `id`, `label` | Its name. With no `label`, the head has the class `menu-<id>` for the stylesheet of the language |
+| `subject` | What tells the thing it is about from others, such as the ID of a session. The pane goes to its top when a subject comes that was not shown before |
+| `about` | An element that shows what the menu is about |
+| `facts` | What is known of the thing, in one card: a list of `{ id, label, value, isLong }`. The name comes from `label`, or from the class `menu-<id>`, and a fact with neither has only its value. `value` is a text or an element. A value with `isLong` stands under its name, over the whole width. A fact that is `null` or `false` is left out |
+| `blocks` | Lists of entries. An empty block, and an entry or a menu that is `null` or `false`, is left out |
+| `icon` | The picture of its head, as `data-icon`, see "The set of buttons" |
+| `clearCommand` | The command of a button in the head that drops the selection |
+| `hasNoHead` | A menu that is always there and never folds |
+
+| Of an entry | Meaning |
+|---|---|
+| `id`, `label` | As of a menu. `value` is a second text, such as the choice made |
+| `command`, `argument` | What a click raises, and the `data-arg` of its element. The command is the `id` where none is given |
+| `entries` | A function that gives the entries inside, to any depth. It is asked only while the entry is open |
+| `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is its picture, as `data-icon` |
+| `isAsking` | It opens a box first. The entry ends with three dots, and a screen reader is told of the box |
+| `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
+| `isHeading` | A line of text over the entries after it |
+
+- A head folds its menu. `keepOpen` gets the keys that differ from the start, and `openKeys` brings them back.
+- `openCard` puts one menu over the whole pane, with a way back. A card whose function returns `null` is gone.
+- `draw` touches nothing where nothing changed, and keeps the focus where something did. The scroll stays too, but for a new `subject`.
+- Up and down go through the entries, right opens one, and left closes it or goes to the one above.
+
+| Call | What it does |
+|---|---|
+| `new MenuStack(host, { openKeys, keepOpen })` | Makes the stack in an element, such as `plane.contextBody` |
+| `show(readMenus)` | Takes the function that gives the menus, and draws them |
+| `draw()` | Asks that function again, and draws what changed |
+| `openCard(readCard)`, `back()` | Puts one menu over the pane, and takes it off |
+
+## A button with a menu, and a panel
+
+`openPanel(node, content, { isStaying })` opens `content` in a panel under a node, or over it where there is more room. It stands over everything, inside the window, and scrolls inside where it is long. It returns the function that closes it.
+
+- The same call for a node that has its panel open closes it, so one handler of a button does both. The button has `aria-expanded`.
+- It closes by a press on a command in it, by a press or the focus elsewhere, and by `Escape`. The focus goes back to its node, before the command is raised.
+- With `isStaying` only its node, `Escape` in it and the function returned close it. Use that for a small form.
+
+`menuButton(name, readBlocks, { look, argument, isPressed })` is a button of the set with a menu under it. `readBlocks` gives lists of entries as in "Menus", and is asked at each opening:
+
+```js
+headSide.append(menuButton("show-more", () => [commandEntries(subject)]));
+```

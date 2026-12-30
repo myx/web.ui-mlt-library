@@ -1,0 +1,220 @@
+# The page, its planes and screens
+
+How a page is set up on MLT, and how its screens open, close and answer. Back to [README.md](../README.md).
+
+Audience: developers who build an application with MLT.
+
+## Set up a page
+
+A page links the stylesheets, holds the templates and has one `plane`:
+
+```html
+<link rel="stylesheet" href="mlt261/mlt.css">
+<link rel="stylesheet" href="mlt261-forms/mlt-forms.css">
+<link rel="stylesheet" href="mlt261-blocks/mlt-blocks.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" id="look" href="mlt261-styles/mlt-style-baseline.css">
+<link rel="stylesheet" href="mlt261/mlt-lang-en.css">
+<link rel="stylesheet" href="mlt261-forms/mlt-forms-lang-en.css">
+```
+
+```js
+import { Plane, TemplateSet } from "./mlt261/index.js";
+
+const templates = new TemplateSet();
+templates.adopt(document);
+const plane = new Plane(document.querySelector("plane"), { templates, contextTemplate: "context-pane" });
+```
+
+- Copy the templates from `src/mlt261/mlt-templates.html` into the page. The library loads no template from an address.
+- An import names the file with its ending `.js`. A bare name such as `"mlt261"` needs an import map.
+- The server sends `.js` with a JavaScript type. A browser refuses a module that comes as `text/plain`.
+- Do not set `html { font-size }`. The sizes of the library count from it.
+
+| Template | Used by |
+|---|---|
+| `mlt-focus-plane` | `ScreenFocuser` |
+| `mlt-modal-plane` | `ScreenBlocker`, the dimmed layer under a box |
+| `mlt-modal-center-box` | `ScreenModal`, and so every dialog |
+| `mlt-context-pane` | The pane of the menus, where `contextTemplate` names it |
+| `mlt-screen-plain` | `ScreenNamed`, and the screens of a state |
+
+`TemplateSet` takes every `<template>` whose ID begins with `mlt-`. `adopt(root)` may be called again, and a later template of one ID takes the place of the first. `new TemplateSet({ prefix })` takes another beginning than `mlt-`. `get(name)` gives a copy, by the name without `mlt-`.
+
+### Before the script runs
+
+The first screen stands in the page itself. With the class `loading` it is all in greys, so nobody takes it for a state of the service:
+
+```html
+<plane><screen class="loading"><screen-body><view-image data-i="connect"></view-image><view-text class="loading"></view-text></screen-body></screen></plane>
+```
+
+Put a whole screen into a `<noscript>` too.
+
+### Browser floor
+
+**The browsers of the middle of 2024 and later.** The youngest thing that nothing works without is `light-dark()`, by which the styles write their colours.
+
+`mlt-check.js` tells a person whose browser misses something. It is a plain script, which an old browser can run. It stands after the plane and before the module of the application:
+
+```html
+<plane>…</plane>
+<plane-obsolete hidden>Your own words, in the languages of your page.</plane-obsolete>
+<script src="mlt261/mlt-check.js"></script>
+```
+
+It hides the plane and shows `plane-obsolete`, or an English sentence where the page has none. It sets `data-browser="obsolete"` on the root element, and a `Plane` made there throws. The state `obsolete` is another thing: a page that is too old for its service.
+
+### Layers of the stylesheets
+
+State this order in the first stylesheet of the application:
+
+```css
+@layer mlt.reset, mlt.metrics, mlt.layout, mlt.state, mlt.motion, mlt.app, mlt.look.element, mlt.look.layout, mlt.look.decor, mlt.look.colour, mlt.custom, mlt.lang;
+```
+
+The layout of the application goes into `mlt.app`, and rules of a customer into `mlt.custom`. A later layer wins, with no `!important`. The look is in [styles.md](styles.md).
+
+## The plane
+
+A plane is one root with one stack of screens.
+
+| Member | What it does |
+|---|---|
+| `enter(screen)` | Opens a screen. Every open one with the same priority or a lower one goes first |
+| `closeModal()` | Closes the box on top, with no question |
+| `view`, `screen` | The screen on top, a box included. The full screen, below any box |
+| `openDialog(id, data)`, `addDialogs({ <id>: open })` | See [dialogs.md](dialogs.md) |
+| `openState(name)`, `addStates({ <name>: open })` | See "States" |
+| `showConnection(word)` | See "The connection" |
+| `command(name, node, data)`, `onCommand(handler)` | Raises a command, and hears each one. See [commands.md](commands.md) |
+| `waitFor(node, promise)` | Marks what was pressed with `aria-busy` until the promise settles. The same press raises nothing meanwhile, until something else is pressed |
+| `say(...parts)` | Tells shortly that something is done, for the eye and for a screen reader. Texts or elements, for four seconds |
+| `windows`, `onWindows(handler)` | See "Windows" |
+| `context`, `contextBody` | The pane of the menus, and the place its content goes into |
+| `contextClass(name, isActive)`, `contextShown()` | Puts a class on the pane. Says whether the pane is in sight |
+| `focusedElement`, `focusElement(node)` | The chosen thing of the open screen |
+| `signal` | For listeners that end with the plane |
+| `destroy()`, `reset()` | Takes off the listeners and the screens. `reset` also puts back the markup the page came with |
+
+```js
+plane.onCommand(({ detail: { command, target } }) => {
+	if (command === "save") {
+		plane.waitFor(target, service.save().then(() => plane.say("Saved")));
+	}
+});
+```
+
+## Screens
+
+| Class | What it is |
+|---|---|
+| `ScreenFullView` | A full screen. A class of your own extends it, and gives its `name` |
+| `ScreenNamed` | A full screen with a picture, a text and buttons, with no class to write |
+| `ScreenModal` | A box over the screen, on a dimmed layer. `new ScreenModal(templates, templateName)` draws it from another template than `modal-center-box`. The rest of the page is `inert` while it is open |
+| `ScreenInitial` | The markup that the page came with. The plane makes it |
+| `ScreenBlocker`, `ScreenFocuser` | The dimmed layer, and the ring around the chosen thing |
+| `ScreenAbstract` | What all of them share |
+
+```js
+class OrderScreen extends ScreenFullView {
+	constructor(templateSet, orderData) {
+		super();
+		this.screen = templateSet.get("order");
+		setText(this.screen.querySelector("header-body"), orderData.name);
+	}
+	get name() { return "order"; }
+}
+plane.enter(new OrderScreen(templates, orderData));
+plane.enter(new ScreenNamed(templates, "welcome", { icon: "info", buttons: ["add"] }));
+```
+
+- The words of a `ScreenNamed` stand in the stylesheet of the language, as `view-text.<name>::after`. Its `buttons` are names of the set, and each raises its name as the command.
+- The body of the page has the class `screen-<name>` while a full screen is there.
+- A `ScreenModal` is called by what stands in the `header-body` of its template, for a screen reader. A template of your own keeps that element.
+
+| Override | When it is called |
+|---|---|
+| `onCreate()` | Before the screen is shown the first time, and once more where it is entered again after `onDestroy()`. Call `super.onCreate()` |
+| `onEnter()` | Each time it becomes the open one, also when a box over it has closed. Call `super.onEnter()` |
+| `onLeave()` | A box opens over it, or another screen takes its place |
+| `onDestroy()` | It leaves its stack, also a window that is kept. Call `super.onDestroy()` |
+| `onEvent(command, data, node)` | A command was raised. With `true` it goes no further |
+| `takeMessage({ command, arguments })` | The service pushed a message while the screen is open. Answer `true` where the screen took it |
+
+`PRIORITY` holds the numbers of the stack: `MODAL` 1000, `BLOCKER` 2000, `FOCUSER` 3000, `VIEW` 3100 and `INITIAL` 9999.
+
+### Windows
+
+A screen with `isKept = true` is a window. It stays in the page, out of sight, while another one is shown. A frame, a half-typed text and a scroll are then as they were when it is entered again.
+
+- `plane.windows` lists them in the order they were opened, as `{ screen, isShown }`.
+- `plane.onWindows(handler)` hears when one is opened, shown, put out of sight or let go. The event has the same list in `detail.windows`.
+- `screen.release()` lets a window go. A box over a window changes nothing in it.
+
+### States
+
+`plane.openState(name)` opens the screen of a state:
+
+| Name | Its command |
+|---|---|
+| `connecting`, `unknown` | None |
+| `offline`, `error` | `retry` |
+| `obsolete` | `refresh` |
+
+`plane.addStates({ <name>: (plane) => plane.enter(…) })` replaces one or adds one. A name that nobody added is an error.
+
+### The connection
+
+`plane.showConnection(word)` puts the word on the plane as `data-net`. While it is `offline` or `connecting`, a line over the head says so, with a button that raises `retry`. The line stays away while the screen of that state is open.
+
+### Steps back
+
+`BackSteps` makes the Back of the browser, and the key of a phone, close what lies on top:
+
+```js
+const backSteps = new BackSteps({ signal: plane.signal, readDepth: () => plane.view.isModal ? 1 : 0, stepBack: () => { plane.closeModal(); return true; } });
+backSteps.update();
+```
+
+- `readDepth()` says how many things are open that can be closed. `stepBack()` closes the one on top, and answers `false` where it stays open.
+- Call `update()` when something was opened or closed. The address of the page does not change.
+
+## Build elements
+
+| Call | For |
+|---|---|
+| `` html`<b class="new"></b>` `` | Markup of your own. It throws on any `${}` |
+| `el(name, props, ...children)` | An element with data in it. A child is a text, an element or a list. What is `null` is left out |
+| `text(value)`, `setText(node, value)`, `frag(...children)` | A text, the text of an element, a fragment |
+| `replaceChildren(node, ...children)`, `removeNode(node)` | The content of an element, and its end |
+| `safeUrl(address)` | The address, or nothing where it is not allowed |
+| `openTab(address)` | Opens a tab, and says whether the browser did |
+
+**Never put data into markup.** What a service, a file or a person gives goes through `el` or `setText`, which make texts of it.
+
+`el` keeps an address only of `https`, `mailto`, `tel`, and `http` of the page's own origin. A relative address counts from the page. `javascript:` and `data:` are dropped.
+
+`installTrustedTypes()` registers a policy where the browser has Trusted Types. It counts only on a page whose security policy has `require-trusted-types-for`, and `html` does not work there yet. The safety does not rest on it.
+
+## Motion
+
+The layer `mlt.motion` holds all of it, and a style tunes it in a later layer. All of it is off where the system asks for less motion. Nothing waits for a motion, and a press during one counts at once.
+
+| What | How it moves |
+|---|---|
+| A screen | The new one fades in over the old one, which stays until then |
+| A box and its dimmed layer | The box grows and shrinks, and the layer fades |
+| The menu pane | Slides in and out. Its sections, entries and cards unfold |
+| A button, an entry, a tile | Lifts a hair under the pointer, and gives under the press |
+| The chosen tile | Stays lifted. In a narrow place with the pane open the other tiles are dimmed, with less motion too |
+| A row of `syncList` | Comes, goes, and lights up once when it changed |
+
+- The classes are `ui-appear` and `ui-disappear` for a screen and a box, and `ui-row-in`, `ui-row-out` and `ui-row-light` for a row. Each is taken off when its motion is over.
+- A list that is drawn for the first time does not move, and neither do more than 20 rows at once.
+- A row that goes stays in the page, `inert`, until its motion is over. Count the items, not the elements.
+
+## Room on the screen
+
+- `--lt-pane-start: 1` stands the menu pane at the start of the line, the left in a left-to-right page. It is `0` by default, the end of the line.
+- With `viewport-fit=cover` a page reaches behind the notch of a phone. The head and the body of a screen, and the pane, keep their content clear of it. A `screen-body` with a `padding-inline` of its own adds `--lt-room-start` and `--lt-room-end` to it.

@@ -2,7 +2,7 @@
 
 import {
 	VERSION, TemplateSet, Plane, BackSteps, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
-	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox
+	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox, OutputView
 } from "../src/mlt261/index.js";
 
 const testStage = document.getElementById("testStage");
@@ -347,6 +347,9 @@ const testCases = {
 			await waitTurn();
 			houseTalk.show([makeMessage("older"), ...longerTalk]);
 			assertEqual([newestButton.hidden, Math.abs(listNode.scrollTop - 40 - listNode.firstElementChild.offsetHeight) < 12].join(), "true,true", "an older one before them is no news, and moves nothing");
+			const readNode = [...listNode.children].find((messageNode) => messageNode.getBoundingClientRect().bottom > listNode.getBoundingClientRect().top), nextNode = readNode.nextElementSibling, nextTop = nextNode.getBoundingClientRect().top;
+			houseTalk.show([makeMessage("oldest"), makeMessage("older"), makeMessage(0, { state: "read" }), ...longerTalk.slice(1)]);
+			assertEqual([readNode.isConnected, nextNode.isConnected, Math.abs(nextNode.getBoundingClientRect().top - nextTop) < 2].join(), "false,true,true", "nor does a change of the very one that is read");
 
 			pressEnter();
 			typeText("  ");
@@ -399,6 +402,74 @@ const testCases = {
 			talkNode.querySelector(".button-send").click();
 			await new Promise((waitDone) => setTimeout(waitDone, 50));
 			assertEqual(typedTexts.join("|"), "Half a word|", "each change is told, and a sent text is gone");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "an output follows its end, stays where a person reads, drops its oldest lines, and is searched"() {
+		const layoutLink = await addLayout(), outputNode = createPlane().enter(new PlainScreen()).screen.appendChild(el("output-view", { style: { "block-size": "300px" } }));
+		const makeLines = (firstNumber, lineCount) => Array.from({ length: lineCount }, (emptySlot, lineIndex) => `Line ${firstNumber + lineIndex}${(firstNumber + lineIndex) % 20 === 5 ? " Failed" : ""}`);
+		const buildOutput = new OutputView(outputNode, { label: "Build", findLabel: "Find in the output" });
+		const listNode = outputNode.querySelector("output-list"), findNode = outputNode.querySelector("input"), newestButton = outputNode.querySelector(".button-newest"), countNode = outputNode.querySelector("[role='status']");
+		const isAtEnd = () => listNode.scrollHeight - listNode.scrollTop - listNode.clientHeight < 2, waitTurn = () => new Promise((waitDone) => setTimeout(waitDone, 50));
+		const pressEnter = (keyParts = {}) => findNode.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...keyParts }));
+		const typeText = (typedText) => { findNode.value = typedText; findNode.dispatchEvent(new InputEvent("input", { bubbles: true })); };
+		const currentText = () => [...listNode.querySelectorAll("[aria-current]")].map((lineNode) => lineNode.textContent).join();
+		try {
+			buildOutput.show(makeLines(0, 60));
+			assertEqual([listNode.getAttribute("role"), listNode.getAttribute("aria-label"), listNode.tabIndex, findNode.getAttribute("aria-label"), listNode.children.length, isAtEnd(), listNode.matches(".cut")].join(), "log,Build,0,Find in the output,60,true,false", "at first, at its end");
+			const keptNode = listNode.children[30];
+			buildOutput.show([...makeLines(0, 60), "Half"]);
+			buildOutput.show([...makeLines(0, 60), "Half a line", "<b>next</b>"]);
+			assertEqual([listNode.children[30] === keptNode, listNode.children.length, listNode.children[60].textContent, listNode.lastElementChild.textContent, isAtEnd()].join(), "true,62,Half a line,<b>next</b>,true", "it grows, its last line too, and no line is drawn anew");
+			listNode.scrollTop = 600;
+			await waitTurn();
+			const keptTop = keptNode.getBoundingClientRect().top;
+			buildOutput.show(makeLines(10, 55), 10);
+			assertEqual([listNode.children.length, listNode.firstElementChild.textContent, listNode.matches(".cut"), Math.abs(keptNode.getBoundingClientRect().top - keptTop) < 2, newestButton.hidden, newestButton.querySelector(".count").textContent].join(), "55,Line 10,true,true,false,3", "the oldest lines go, and what is read stays in its place");
+			newestButton.click();
+			await waitTurn();
+			assertEqual([isAtEnd(), newestButton.hidden].join(), "true,true", "a press leads to the end");
+
+			typeText("FAILED");
+			assertEqual([listNode.querySelectorAll(".found").length, countNode.textContent, isAtEnd()].join(), "2,2,true", "found in any case, and nothing moves yet");
+			pressEnter();
+			await waitTurn();
+			assertEqual([currentText(), countNode.textContent, isAtEnd(), Math.abs(listNode.querySelector("[aria-current]").getBoundingClientRect().top - listNode.getBoundingClientRect().top) < 300].join(), "Line 25 Failed,1/2,false,true", "the first one");
+			pressEnter();
+			assertEqual(currentText(), "Line 45 Failed", "the next one");
+			pressEnter();
+			assertEqual(currentText(), "Line 25 Failed", "round again");
+			pressEnter({ shiftKey: true });
+			assertEqual([currentText(), countNode.textContent].join(), "Line 45 Failed,2/2", "and back");
+			buildOutput.show([...makeLines(10, 55), "It failed again"], 10);
+			assertEqual([listNode.lastElementChild.matches(".found"), countNode.textContent].join(), "true,2/3", "a new line is searched too");
+			buildOutput.show([...makeLines(10, 55), "It failed again", "Half"], 10);
+			buildOutput.show([...makeLines(10, 55), "It failed again", "Half failed"], 10);
+			assertEqual([listNode.lastElementChild.matches(".found"), countNode.textContent].join(), "true,2/4", "and the rest of a line that was half there");
+			buildOutput.show([...makeLines(10, 55), "It failed again"], 10);
+			pressEnter({ shiftKey: true });
+			assertEqual([currentText(), countNode.textContent].join(), "Line 25 Failed,1/3", "back is not forward");
+			typeText("fail");
+			assertEqual([currentText(), countNode.textContent].join(), ",3", "other words begin anew");
+			pressEnter({ shiftKey: true });
+			assertEqual([currentText(), countNode.textContent].join(), "It failed again,3/3", "back begins at the last one");
+			typeText("");
+			assertEqual([listNode.querySelectorAll(".found, [aria-current]").length, countNode.textContent].join(), "0,", "with no words nothing is found");
+
+			buildOutput.show(makeLines(500, 3), 500);
+			assertEqual([listNode.children.length, listNode.firstElementChild.textContent].join(), "3,Line 500", "with a gap it starts anew");
+			buildOutput.show(["Other"]);
+			assertEqual([listNode.children.length, listNode.textContent, listNode.matches(".cut")].join(), "1,Other,false", "another output takes its place");
+			buildOutput.show(makeLines(0, 30));
+			buildOutput.show(makeLines(5, 30), 5);
+			assertEqual([listNode.children.length, listNode.firstElementChild.textContent].join(), "30,Line 5 Failed", "and drops its own oldest lines");
+			buildOutput.show([]);
+			assertEqual(listNode.children.length, 0, "an empty one");
+			const plainNode = el("output-view");
+			new OutputView(plainNode, { label: "Build" });
+			assertEqual(plainNode.querySelector("input"), null, "with no name for it there is no search");
 		} finally {
 			layoutLink.remove();
 		}

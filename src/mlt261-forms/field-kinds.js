@@ -1,10 +1,11 @@
-// The controls of the known kinds of field. See README, "A control of your own", for what a control is.
+// The controls of the known kinds of field. See docs/fields.md, "A control of your own", for what a control is.
 
 import { buttonIcon, buttonNode } from "../mlt261/buttons.js";
 import { copyNode } from "../mlt261/copy.js";
 import { el, replaceChildren } from "../mlt261/markup.js";
 import { CLOCK_SHAPE, DAY_SHAPE, LINK_SHAPE, MAIL_SHAPE, PHONE_SHAPE, linkNode, momentDate, optionId, optionName, valueNode } from "../mlt261/values.js";
 import { FieldGroup, faultLines } from "./field-group.js";
+import { TYPED_KINDS, createFormatControl } from "./typed-kinds.js";
 
 let choiceNumber = 0;
 
@@ -29,7 +30,7 @@ export const foldText = (plainText) => plainText.normalize("NFD").replace(/\p{M}
 /** Whether a `choice` or `several` is found by typing: asked for, or too long for its other shapes. */
 const takesSearch = (fieldData) => !fieldData.columns && (fieldData.shows ?? (fieldData.options.length > 20 ? "search" : null)) === "search";
 
-/** One control for `choice` and `several`: typed words narrow the list that stands under the input. See README, "Options found by typing". */
+/** One control for `choice` and `several`: typed words narrow the list that stands under the input. See docs/fields.md, "Options found by typing". */
 function createSearchControl(fieldData, isSeveral) {
 	choiceNumber += 1;
 	const listName = `mlt-choice-${choiceNumber}`, entryByNode = new WeakMap(), entryById = new Map();
@@ -245,6 +246,10 @@ function createSearchControl(fieldData, isSeveral) {
 	};
 }
 
+/** What is wrong with a text by the `max` and the `pattern` of its field. */
+export const textFault = (typedText, fieldData) => typedText === "" ? "" : typedText.length > fieldData.max ? "long"
+	: fieldData.pattern !== undefined && !new RegExp(`^(?:${fieldData.pattern})$`, "u").test(typedText) ? "wrong" : "";
+
 function createTextControl(inputNode, fieldData) {
 	return {
 		node: inputNode,
@@ -252,20 +257,12 @@ function createTextControl(inputNode, fieldData) {
 		write(newValue) {
 			inputNode.value = newValue ?? "";
 		},
-		fault() {
-			if (inputNode.value === "") {
-				return "";
-			}
-			if (fieldData.max !== undefined && inputNode.value.length > fieldData.max) {
-				return "long";
-			}
-			return fieldData.pattern !== undefined && !new RegExp(`^(?:${fieldData.pattern})$`, "u").test(inputNode.value) ? "wrong" : "";
-		}
+		fault: () => textFault(inputNode.value, fieldData)
 	};
 }
 
 /** A control of one text that is `null` where empty, and wrong where it is not written in the shape of its kind. */
-function createShapedControl(inputNode, fieldData, valueShape) {
+export function createShapedControl(inputNode, fieldData, valueShape) {
 	const textControl = createTextControl(inputNode, fieldData);
 	return {
 		...textControl,
@@ -352,7 +349,7 @@ function createRadioControl(optionList, showsAs, isRequired, columnList) {
 }
 
 /** For a kind that nobody types: the value is shown as a view shows it, and sent as it came. */
-function createShownControl(fieldData) {
+export function createShownControl(fieldData) {
 	const shownNode = el("form-value");
 	let keptValue = null;
 	return {
@@ -367,6 +364,8 @@ function createShownControl(fieldData) {
 
 /** The kinds of field, each by its name. `addFieldKinds` adds to them. */
 export const FIELD_KINDS = {
+	...TYPED_KINDS,
+
 	/** Typed only where the field says `isTyped`, else shown. The link beside the input opens what is typed, once it is right. */
 	link(fieldData) {
 		if (!fieldData.isTyped) {
@@ -397,11 +396,13 @@ export const FIELD_KINDS = {
 
 	image: createShownControl,
 	bytes: createShownControl,
-	period: createShownControl,
 	elapsed: createShownControl,
 	list: createShownControl,
 
-	text: (fieldData) => createTextControl(el("input", { type: "text", autocomplete: fieldData.autocomplete ?? "off" }), fieldData),
+	text(fieldData) {
+		const inputNode = el("input", { type: "text", autocomplete: fieldData.autocomplete ?? "off" });
+		return fieldData.format ? createFormatControl(inputNode, fieldData) : createTextControl(inputNode, fieldData);
+	},
 
 	password: (fieldData) => createTextControl(el("input", { type: "password", autocomplete: fieldData.autocomplete ?? "off" }), fieldData),
 
@@ -445,6 +446,9 @@ export const FIELD_KINDS = {
 		};
 	},
 
+	/** The sign stands after the input, as a `unit` does. */
+	percent: (fieldData) => FIELD_KINDS.number(fieldData),
+
 	flag(fieldData) {
 		if (fieldData.isOpen) {
 			const radioControl = createRadioControl([{ id: true, name: "" }, { id: false, name: "" }], "radio", fieldData.required);
@@ -460,6 +464,20 @@ export const FIELD_KINDS = {
 			};
 		}
 		const inputNode = el("input", { type: "checkbox" });
+		if (fieldData.hasEnd) {
+			const endControl = FIELD_KINDS.moment(), endNode = el("label", { class: "flag-until" }, endControl.node), showEnd = () => { endNode.hidden = !inputNode.checked; };
+			inputNode.addEventListener("input", showEnd);
+			return {
+				node: el("form-flag", null, inputNode, endNode),
+				read: () => inputNode.checked && (endControl.read() === null || { until: endControl.read() }),
+				write(newValue) {
+					inputNode.checked = Boolean(newValue);
+					endControl.write(newValue?.until ?? null);
+					showEnd();
+				},
+				fault: () => (!inputNode.checked ? "" : endControl.fault() || (endControl.read() !== null && Date.parse(endControl.read()) <= Date.now() ? "past" : ""))
+			};
+		}
 		return {
 			node: inputNode,
 			read: () => inputNode.checked,

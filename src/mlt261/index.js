@@ -30,12 +30,16 @@ export {
 export { addButtons, buttonIcon, buttonNode } from "./buttons.js";
 export { addCommands, commandButtons, commandEntries } from "./commands.js";
 export { copyNode } from "./copy.js";
-export { itemNode, stepNode, openEntries } from "./items.js";
+export { itemNode, problemNode, stepNode, openEntries } from "./items.js";
 export { menuButton, openPanel } from "./panel.js";
+export { PanelBoard, panelNode } from "./board.js";
 export { frameNode } from "./frame.js";
 export { syncList } from "./sync-list.js";
+export { showWays } from "./ways.js";
+export { SectionList } from "./sections.js";
 export { TreeList } from "./tree.js";
 export { TalkView } from "./talk.js";
+export { OutputView } from "./output.js";
 export { FindBox } from "./find.js";
 export { valueNode, linkNode, momentDate, momentNode, textNodes, optionId, optionName } from "./values.js";
 

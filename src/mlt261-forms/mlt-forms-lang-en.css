@@ -8,6 +8,8 @@
 	form-error.long::after { content: "This is too long."; }
 	form-error.low::after { content: "This is too small."; }
 	form-error.high::after { content: "This is too large."; }
+	form-error.order::after { content: "The end is before the beginning."; }
+	form-error.past::after { content: "This is over already."; }
 	form-error.inside::after { content: "Look at the marked fields."; }
 
 	form-review label.label-word::before { content: "To go on, type:"; }
@@ -20,6 +22,15 @@
 	label.option-yes > option-name::before { content: "Yes"; }
 	label.option-no > option-name::before { content: "No"; }
 	label.option-all > option-name::before { content: "All"; }
+
+	label.flag-until::before { content: "Until"; }
+	label.label-weekFrom::before { content: "From"; }
+	label.label-weekTo::before { content: "To"; }
+	label.span-from::before { content: "From"; }
+	label.span-to::before { content: "To"; }
+	/* read aloud, and not shown */
+	label.money-amount::before { content: "" / "Amount"; }
+	label.money-currency::before { content: "" / "Currency"; }
 
 	b.dialog-message::before { content: "Message"; }
 	b.dialog-error::before { content: "Something went wrong"; }

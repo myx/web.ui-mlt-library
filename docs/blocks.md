@@ -1,0 +1,167 @@
+# Blocks
+
+A block draws a piece of an answer from data. A service answers with a list of blocks, or an application makes them. Back to [README.md](../README.md).
+
+Audience: developers who build an application with MLT.
+
+## Use
+
+```js
+import { blockNode } from "./mlt261-blocks/index.js";
+
+const blockTools = {
+	itemNode: (menuItem, itemPath) => buttonOf(menuItem.name, itemPath),
+	menuNode: (rowPath, tableRow) => menuButtonOf(rowPath, tableRow.menu),
+	formNode: (blockData, blockPath) => formOf(blockData).node
+};
+document.querySelector("screen-body").append(...resultBlocks.map((blockData, blockIndex) => blockNode(blockData, blockIndex, blockTools)).filter(Boolean));
+```
+
+The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come from the look of the application.
+
+| Call | Gives |
+|---|---|
+| `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id` |
+| `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
+| `BLOCK_KINDS` | The function of each kind, by its name |
+| `addBlockKinds({ <kind>: draw })` | Nothing. The kind is drawn so in every answer, and takes the place of one with that name |
+
+## The declaration
+
+Every block has a `kind`, and may have a `title`, an `id` and `commands`. The `id` names the block, so an application can draw that one its own way. `commands` is a bar of buttons below the block, a list of items as in a `menu`.
+
+| Kind | Fields | Shows |
+|---|---|---|
+| `text` | `text`, `level` | A text with its line ends. `level` is `error` or `warn` |
+| `message` | `text`, `level`, `icon`, `reason`, `code`, `detail`, `isFolded` | The same, and it has the role `status`, so a screen reader says it by itself. `reason` is the short name of what happened, and `code` the one to look up. `detail` is a text or a block. It is folded with `isFolded`, and a long text by itself unless `isFolded` is `false` |
+| `markdown` | `text`, `hasContents`, `findLabel` | A formatted text, see below |
+| `record` | `fields`, `values` | Names and values side by side. A field is a pair of name and value, or a declaration, see below |
+| `table` | `rows`, `columns` | A column is a name or a declaration. A row is a list of values, or `{ cells, menu }`. `cells` is a list, or a record by the names of the columns |
+| `menu` | `items`, each with a `name`, and `isMore` | A row of buttons. Those with `isMore` stand under "More" |
+| `form` | `name`, `isFolded` and what the application reads | A form that folds. With no `name` it does not |
+| `select` | `options` of `name`, `block`, `isOpen` | Several offers, of which a person opens one. A browser older than 2024 may leave two open |
+| `tabs` | `pages` of `name`, `icon`, `isOpen`, and `block`, or `address` with `values` | Pages behind tabs, one shown. A page with an `address` is read when it is first opened, and again after a failure |
+| `columns` | `blocks`, `columnCount` | Blocks side by side, two in a row or `columnCount`, and fewer where the place is narrow |
+| `link` | `address`, `name`, `icon`, `hint`, `hasCopy` | A link. With `hasCopy` the address is shown, with the button that copies it |
+| `value` | `value`, `field` | One value alone, written as its `field` declares |
+| `list` | `items`, `isNumbered` | A list, plain or numbered. An item is a value or a block |
+| `card` | `item`, `menu`, `fields`, `values`, `pages` | One person or thing whole: a head, a row of buttons, facts and tabs, see below |
+| `day-bars` | `rows`, `groupings`, `measure`, `label` | Amounts by day as stacked bars, see below |
+| `settings` | `items` | Settings with their source and the way back, see below |
+| `steps` | `items` of `name`, `state`, `hint`, `moment` | Steps in their order. `state` is `done`, `now` or `failed`, and any other is still to do |
+| `figures` | `items` of `name`, `value`, `note`, `state` | Single numbers, large |
+| `chart` | `items` of `name`, `value`, `label` | One bar a name, from zero up, with its value beside it. It takes no value below zero |
+
+- **A value is a text, a number, `{ time }` or a block of its own.** A block stands as a value in a `record`, in a cell of a `table` and in the `detail` of a `message`, at any depth. `{ time }` is a moment in seconds since 1970. Numbers and moments are written as the language of the page writes them, and a moment in the time zone of the person.
+- **A field is declared as a form declares it**: `name`, `label`, `kind`, `options`, `value`, `hidden`. One declaration serves a record, a table and a form.
+- **A field may say more.** `shortLabel` stands in place of the `label`, which is then a hint. `addressFrom` is the name of the field that holds an address, and the value is a link to it. A `record` reads that address from its `values`. It also takes a `hint`, shown below the value, an `icon` beside the name, `isMarked` for a field that matters most, and `isExtra` for one that stands folded under "All fields".
+- A figure and a bar take a `kind` too.
+- **A block is never markup.** Whatever a service sends is shown as text.
+- A kind the library does not know shows its `text`, so an older application can still read a newer service.
+
+```js
+blockNode({ kind: "steps", title: "Deploy", items: [{ name: "Build", state: "done" }, { name: "Copy", state: "now", hint: "3 hosts" }, { name: "Check" }] }, "0", {});
+```
+
+How each kind of value is written is in [values.md](values.md).
+
+## What the application gives
+
+The library knows no command. The application makes what a person presses:
+
+| Tool | Called for | Gets |
+|---|---|---|
+| `itemNode` | An item of a `menu`, of `commands`, or of the `menu` of a `card` or a setting | The item, and its path `<block>/<item>`, `<block>/commands/<item>` or `<block>/menu/<item>`. In `settings` it is `<block>/<setting>/<item>` |
+| `menuNode` | A row of a `table` that has a `menu` | The path `<block>/<row>`, and the row |
+| `formNode` | A `form` | The block, and its path |
+| `readBlocks` | Optional. A page of `tabs` with an `address`, at its first opening | The address and the `values`. It gives a promise of the elements to show. The message of a failure is shown in their place. With no such tool the page has no tab |
+| `partAddress` | Optional. A heading of a `markdown` with `hasContents` | The key of the heading. It gives the address that opens the text there |
+| `drawings` | Optional. `{ byId, byKind }`: the application's own drawings, by the `id` of a block or by a kind | The block, its path and the tools. An `id` goes before a kind, and both before the library's own |
+
+Each may give `null`, for an answer that is there to be read alone. The entry it stands for is then left out whole: the block, its field in a `record`, its offer in a `select`, its page and tab in `tabs`, the column of menus in a `table`. `blockNode` gives `null` for a `menu`, a `form`, a `select`, `tabs` or `columns` with nothing left in it.
+
+A path names one place in the answer. A block inside another adds its place to the path of the outer one:
+
+| Inside | Path of the inner block |
+|---|---|
+| A `record` | `<block>/<field>` |
+| A `table` | `<block>/<row>/<cell>` |
+| A `message` | `<block>/detail` |
+| A `value` | `<block>/value` |
+| A `list` | `<block>/<item>` |
+| A `select` | `<block>/<option>` |
+| `tabs` | `<block>/<page>` |
+| `columns` | `<block>/<block inside>` |
+| A `card` | `<block>/facts/<field>` and `<block>/pages/<page>` |
+
+## A card
+
+```js
+blockNode({
+	kind: "card",
+	item: { icon: "info", name: "Ada", lines: ["Keeper of the hall"], state: "ready" },
+	menu: [{ name: "Write" }, { name: "Remove", isMore: true }],
+	fields: [["Room", "12"]],
+	pages: [{ name: "Lamps", block: { kind: "list", items: ["Hall", "Yard"] } }]
+}, "0", blockTools);
+```
+
+- `item` takes what `itemNode` takes, see "An item" in [controls.md](controls.md). It is a head to read, and raises no command.
+- `menu` is a list of items as in a `menu`, and stands under the head.
+- `fields` and `values` are those of a `record`, and `pages` those of `tabs`.
+- All but `item` may be left out, and take no place then.
+
+## Settings
+
+```js
+blockNode({ kind: "settings", items: [
+	{ name: "hours", label: "Hours of light", kind: "number", unit: "h", value: 8, default: 6, source: "This house", menu: [{ name: "Change" }, { name: "Reset", isReset: true }] },
+	{ name: "key", label: "Key of the gate", kind: "secret", value: true }
+] }, "0", blockTools);
+```
+
+- An item is the declaration of a field with its `value`, and may have a `source`, a `default`, a `hint` and a `menu`.
+- A value that differs from its `default` is marked, and the default stands beside it. An item of the `menu` with `isReset` is offered only there.
+- A `secret` is shown as set or not set, and has no default. Send `true` or `false`, never the secret.
+
+## Bars by day
+
+```js
+blockNode({
+	kind: "day-bars", label: "Hours of light", measure: { kind: "number", unit: "h" },
+	groupings: [{ name: "room", label: "By room", options: [{ id: "hall", name: "Hall" }, { id: "yard", name: "Yard" }] }, { name: "keeper", label: "By keeper" }],
+	rows: [{ day: "2026-05-04", room: "hall", keeper: "Ada", value: 3 }, { day: "2026-05-05", room: "yard", keeper: "Bo", value: 4 }]
+}, "0", blockTools);
+```
+
+- A row is one amount: a `day`, a `value` from zero up, and a field for each grouping. Rows of one day and one thing are added up.
+- `groupings` are the fields a person may stack by, each declared as a field. With two or more there is a switch. **Give the `options`**, so that each thing keeps its place and its colour when the numbers change.
+- `measure` declares how an amount is written, and `label` names the bars for a screen reader.
+- The legend shows the sum of all days, and the numbers of one day while the pointer is on it or the arrow keys stand on it.
+- Eight things have a colour, by their place among the `options`. With more, the seven largest are shown, the rest stand together as "Other", and a colour may pass to another thing when the numbers change.
+- The same numbers stand below as a table, folded.
+
+## Markdown
+
+Headings, paragraphs, lists one inside another, lists of tasks, quotes, code, tables and rules. Inside a line: bold, italic, struck out, code and links.
+
+- With `hasContents` a text of two headings or more has a list of them, each a way to its place. The list stands beside the text where there is room, else above it.
+- Each heading then has a key of its words: `The hall!` is `the-hall`, and a second one is `the-hall-1`. A link in the text such as `[the hall](#the-hall)` leads there. `showPart(node, key)` does it for the application, for instance after an address opened the text, and says whether there is such a heading. The text has to stand on the page by then.
+- With the tool `partAddress(key)` those ways are links to the address it gives, so a person can copy one or open it in a tab. A plain press stays on the page.
+- With `findLabel`, the name of the field for a screen reader, a find stands over the text. It marks each paragraph, item, cell, heading or code that has the words, and Enter and Shift+Enter step through them.
+- Code has the button that copies it.
+- A heading starts at the third level, because the block has its title at the second.
+- **Only a full address becomes a link**: one of `https`, `mailto` or `tel`, or of `http` at the page's own origin. Of any other address the name is shown, with the address beside it as a hint. A picture is shown by its name and never loaded. Its name is a `span.picture-name` with the address in its `title`, so an application that may fetch the picture puts it there itself.
+- HTML in the text is shown as it was written.
+
+## On a narrow plane
+
+Under 480 pixels each row of a table stands as a small card, with every value beside the name of its column. A wider table scrolls in its own place. Both need the `plane` container of `mlt261`.
+
+## A block of your own
+
+```js
+addBlockKinds({ quote: (blockData, blockPath, blockTools) => [el("blockquote", null, blockData.text)] });
+```
+
+The function gives the content of the block. The title and the commands come by themselves.

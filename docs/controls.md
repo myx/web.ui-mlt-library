@@ -1,0 +1,238 @@
+# Controls
+
+The elements that show things: items, links, lists, trees, searches, conversations, outputs, panels, steps and frames. Back to [README.md](../README.md).
+
+Audience: developers who build an application with MLT.
+
+Buttons and menus are in [commands.md](commands.md), fields in [fields.md](fields.md), and the blocks of an answer in [blocks.md](blocks.md).
+
+| Control | For |
+|---|---|
+| `itemNode` | One thing, the same wherever it is met |
+| `linkNode`, `copyNode` | An address, and a text to copy |
+| `syncList` | A list that follows its data |
+| `TreeList` | Things inside one another |
+| `FindBox` | A search in several kinds of things |
+| `TalkView` | A conversation |
+| `OutputView` | The lines a task writes |
+| `stepNode` | A step with its state |
+| `frameNode` | The page of another address |
+
+## An item
+
+`itemNode({ icon, name, lines, state, count, progress, command, argument, group, isPressed })` draws an item. With a `command` it is a button of a list, `button.tile`. Without one it is a `pane-block`, to be read at the head of a menu or in a box. What stands inside is the same in both, so a thing looks the same wherever it is met.
+
+- `name` and each of `lines` is a text, an element or a list of these. An empty line is left out.
+- Its layout comes with `mlt.css`, and that of `index-list`, the list of tiles, too.
+- `state` is written by the stylesheet of the language, from `data-state`. One that the language has no words for stands by its own name. `count` is a number or an element.
+- `progress` is `{ done, total }`, shown as a bar with its numbers under the lines. With no `total` the end is not known.
+- `openEntries({ argument, isOpenable, address })` gives the entries that open the item. The application answers their commands, and each gets the `argument`.
+  - `open` shows the item inside the application. It is there where the application has a view for it, `isOpenable`, and never leads the page away.
+  - `open-tab` opens the item at its own site. It is there for an address of the web, and for `address: true`, an address that the service makes on request.
+  - `open-address` shows the address in a box. It is there only for an address that no tab opens, such as `mailto:`, so a menu never has both. The application opens the tab for `open-tab`. The `addressCommands` of MPA does it, and shows the box `link-blocked` where the browser blocks the tab.
+
+```js
+itemNode({ icon: "lamp", name: "Hall", lines: ["Ground floor"], state: "lit", count: 2, command: "pick", argument: "hall", isPressed: true });
+```
+
+## A problem
+
+`problemNode({ level, name, cause, next, moment, command, argument }, ...actNodes)` is a row that says what is wrong, why, and what to do next, without being opened.
+
+```js
+listNode.append(problemNode({ level: "error", name: "The hall is dark", cause: "The fuse is out", next: "Put in a new fuse", moment: "2026-05-04T09:30:00Z", command: "open", argument: "p1" },
+	buttonNode("retry", "retry", { argument: "p1" })));
+```
+
+- `level` is `error`, `warn` or `info`. Any other is shown as `warn`. The language file has its word for a screen reader.
+- `cause`, `next` and `moment` may be left out, and take no place then.
+- With a `command` a press anywhere on the row raises it. The `actNodes`, the buttons of the next act, keep their own press.
+
+## A link, and a text to copy
+
+`linkNode(address, ...content)` is the one link. An address of `https`, or of `http` at the page's own origin, opens in a tab beside the page. A mail address and a phone number go to their application. Any other address is shown as a text, with the address on hover.
+
+`copyNode(text)` is a text with a small button that copies it, and an address in it is that link. A click on the link opens the tab. Where the browser blocks the tab, the address is copied and a line says so. A click with a key held is left to the browser. The element is `value-copy`, with the class `copied`, `blocked` or `refused`, and the words stand in the stylesheet of the language.
+
+## A list that follows its data
+
+```js
+model.addEventListener("change", () => syncList(document.querySelector("index-list"), model.all("sessions"), {
+	build: (record) => el("button", null, record.name),
+	update: (rowNode, record) => setText(rowNode, record.name)
+}));
+```
+
+- `syncList` draws a row only where it is new or its stamp changed. Every other row keeps its element, with its focus, its scroll and its typed text.
+- Give `update` where a row holds a field or scrolls. Without it, a changed row is built again: the focus returns to the same place in it, and a typed text is lost.
+- A child that `syncList` did not make stays where it is.
+- Two items with one key are an error, because one of them would vanish.
+- A row that changes its place keeps its scroll where the browser has `moveBefore`. Elsewhere the focus and the selection return, and the scroll of that row starts again.
+- `key(item)` names a row, and is `item.id` where it is left out. `stamp(item)` is what a row is drawn from, and is the item itself where it is left out. So a changed item is a new object, as the `Model` of MPA gives it.
+
+## Sections that fold
+
+```js
+const closedIds = new Set(["later"]);
+const sectionList = new SectionList(document.querySelector("section-list"), { closedIds, build: ({ id, name, progress }) => itemNode({ icon: "to-do", name, progress, command: "open", argument: id }) });
+sectionList.show([
+	{ id: "now", name: "This week", count: 2, progress: { done: 1, total: 2 }, items: [{ id: "a", name: "Lamps", progress: { done: 3, total: 4 } }] },
+	{ id: "later", name: "Later", items: [] }
+]);
+```
+
+- A section has an `id`, a `name`, its `items`, and may have a `count` and a `progress`. `build(item)` gives the element of a row, as in `syncList`.
+- `closedIds` is the Set of the closed sections. The list changes it as the person folds, and the application keeps it.
+- The rows of a closed section are drawn when it opens.
+- A section that comes anew stays open or closed as the person left it.
+
+## A tree
+
+```js
+const folderTree = new TreeList(document.querySelector("tree-list"), { label: "Folders", openIds, readEntries: (entry) => readFolder(entry.id) });
+folderTree.show(folders);
+```
+
+`TreeList` shows things that stand inside one another. An entry is an item as `itemNode` takes it, with an `id` that is its own in the whole tree. One that holds others has them in `entries`, or `hasEntries: true` where they are still to be read.
+
+- A press on an entry raises its `command`, and its arrow folds and opens it. An entry with no command opens by a press anywhere on it.
+- `readEntries(entry)` gives a promise of what stands inside. It is asked at each opening, so what is folded is fresh when it opens again. A failure stands in the tree by its message, and a press on it reads again.
+- `openIds` is the set of what is open. Give one of your own to keep it, for instance between two visits.
+- `show(entries, { isAllOpen: true })` opens all that is at hand, as for the finds of a search. What the person had opened comes back with the next `show` without it.
+- `show` changes only the rows that changed, as `syncList` does. An entry that did not change is the same object.
+- The keys are those of a tree on a desktop: the arrows go, open and fold, and `Home`, `End`, `Enter` and Space do what they say. Tab comes to one row.
+
+## A search
+
+```html
+<search-field data-i="search"><input type="search"></search-field>
+<index-list></index-list>
+```
+
+```js
+const houseFind = new FindBox(document.querySelector("search-field"), document.querySelector("index-list"), {
+	label: "Find in the house",
+	groups: [
+		{ id: "rooms", label: "Rooms", icon: "room", find: (text) => roomsWith(text) },
+		{ id: "papers", label: "Papers", icon: "paper", isRemote: true, find: (text) => askPapers(text) }
+	]
+});
+```
+
+`FindBox` finds in several kinds of things at once, and shows what it found under a head for each kind. A find is an item as `itemNode` takes it, with an `id` that is its own in its kind.
+
+- A kind at hand is looked through at each letter. One with `isRemote` is asked from three letters on, once the typing has rested. It answers by a promise of the finds, or of `{ rows, hasMore }`. An answer to words that have changed since is dropped.
+- `findMore(text, finds)` of such a kind is a second round, for instance with other words for the same thing. It starts once the first answer is shown, and gives a promise of more finds, or of an empty list. They come below the first ones, each `id` once. The search has ended for the person by then, so nothing waits on this round, and a failure of it is not said.
+- A kind that did not answer says why, and is asked again by a press. The others stand.
+- A press on a head shows that kind alone, and a second press shows all.
+- `find(text)` searches for words that the application gives. `refresh()` looks again through what is at hand, after a change of it, and asks no service. `refresh({ isAskedAnew: true })` takes away what a service found and asks it again for the same words, as when the person takes another role.
+- `onText(text)` hears each change of the words, for instance to keep them.
+- The list is hidden while there are no words. The arrows go from the field through the finds and back.
+- A head with no `label` takes its words from the language file, by the class `find-<id>`.
+
+## A conversation
+
+```js
+const roomTalk = new TalkView(document.querySelector("talk-view"), { label: "Kitchen", onSend: (text) => sendText(text) });
+roomTalk.show(messages);
+```
+
+`TalkView` shows what was said, the oldest first, with a line to write in. A message is `{ id, writer, moment, state, text, isOwn }`, and one that did not change is the same object, as with `syncList`.
+
+- It stays at its end while a person is there. One who reads further up stays at the same message, also when older ones come before it, and the button `newest` says how many are new.
+- `onSend(text)` gives a promise. The text stays in the line until it is sent, and a failure is said below it. What was typed meanwhile is not lost. Without `onSend` there is no line.
+- `Enter` sends, and with Shift it makes a new line. On a phone `Enter` makes a new line, because its keyboard has no other key for that.
+- The application shows a text of its own right away by a message with a `state`, and gives the same message without it once the service has it. The words of a state stand in the language file, as for an item.
+- A message of more than 1200 letters or 16 lines shows its beginning, with the button `show-more`. Once opened it stays open.
+- `onType(text)` hears each change of the line, and an empty text once it is sent. `typedText` is what stands in the line at the start. With these two an application keeps a half-typed text while the person is elsewhere, and knows that there is one before it closes.
+- `drawText(message)` draws a text in another way, as with `markdownNodes`, see [blocks.md](blocks.md).
+
+## An output
+
+```js
+const buildOutput = new OutputView(document.querySelector("output-view"), { label: "Build", findLabel: "Find in the output" });
+buildOutput.show(lines, firstNumber);
+```
+
+`OutputView` shows the lines that a task writes, as texts in their order. Each call gives all lines that are kept, and only what is new is drawn. The last line may have grown since.
+
+- It follows its end and stays where a person reads, as a conversation does, with the same button `newest`.
+- `firstNumber` is the number of the first line given, and 0 when left out. An application that keeps only the last lines counts it up, and the list says that older lines are not kept.
+- An output that takes the place of another one is told from it by a gap in the numbers, or by a number that goes back. For one that starts at the same number make a new `output-view`.
+- With a `findLabel` a search stands above the lines. It marks each line that holds the words, in any case, and says how many there are. `Enter` goes to the next one, and with Shift to the one before.
+
+### A task that runs
+
+```js
+const buildOutput = new OutputView(outputNode, { label: "Build", findLabel: "Find in the output", buttons: [buttonNode("stop", "stop", { argument: "b1", look: "command" })] });
+buildOutput.isRunning = true;
+```
+
+`buttons` stand in the bar over the lines while `isRunning` is true, and go when the application sets it to false. The application answers their commands.
+
+## The ways of a sign-in
+
+```js
+showWays(document.querySelector("view-commands"), [
+	{ id: "key", name: "Key of this browser" },
+	{ id: "house", name: "The house", icon: "house", state: "waiting" }
+], { command: "sign-in" });
+```
+
+- A press raises the `command` with the ID of the way as its argument. `sign-in` where nothing is said.
+- `state` is `waiting` while a way is being opened, `unready` while it cannot be used yet, and `refused` with a `reason`. A refused way can be pressed again. With no state it is ready.
+- Call it again with the new list as a state changes. The focus stays.
+- The picture is `icon`, or the `key`. Each button has the class `button-way-<id>`, so a stylesheet of the application gives one its own mark.
+- What a way does is no matter of MLT. In MPA `signInSteps` takes the command.
+
+## Panels and their board
+
+A panel says one thing at a glance, and leads to the rest.
+
+```js
+const panelBoard = new PanelBoard(document.querySelector("panel-board"), {
+	arrangement: keptValues.get("dashboard"),
+	onArrange: (arrangement) => keptValues.set("dashboard", arrangement),
+	drawContent: ({ id, block }) => block && blockNode(block, id, {})
+});
+panelBoard.show([
+	{ id: "lamps", title: "Lamps", moment: "2026-05-04T09:30:00Z", command: "open", argument: "lamps", block: { kind: "figures", items: [{ name: "On", value: 12 }] } },
+	{ id: "doors", title: "Doors", state: "failed", reason: "The gate does not answer" }
+]);
+arrangeButton.addEventListener("click", () => { panelBoard.isArranging = !panelBoard.isArranging; });
+```
+
+| Field of a panel | Meaning |
+|---|---|
+| `id`, `title` | Its ID on the board, and its name |
+| `moment` | When its content was read. The panel shows how long ago |
+| `state`, `reason` | `loading`, `old`, `failed` or `empty`, and why. With none the content is read and current. What was read before may stay under each of them |
+| `command`, `argument` | What a press anywhere on the panel raises. A link or a button inside it keeps its own press |
+
+- `arrangement` is `{ order, hidden }`, two lists of IDs. `onArrange` gets it anew after each change. The application keeps it, for instance in the `KeptValues` of MPA.
+- **A panel that the person has not placed yet comes last**, so a new one is seen. One that is not there today keeps its place.
+- While `isArranging` is true, each panel has buttons to move it and to hide it, and the hidden ones are shown to be brought back.
+- A panel is drawn anew where its record is another object, as a row of `syncList`.
+- `panelNode(panel, ...content)` makes one panel with no board.
+
+## Steps
+
+```js
+syncList(document.querySelector("ol.steps"), steps, { build: stepNode });
+```
+
+`stepNode` gives one step of an `ol` with the class `steps`. A step is `{ id, name, state, hint, moment }`. Its `state` is `done`, `now` or `failed`, and any other is still to do. A picture shows it, and a screen reader hears its word from the language file. The block `steps` draws a whole list by it, see [blocks.md](blocks.md).
+
+## A page in a frame
+
+`frameNode(address, title)` shows the page of another address inside the application. It fills its place, and a picture stands there until the page has come. An address that `el` refuses loads nothing. Put it into a screen with `isKept`, and it does not load again when a person returns, see "Windows" in [page.md](page.md).
+
+## Small elements
+
+These are markup alone, drawn by the stylesheets:
+
+| Markup | What it is |
+|---|---|
+| `<search-field data-i="search"><input type="search"></search-field>` | A search field with its picture, for the head of a screen |
+| `<or-line><b></b></or-line>` | A broken line with the word "or", between two ways |
+| `<button class="provider" aria-disabled="true">` in `view-commands` | The button of a sign-in provider. It is grey while `aria-disabled` says that its script is not there yet |

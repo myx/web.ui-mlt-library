@@ -1,0 +1,55 @@
+# Values
+
+How a value is written for a person, by the kind of its field. Back to [README.md](../README.md).
+
+Audience: developers who build an application with MLT.
+
+```js
+import { valueNode } from "./mlt261/index.js";
+
+valueNode(1250, { kind: "number", unit: "kg" });
+valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
+```
+
+`valueNode(value, fieldData)` gives a text or an element. Views, tables, single values and fields that nobody types are written by it. `fieldData` is the declaration of a field, see [fields.md](fields.md).
+
+| Kind of the field | Value | Written as |
+|---|---|---|
+| `number` | A number | As the language of the page writes it, with the `digits` and the `unit` of the field |
+| `day`, `clock` | `YYYY-MM-DD`, `HH:MM` | A date or a time alone, as the language of the page writes it. No time zone shifts it |
+| `week` | A list of `{ day, from, to }` | Seven days, each with a bar from midnight to midnight and its hours |
+| `flag` as `{ until }` | A moment | The box and the moment. Once it is over the box is empty |
+| `secret` | Anything | "Set" or "Not set", by the stylesheet of the language. The value itself is never written |
+| `month` | `YYYY-MM` | The name of the month and the year |
+| `span` | `{ from, to }` | Both ends by the kind `of`, with a dash between. An end that is not there is left out |
+| `money` | `{ amount, currency }` | The amount with its currency, as the language of the page writes it |
+| `percent` | A number, 12.5 for 12.5% | With its sign, as the language of the page writes it |
+| `text` with a `format` | A text | In its groups, see "A text in groups" in [fields.md](fields.md) |
+| `moment` | `{ time }` or a number, in seconds since 1970, or a text in UTC | Date and time where the person is |
+| `flag` | `true` or `false` | A box, checked or not, that cannot be changed. With `isOpen`, `null` is the words "Not answered" |
+| `mail`, `phone` | A text | A link that writes to it or calls it |
+| `map` | A record of texts | The names with their values |
+| `choice`, `record` | The `id` of an option | Its name, or the `id` where no option has it |
+| `several`, `list` | A list | The names or values, with commas |
+| `link` | An address, or `{ address, name, icon }` | A link, for `https`, `mailto`, `tel`, and `http` at the page's own origin |
+| `code` | A text | Code, with the `language` of the field as `data-language` |
+| `person`, `team` | An `id`, or `{ id, name }` | The name, in a `value-name` with `data-icon` `person` or `group`. The name is that of the option of the field, else the `name` of the value, else the text of the value |
+| `icon` | The name of an icon | A `value-icon` with `data-icon`, and the name as its `title` and its accessible name. An option of the field gives its own `icon` and `name` |
+| `image` | `{ address, text }`, or an address | An `img` with the `text` as `alt`, loaded late, with no referrer, never wider than its place. Only an `https:`, a `blob:` or a `data:image/` address that is not SVG is loaded. Any other is written as the `text`, or else as the address, and nothing is loaded |
+| `bytes` | A number of bytes | In the unit that fits, a thousand to each step |
+| `period` | A number of seconds | In the greatest unit that fits and the one after it |
+| `elapsed` | A moment, as of `moment` | How long ago it was, or "in" how long it comes, as a `period` that counts on by itself. The moment stands in its hint |
+| `state` | The name of a state | The mark of an item's state, with its words from the stylesheet of the language |
+| `password` | A text | Six dots, whatever it is |
+| `progress` | `{ done, total }`, or `{ done }` where the end is not known | A bar with its numbers |
+| `rows` | A list of records | In a block, a table by the `fields` of the field. `valueNode` draws none |
+
+Any other kind is a plain text, and so is a value that is not what its kind takes. Only `flag` and `icon` draw their element for any value. `null` is written as nothing, but for an open `flag`.
+
+| Call | Gives |
+|---|---|
+| `momentNode(moment)` | A moment in the time of the browser, with the original on hover |
+| `momentDate(moment)` | The `Date` of a moment |
+| `textNodes(text)` | The text, with each full timestamp in it as such a moment |
+| `linkNode(address, ...content)` | See [controls.md](controls.md) |
+| `optionId(option)`, `optionName(option)` | The ID and the name of an option, which is a text or a record |

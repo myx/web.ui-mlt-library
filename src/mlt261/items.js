@@ -1,18 +1,31 @@
-// An item as it is shown and opened, the same everywhere. See README, "One item, one box".
+// An item as it is shown and opened, the same everywhere. See docs/controls.md, "An item".
 
 import { el } from "./markup.js";
-import { momentNode } from "./values.js";
+import { momentNode, valueNode } from "./values.js";
 
 /** The picture of each state of a step. A state that is not here is still to do. */
 const STEP_ICONS = { done: "check", now: "run", failed: "warn" };
 
+/** The picture of each level of a problem. */
+const LEVEL_ICONS = { error: "close", warn: "warn", info: "info" };
+
 /** The one box of an item. With a `command` it is a button of a list, else it stands in a menu or in a box, to be read. */
-export function itemNode({ icon: iconName, name: shownName, lines: shownLines = [], state: stateName, count: shownCount, command: commandName, argument: commandArgument, group: groupName, isPressed }) {
+export function itemNode({ icon: iconName, name: shownName, lines: shownLines = [], state: stateName, count: shownCount, progress: shownProgress, command: commandName, argument: commandArgument, group: groupName, isPressed }) {
 	return el(commandName ? "button" : "pane-block", commandName
 		? { type: "button", class: "tile", "data-i": iconName, "data-arg": commandArgument, "data-group": groupName, "mlt-click": commandName, "aria-pressed": isPressed === undefined ? null : String(isPressed) }
 		: { "data-i": iconName },
-		el("b", null, shownName), shownLines.filter(Boolean).map((shownLine) => el("span", null, shownLine)),
+		el("b", null, shownName), shownLines.filter(Boolean).map((shownLine) => el("span", null, shownLine)), shownProgress && el("span", null, valueNode(shownProgress, { kind: "progress" })),
 		stateName ? el("i", { class: "state", "data-state": stateName }) : null, shownCount ? el("i", { class: "count" }, shownCount) : null);
+}
+
+/** One row of a list of problems, with its cause and what to do next. With a `command` a press anywhere on it opens it, but for the buttons of `actNodes`. */
+export function problemNode({ name: shownName, level: givenLevel, cause: causeText, next: nextText, moment: problemMoment, command: commandName, argument: commandArgument }, ...actNodes) {
+	const problemLevel = Object.hasOwn(LEVEL_ICONS, givenLevel) ? givenLevel : "warn", nameNode = el("b", null, shownName);
+	return el("problem-row", { "data-level": problemLevel, "data-i": LEVEL_ICONS[problemLevel] },
+		el("problem-level", { class: `level-${problemLevel}` }),
+		commandName ? el("button", { type: "button", "mlt-click": commandName, "data-arg": commandArgument }, nameNode) : nameNode,
+		problemMoment && momentNode(problemMoment), causeText && el("problem-cause", null, causeText), nextText && el("problem-next", null, nextText),
+		actNodes.length > 0 && el("problem-acts", null, ...actNodes));
 }
 
 /** One step of `ol.steps`: `{ name, state, hint, moment }`. */

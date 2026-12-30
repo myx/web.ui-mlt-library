@@ -1,4 +1,4 @@
-// A list on screen that follows a list of items, and touches only the rows that changed. See README.
+// A list on screen that follows a list of items, and touches only the rows that changed. See docs/controls.md, "A list that follows its data".
 
 import { moveNode } from "./motion.js";
 

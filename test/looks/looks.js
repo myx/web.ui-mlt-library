@@ -1,6 +1,8 @@
 // Draws a sample of every decoration, by the rows of the table in the epic of the library, for a person who compares a style by eye.
 
-import { FindBox, MenuStack, stepNode, TalkView, TreeList, buttonNode, el, itemNode } from "../../src/mlt261/index.js";
+import { blockNode } from "../../src/mlt261-blocks/index.js";
+import { Form } from "../../src/mlt261-forms/index.js";
+import { FindBox, MenuStack, OutputView, PanelBoard, problemNode, SectionList, stepNode, TalkView, TreeList, buttonNode, el, itemNode, showWays, valueNode } from "../../src/mlt261/index.js";
 
 const headNode = (titleText) => el("screen-head", null, el("header-logo"), el("header-body", null, titleText), el("header-side", null, buttonNode("refresh"), buttonNode("menu")));
 const screenNode = (screenClass, ...bodyNodes) => el("screen", { class: screenClass }, headNode(screenClass || "Lamps"), el("screen-body", null, bodyNodes));
@@ -36,6 +38,18 @@ const SAMPLES = [
 	}],
 	["Steps, and states with and without words", () => screenNode("", el("ol", { class: "steps" }, [{ name: "Read the plan", state: "done", moment: "2026-12-29T10:00:00Z" }, { name: "Write the files", state: "now", hint: "Two are left" }, { name: "Check them", state: "failed", hint: "No answer" }, { name: "Send them" }].map(stepNode)),
 		el("p", null, ["running", "waiting", "failed", "idle"].map((stateName) => el("i", { class: "state", "data-state": stateName }))))],
+	["A long text with its contents", () => screenNode("", blockNode({ kind: "markdown", hasContents: true, findLabel: "Find in the text", text: "# House\n\nTwo floors. See [the yard](#yard).\n\n```\nlamp on hall\nlamp off yard\n```\n\n## The hall\n\nOne lamp.\n\n### Lamps\n\nBoth are on.\n\n## Yard\n\nDark." }, "text", {}))],
+	["Output that grows, searched", () => {
+		const outputNode = el("output-view");
+		const buildOutput = new OutputView(outputNode, { label: "Build", findLabel: "Find in the output", buttons: [buttonNode("stop", "stop", { look: "command" })] });
+		buildOutput.isRunning = true;
+		buildOutput.show(Array.from({ length: 30 }, (emptySlot, lineIndex) => `Step ${lineIndex + 8} of 37 ${lineIndex % 9 === 5 ? "failed" : "is done"}`), 8);
+		const findNode = outputNode.querySelector("input");
+		findNode.value = "failed";
+		findNode.dispatchEvent(new InputEvent("input"));
+		findNode.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+		return screenNode("", outputNode);
+	}],
 	["What was said, and a line to write in", () => {
 		const talkNode = el("talk-view");
 		new TalkView(talkNode, { label: "House", onSend: () => Promise.reject(new Error("No connection")) }).show([{ id: 1, writer: "Ann", moment: "2026-12-29T10:00:00Z", text: "Is the lamp of the hall on?" }, { id: 2, writer: "Bob", moment: "2026-12-29T10:01:00Z", text: "It is. I left it on for the guests, who come late.", isOwn: true }]);
@@ -47,6 +61,53 @@ const SAMPLES = [
 	["The search field in a head", () => el("screen", null, el("screen-head", null, el("header-body", null, el("search-field", { "data-i": "search" }, el("input", { type: "search", value: "hall" })))), el("screen-body"))],
 	["The head of a list, and the strip of lists", () => screenNode("", el("index-menu", null, buttonNode("show-more", null, { isPressed: true }), buttonNode("open")), el("index-header", null, "In the house"), el("index-list", null, tileNode("Hall")))],
 	["A thin bar that scrolls", () => screenNode("", el("div", { class: "-ui-scrollable", style: { "block-size": "9rem" } }, Array.from({ length: 20 }, (emptySlot, lineIndex) => el("p", null, `Line ${lineIndex + 1}`))))],
+	["Fields that are typed in groups and in parts", () => {
+		const typedForm = new Form({ id: "typed", fields: [
+			{ name: "licence", kind: "text", label: "Licence", value: "AB12CD34", format: { groups: [4], separator: "-", isUpper: true } }, { name: "code", kind: "passcode", label: "Code" },
+			{ name: "stay", kind: "span", label: "Stay", value: { from: "2026-05-04", to: "2026-05-02" } }, { name: "since", kind: "month", label: "Since", value: "2026-05" },
+			{ name: "wait", kind: "period", isTyped: true, label: "Wait", value: 5400 }, { name: "price", kind: "money", label: "Price", currencies: ["NZD", "EUR"], value: { amount: 12.5, currency: "EUR" } },
+			{ name: "part", kind: "percent", label: "Part", value: 12.5 }, { name: "network", kind: "network", label: "Network", value: "192.0.2.0/24" }] }, { send: async () => {} });
+		typedForm.submit("confirm");
+		return screenNode("", typedForm.node);
+	}],
+	["The ways of a sign-in, in each state", () => {
+		const waysNode = document.createElement("view-commands");
+		showWays(waysNode, [{ id: "key", name: "Key of this browser" }, { id: "house", name: "The house", state: "waiting" }, { id: "street", name: "The street", state: "unready" }, { id: "town", name: "The town", state: "refused", reason: "It did not answer" }]);
+		return screenNode("", waysNode);
+	}],
+	["Bars by day, stacked by a second choice", () => screenNode("", blockNode({ kind: "day-bars", label: "Hours of light", measure: { kind: "number", unit: "h" },
+		groupings: [{ name: "room", label: "By room" }, { name: "keeper", label: "By keeper" }],
+		rows: Array.from({ length: 84 }, (emptySlot, rowIndex) => ({ day: `2026-05-${String(1 + Math.floor(rowIndex / 4)).padStart(2, "0")}`, room: ["Hall", "Yard", "Roof", "Gate"][rowIndex % 4], keeper: ["Ada", "Bo", "Cy"][rowIndex % 3], value: rowIndex % 28 > 23 ? 0 : 1 + rowIndex * 7 % 5 })) }, "bars", {}))],
+	["A week to read and to set, and a flag with its end", () => {
+		const weekHours = [1, 2, 3, 4, 5].map((dayNumber) => ({ day: dayNumber, from: "08:00", to: "17:30" })).concat({ day: 6, from: "22:00", to: "06:00" });
+		return screenNode("", valueNode(weekHours, { kind: "week" }), new Form({ id: "week", fields: [{ name: "isQuiet", kind: "flag", hasEnd: true, label: "Quiet", value: { until: "2100-01-01T10:00:00.000Z" } }, { name: "hours", kind: "week", label: "Hours", value: weekHours.slice(0, 2) }] }, { send: async () => {} }).node);
+	}],
+	["Settings with their source, and one that was changed", () => screenNode("", blockNode({ kind: "settings", items: [
+		{ name: "hours", label: "Hours of light", kind: "number", unit: "h", value: 8, default: 6, source: "This house", hint: "In winter more", menu: [{ name: "reset", isReset: true }] },
+		{ name: "way", label: "Way", value: "By day", default: "By day", source: "The street", menu: [{ name: "reset", isReset: true }] }, { name: "key", label: "Key of the gate", kind: "secret", value: true }, { name: "word", label: "Word of the gate", kind: "secret", value: false }
+	] }, "settings", { itemNode: ({ name }) => buttonNode(name, null, { look: "command" }) }))],
+	["The card of one person, with facts and lists", () => screenNode("", blockNode({ kind: "card", item: { icon: "info", name: "Ada", lines: ["Keeper of the hall"], state: "ready" }, menu: [{ name: "add" }, { name: "remove" }],
+		fields: [["Room", "12"], ["Since", { time: 1767000000 }]], pages: [{ name: "Lamps", block: { kind: "list", items: ["Hall", "Yard"] } }, { name: "Notes", block: { kind: "text", text: "None" } }] }, "card", { itemNode: ({ name }) => buttonNode(name, null, { look: "command" }) }))],
+	["Sections that fold, with what is done of the total", () => {
+		const listNode = el("section-list");
+		new SectionList(listNode, { closedIds: new Set(["later"]), build: ({ name, progress }) => itemNode({ icon: "to-do", name, progress, command: "open" }) }).show([
+			{ id: "now", name: "This week", count: 2, progress: { done: 1, total: 2 }, items: [{ id: "a", name: "Lamps of the hall", progress: { done: 3, total: 4 } }, { id: "b", name: "The gate", progress: { done: 0, total: 6 } }] },
+			{ id: "later", name: "Later", count: 5, progress: { done: 0, total: 5 }, items: [] }]);
+		return screenNode("", listNode);
+	}],
+	["Problems, each with its cause and the next act", () => screenNode("", el("index-list", null,
+		problemNode({ level: "error", name: "The hall is dark", cause: "The fuse is out since the morning", next: "Put in a new fuse", moment: "2026-12-29T10:00:00Z", command: "open" }, buttonNode("retry", "retry", { look: "command" })),
+		problemNode({ level: "warn", name: "The gate answers late", cause: "Its battery is low" }), problemNode({ level: "info", name: "New lamps are there" })))],
+	["Panels of a board, arranged by a person", () => {
+		const boardNode = el("panel-board"), panelBoard = new PanelBoard(boardNode, { arrangement: { hidden: ["gate"] }, drawContent: ({ block: blockData }) => blockData && blockNode(blockData, "panel", {}) });
+		panelBoard.show([
+			{ id: "lamps", title: "Lamps", moment: new Date(Date.now() - 240000).toISOString(), command: "open", block: { kind: "figures", items: [{ name: "On", value: 12 }, { name: "Off", value: 3 }] } },
+			{ id: "power", title: "Power by room", state: "old", reason: "Read again at night", moment: new Date(Date.now() - 90000000).toISOString(), block: { kind: "chart", items: [{ name: "Hall", value: 4 }, { name: "Yard", value: 9 }] } },
+			{ id: "doors", title: "Doors", state: "failed", reason: "The gate does not answer" }, { id: "heat", title: "Heat", state: "loading" }, { id: "mail", title: "Mail", state: "empty" }, { id: "gate", title: "Gate" }
+		]);
+		panelBoard.isArranging = true;
+		return screenNode("", boardNode);
+	}],
 	["Before the script runs", () => stateNode("loading", "connect")],
 	["Connecting", () => stateNode("connecting", "connect")],
 	["Offline", () => stateNode("offline", "offline")],

@@ -1,4 +1,4 @@
-// The published entry point. See README.
+// The published entry point. See docs/blocks.md.
 
-export { blockNode, addBlockKinds, BLOCK_KINDS } from "./block-kinds.js";
+export { blockNode, addBlockKinds, showPart, BLOCK_KINDS } from "./block-kinds.js";
 export { markdownNodes } from "./markdown.js";

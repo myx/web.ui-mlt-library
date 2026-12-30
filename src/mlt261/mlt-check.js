@@ -1,4 +1,4 @@
-/* Tells a person whose browser is too old, before any module loads. A plain script after the plane, in words that every browser reads. See README, "Browser floor". */
+/* Tells a person whose browser is too old, before any module loads. A plain script after the plane, in words that every browser reads. See docs/page.md, "Browser floor". */
 (function () {
 	var cssSupport = window.CSS && CSS.supports ? CSS : null;
 	if (cssSupport && Object.hasOwn && window.CSSLayerBlockRule && window.CSSContainerRule && "noModule" in document.createElement("script")

@@ -1,4 +1,4 @@
-// Two authoring paths, deliberately different: `html` for static chrome, el/text for data. See README.
+// Two authoring paths, deliberately different: `html` for static chrome, el/text for data. See docs/page.md, "Build elements".
 
 const PARSED_TEMPLATES = new WeakMap();
 

@@ -1,4 +1,4 @@
-// The page of another address inside this one. See README, "A page in a frame".
+// The page of another address inside this one. See docs/controls.md, "A page in a frame".
 
 import { el } from "./markup.js";
 

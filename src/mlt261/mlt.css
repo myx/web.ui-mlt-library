@@ -272,6 +272,8 @@
 	:is([data-i="add"], [data-icon="add"])::before { mask-image: url(i/add.svg); }
 	:is([data-i="back"], [data-icon="back"])::before { mask-image: url(i/back.svg); }
 	:is([data-i="newest"], [data-icon="newest"])::before { mask-image: url(i/newest.svg); }
+	:is([data-i="next"], [data-icon="next"])::before { mask-image: url(i/next.svg); }
+	:is([data-i="stop"], [data-icon="stop"])::before { mask-image: url(i/stop.svg); }
 	:is([data-i="run"], [data-icon="run"])::before { mask-image: url(i/run.svg); }
 	:is([data-i="to-do"], [data-icon="to-do"])::before { mask-image: url(i/to-do.svg); }
 	:is([data-i="send"], [data-icon="send"])::before { mask-image: url(i/send.svg); }
@@ -574,8 +576,309 @@
 		display: none;
 	}
 
+	/* An output: its lines scroll, and the search stays above them. */
+	output-list {
+		position: relative;
+		flex: 1;
+		min-block-size: 0;
+		padding: .6em;
+		overflow: hidden auto;
+		overflow-anchor: none;
+		overscroll-behavior: contain;
+		font: .85em/1.5 ui-monospace, Menlo, monospace;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		-webkit-user-select: text;
+		user-select: text;
+	}
+
+	output-line {
+		display: block;
+		min-block-size: 1.5em;
+	}
+
+	output-list.cut::before {
+		display: block;
+		opacity: .7;
+	}
+
+	output-bar {
+		display: flex;
+		flex: none;
+		gap: var(--lt-gap);
+		align-items: center;
+		margin-block-end: .4em;
+		padding-inline-end: var(--lt-gap);
+	}
+
+	output-bar > button {
+		display: flex;
+		flex: none;
+		gap: .4em;
+		align-items: center;
+		margin-inline-start: auto;
+	}
+
+	output-bar:has(~ output-list:not([aria-busy])) > button {
+		display: none;
+	}
+
+	/* Two lines at least: what is wrong, and why. */
+	problem-row {
+		position: relative;
+		display: grid;
+		grid-template-columns: 1.5em minmax(0, 1fr) auto;
+		gap: .15em var(--lt-gap);
+		align-items: start;
+		padding: var(--lt-gap);
+		border-radius: .6em;
+	}
+
+	problem-row::before {
+		grid-area: 1 / 1;
+		inline-size: 1.4em;
+		block-size: 1.4em;
+	}
+
+	problem-row > :is(b, button, problem-cause, problem-next, problem-acts) {
+		grid-column: 2 / -1;
+		overflow-wrap: anywhere;
+	}
+
+	problem-row > :is(b, button) {
+		grid-area: 1 / 2;
+	}
+
+	problem-row > time {
+		grid-area: 1 / 3;
+		font-size: .85em;
+	}
+
+	problem-acts {
+		z-index: 1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--lt-gap);
+		justify-self: start;
+	}
+
+	problem-acts > button {
+		display: flex;
+		gap: .4em;
+		align-items: center;
+	}
+
+	value-week, form-week {
+		display: grid;
+		gap: calc(var(--lt-gap) / 2);
+	}
+
+	value-week > week-day {
+		display: grid;
+		grid-template-columns: 7em minmax(6em, 1fr) minmax(0, 10em);
+		gap: var(--lt-gap);
+		align-items: center;
+	}
+
+	week-day > b {
+		overflow-wrap: anywhere;
+	}
+
+	/* a day from midnight to midnight, with a mark at each quarter */
+	week-bar {
+		position: relative;
+		block-size: 1em;
+		overflow: hidden;
+		border-radius: .3em;
+		background-image: linear-gradient(to right, transparent calc(100% - 1px), currentColor 0);
+		background-size: 25% 100%;
+	}
+
+	week-bar > i {
+		position: absolute;
+		inset-block: 0;
+		forced-color-adjust: none;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	week-hours {
+		display: grid;
+		font-size: .85em;
+	}
+
+	@container plane (max-width: 479px) {
+		value-week > week-day {
+			grid-template-columns: 7em minmax(0, 1fr);
+		}
+
+		value-week > week-day > week-bar {
+			grid-area: 2 / 1 / auto / -1;
+		}
+	}
+
+	value-flag {
+		display: inline-flex;
+		gap: .5em;
+		align-items: center;
+	}
+
+	progress-line {
+		display: flex;
+		gap: .6em;
+		align-items: center;
+	}
+
+	progress-bar {
+		flex: 1;
+		min-inline-size: 3em;
+		block-size: .5em;
+		overflow: hidden;
+		border-radius: 1em;
+	}
+
+	progress-bar > i {
+		display: block;
+		block-size: 100%;
+	}
+
+	section-list {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--lt-gap);
+	}
+
+	section-list > details > summary {
+		display: flex;
+		gap: var(--lt-gap);
+		align-items: center;
+		min-block-size: 2.5em;
+		padding-inline: var(--lt-gap);
+		cursor: pointer;
+		list-style: none;
+	}
+
+	section-list > details > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	section-list > details > summary::before {
+		content: "";
+		flex: none;
+		inline-size: .5em;
+		block-size: .5em;
+		border-block-end: 2px solid;
+		border-inline-end: 2px solid;
+		rotate: -45deg;
+	}
+
+	section-list > details[open] > summary::before {
+		rotate: 45deg;
+	}
+
+	section-list > details > summary > b {
+		flex: 1;
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+	}
+
+	section-list > details > summary > progress-line {
+		flex: 0 1 10em;
+	}
+
+	/* Panels side by side, as many as there is room for. */
+	panel-board {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(17em, 100%), 1fr));
+		gap: var(--lt-gap);
+		align-items: start;
+	}
+
+	board-panel {
+		position: relative;
+		display: grid;
+		gap: calc(var(--lt-gap) / 2);
+		align-content: start;
+		min-inline-size: 0;
+		padding: var(--lt-gap);
+		border-radius: .6em;
+	}
+
+	panel-head {
+		display: flex;
+		gap: var(--lt-gap);
+		align-items: baseline;
+		justify-content: space-between;
+	}
+
+	:is(panel-head, problem-row) > button {
+		display: block;
+		min-inline-size: 0;
+		padding: 0;
+		font: inherit;
+		color: inherit;
+		text-align: start;
+		background: none;
+		border: 0;
+		box-shadow: none;
+	}
+
+	/* the button of the title reaches over the whole box, and what can be pressed inside stands above it */
+	:is(panel-head, problem-row) > button::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+	}
+
+	panel-body :is(a, button, input, select, textarea, summary), panel-bar {
+		position: relative;
+		z-index: 1;
+	}
+
+	panel-head > time {
+		flex: none;
+		font-size: .85em;
+	}
+
+	panel-state {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--lt-gap);
+		font-size: .85em;
+	}
+
+	panel-body {
+		display: grid;
+		min-inline-size: 0;
+	}
+
+	panel-bar {
+		display: none;
+		gap: calc(var(--lt-gap) / 2);
+	}
+
+	.arranging > board-panel > panel-bar {
+		display: flex;
+	}
+
+	panel-board:not(.arranging) > .hidden-panel {
+		display: none;
+	}
+
+	panel-bar > button {
+		display: grid;
+		place-content: center;
+		min-inline-size: 2.5em;
+		min-block-size: 2.5em;
+		padding: 0;
+	}
+
+	panel-bar > button::after {
+		font-size: 0;
+	}
+
 	/* A conversation: its messages scroll, and the line to write in stays below them. */
-	talk-view {
+	:is(talk-view, output-view) {
 		position: relative;
 		display: flex;
 		flex: 1;
@@ -638,7 +941,7 @@
 	}
 
 	/* between the messages and the line, over the last of them */
-	talk-view > .button-newest {
+	:is(talk-view, output-view) > .button-newest {
 		align-self: center;
 		margin-block: -3em .4em;
 		z-index: 1;
@@ -687,7 +990,7 @@
 		min-block-size: 2.6em;
 	}
 
-	talk-view button {
+	:is(talk-view, output-view) > .button-newest, talk-view button {
 		display: inline-flex;
 		align-items: center;
 		gap: .5em;
@@ -914,7 +1217,7 @@
 	}
 
 	/* the picture is to see, the word is to hear */
-	step-state {
+	step-state, problem-level {
 		position: absolute;
 		inline-size: 1px;
 		block-size: 1px;

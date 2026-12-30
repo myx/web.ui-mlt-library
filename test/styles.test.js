@@ -152,6 +152,32 @@ const testCases = {
 		assertEqual([fieldStyle.backgroundColor === "rgba(0, 0, 0, 0)", fieldStyle.borderTopStyle, inputStyle.borderTopStyle, inputStyle.color === fieldStyle.color], [false, "solid", "none", true], `${lookName}, its ground`);
 	}),
 
+	"the find over a long text lets nothing of the text through, in every style": () => eachLook("<screen><screen-body><text-parts><search-field data-i='search'><input type='search'></search-field><text-body><p>One</p></text-body></text-parts></screen-body></screen>", (lookStage, styleName, lookName) => {
+		// a colour with an alpha is written as `rgba(…)`, or with a stroke before the alpha
+		const fieldGround = getComputedStyle(lookStage.querySelector("search-field")).backgroundColor;
+		assertEqual(/^rgba|\//.test(fieldGround), false, `${lookName}, its ground ${fieldGround}`);
+	}),
+
+	"the room of a bar with nothing done is seen on a tile, in every style": () => eachLook("<button class='tile'><b>One</b><span><progress-line><progress-bar></progress-bar></progress-line></span></button>", (lookStage, styleName, lookName) => {
+		assertEqual(/20%|0\.2\)/.test(getComputedStyle(lookStage.querySelector("progress-bar")).backgroundColor), true, `${lookName}, ${getComputedStyle(lookStage.querySelector("progress-bar")).backgroundColor}`);
+	}),
+
+	"the hours of a week and the mark of a changed setting are seen, in every style": () => eachLook("<div><week-bar><i style='inline-size: 50%'></i></week-bar><setting-row class='changed'><b>One</b></setting-row></div>", (lookStage, styleName, lookName) => {
+		const probeNode = lookStage.appendChild(document.createElement("b"));
+		probeNode.style.color = "var(--ui-calm)";
+		const calmColour = getComputedStyle(probeNode).color;
+		assertEqual([getComputedStyle(lookStage.querySelector("week-bar > i")).backgroundColor, getComputedStyle(lookStage.querySelector("setting-row")).borderInlineStartColor], [calmColour, calmColour], `${lookName}, their colour`);
+	}),
+
+	"a way of a sign-in that is not ready looks weaker than one that is, in every style": () => eachLook("<view-commands><button class='provider' aria-disabled='true'>A</button><button class='provider'>B</button></view-commands>", (lookStage, styleName, lookName) => {
+		const [closedNode, openNode] = lookStage.querySelectorAll("button");
+		assertEqual([Number(getComputedStyle(closedNode).opacity) < .7, getComputedStyle(openNode).opacity], [true, "1"], lookName);
+	}),
+
+	"a button of a panel that leads nowhere looks weaker than the others, in every style": () => eachLook("<panel-board class='arranging'><board-panel><panel-head><b>One</b></panel-head><panel-bar><button class='button-move-earlier command' data-i='back' aria-disabled='true'></button><button class='button-move-later command' data-i='next'></button></panel-bar></board-panel></panel-board>", (lookStage, styleName, lookName) => {
+		assertEqual([...lookStage.querySelectorAll("panel-bar > button")].map((barButton) => parseFloat(getComputedStyle(barButton).opacity) < 1), [true, false], `${lookName}, its strength`);
+	}),
+
 	"a line with the word or parts two ways": () => eachLook("<div style='width: 300px'><or-line><b></b></or-line></div>", (lookStage, styleName, lookName) => {
 		const lineNode = lookStage.querySelector("or-line"), wordBox = lineNode.firstElementChild.getBoundingClientRect(), lineBox = lineNode.getBoundingClientRect();
 		assertEqual([getComputedStyle(lineNode.firstElementChild, "::after").content, wordBox.width > 0, Math.abs(wordBox.left + wordBox.right - lineBox.left - lineBox.right) < 2], ['"or"', true, true], `${lookName}, the word in the middle`);

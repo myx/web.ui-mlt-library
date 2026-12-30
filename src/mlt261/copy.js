@@ -1,13 +1,13 @@
-// A text with the button that copies it. See README, "One link".
+// A text with the button that copies it. See docs/controls.md, "A link, and a text to copy".
 
 import { buttonNode } from "./buttons.js";
 import { el, openTab } from "./markup.js";
 import { linkNode } from "./values.js";
 
-/** An address is a link as everywhere. The press opens its tab, and where the browser blocks that the address is copied. */
-export function copyNode(copiedText) {
-	const shownText = String(copiedText ?? ""), linkedNode = linkNode(shownText, shownText.replace(/^(?:mailto|tel):([^?]*).*$/i, "$1"));
-	const textNode = linkedNode.localName === "a" ? linkedNode : el("span", null, shownText);
+/** An address is a link as everywhere. The press opens its tab, and where the browser blocks that the address is copied. `ownNode` shows the text in another way, and is never a link. */
+export function copyNode(copiedText, ownNode = null) {
+	const shownText = String(copiedText ?? ""), linkedNode = ownNode ?? linkNode(shownText, shownText.replace(/^(?:mailto|tel):([^?]*).*$/i, "$1"));
+	const textNode = ownNode || linkedNode.localName === "a" ? linkedNode : el("span", null, shownText);
 	const copyButton = buttonNode("copy", null, { look: "command" });
 	const madeNode = el("value-copy", null, textNode, copyButton);
 	madeNode.addEventListener("click", async (clickEvent) => {

@@ -2,7 +2,7 @@
 
 import { el } from "../src/mlt261/index.js";
 
-const { addBlockKinds, blockNode } = await import(
+const { addBlockKinds, blockNode, showPart } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`
 );
 
@@ -28,8 +28,12 @@ function drawBlock(blockData, blockTools = testTools) {
 	return drawnNode;
 }
 const textsOf = (drawnNode, cssSelector) => [...drawnNode.querySelectorAll(cssSelector)].map((foundNode) => foundNode.textContent);
-/** The markup a text of Markdown gives, inside its block. */
-const markupOf = (markdownText) => drawBlock({ kind: "markdown", text: markdownText }).innerHTML;
+/** The markup a text of Markdown gives, inside its block, with its code outside the copy button around it. */
+const markupOf = (markdownText) => {
+	const drawnNode = drawBlock({ kind: "markdown", text: markdownText });
+	drawnNode.querySelectorAll("value-copy").forEach((copyNode) => copyNode.replaceWith(copyNode.firstElementChild));
+	return drawnNode.innerHTML;
+};
 
 const testCases = {
 	"a block carries its kind and its title"() {
@@ -356,6 +360,88 @@ const testCases = {
 		assertEqual(markupOf("some_file_name a_b_ 2 * 3 * 4 \\*x\\* `**`"), "<p>some_file_name a_b_ 2 * 3 * 4 *x* <code>**</code></p>", "no marks");
 	},
 
+	"Markdown: a long text has its contents beside it, with a way to each heading"() {
+		const longText = "# House\n\nOne\n\n## The *hall*\n\n> # Said\n\n### Lamps\n\nTwo\n\n## Yard\n\nThree", drawnNode = drawBlock({ kind: "markdown", hasContents: true, text: longText });
+		assertEqual([...drawnNode.querySelectorAll("nav li")].map((entryNode) => `${entryNode.className} ${entryNode.querySelector("button[type=button]").textContent}`), ["h3 House", "h4 The hall", "h5 Lamps", "h4 Yard"], "the headings of the text itself, each by its level");
+		assertEqual(drawnNode.querySelector("text-body").innerHTML.replaceAll(/ (?:tabindex|data-part)="[^"]*"/g, ""), markupOf(longText), "the text is the same");
+		const scrollNode = testStage.appendChild(el("div", { style: { "block-size": "40px", "overflow": "auto" } }, drawnNode));
+		drawnNode.querySelectorAll("nav button")[2].click();
+		assertEqual([document.activeElement.localName, document.activeElement.textContent, scrollNode.scrollTop > 0], ["h5", "Lamps", true], "a press leads to its heading");
+		assertEqual([drawBlock({ kind: "markdown", hasContents: true, text: "# House\n\nOne" }), drawBlock({ kind: "markdown", text: longText })].map((plainNode) => plainNode.querySelector("nav")), [null, null], "one heading needs none, and a text that asks for none has none");
+	},
+
+	"Markdown: a heading has a key, and a link to it in the text leads there"() {
+		const manualText = "# House\n\nSee [the yard](#yard), [the attic](#attic) and [the second](#the-hall-1).\n\n## The *hall*!\n\nOne\n\n## The hall\n\nTwo\n\n## Yard\n\nThree\n\n## Двор 2";
+		const drawnNode = drawBlock({ kind: "markdown", hasContents: true, text: manualText }), partKeys = [...drawnNode.querySelectorAll("text-body > [data-part]")].map((headingNode) => headingNode.dataset.part);
+		assertEqual(partKeys, ["house", "the-hall", "the-hall-1", "yard", "двор-2"], "a key of its words, and each one once");
+		const wayNodes = [...drawnNode.querySelectorAll("p .part-link")];
+		assertEqual([wayNodes.map((wayNode) => `${wayNode.localName} ${wayNode.textContent}`), textsOf(drawnNode, "p > span")], [["button the yard", "button the second"], ["the attic"]], "a way to a heading that is there, and the name alone of another");
+		wayNodes[1].click();
+		assertEqual(document.activeElement.dataset.part, "the-hall-1", "a press leads there");
+		assertEqual([showPart(drawnNode, "yard"), document.activeElement.dataset.part, showPart(drawnNode, "attic"), document.activeElement.dataset.part], [true, "yard", false, "yard"], "the application leads there too, and hears where there is none");
+	},
+
+	"Markdown: with an address for each heading its ways are links, and a plain press stays on the page"() {
+		const drawnNode = drawBlock({ kind: "markdown", hasContents: true, text: "# House\n\n[Yard](#yard)\n\n## Yard\n\nOne" }, { ...testTools, partAddress: (partKey) => `#manual:${partKey}` });
+		const wayNodes = [...drawnNode.querySelectorAll("nav li > a, p > a.part-link")];
+		assertEqual(wayNodes.map((wayNode) => [wayNode.textContent, wayNode.hash]), [["House", "#manual:house"], ["Yard", "#manual:yard"], ["Yard", "#manual:yard"]], "the addresses");
+		const pressWay = (pressKeys) => {
+			const pressEvent = new MouseEvent("click", { bubbles: true, cancelable: true, ...pressKeys });
+			// a press that is left to the browser goes nowhere in a test
+			testStage.addEventListener("click", (stageEvent) => { pressEvent.wasPrevented = stageEvent.defaultPrevented; stageEvent.preventDefault(); }, { once: true });
+			wayNodes[1].dispatchEvent(pressEvent);
+			return pressEvent.wasPrevented;
+		};
+		assertEqual([pressWay({}), document.activeElement.dataset.part, pressWay({ metaKey: true }), pressWay({ ctrlKey: true })], [true, "yard", false, false], "a plain press, and those that open a tab");
+	},
+
+	async "Markdown: code has the button that copies it, and nothing else with it"() {
+		const drawnNode = drawBlock({ kind: "markdown", text: "```sh\nls -l\n  cd ..\n```\n\n```\nhttps://example.org/\n```" }), copyNodes = [...drawnNode.querySelectorAll("value-copy")], writtenTexts = [];
+		assertEqual([copyNodes.map((copyNode) => copyNode.firstElementChild.outerHTML), copyNodes.map((copyNode) => copyNode.querySelectorAll("button.button-copy").length)], [["<pre><code>ls -l\n  cd ..</code></pre>", "<pre><code>https://example.org/</code></pre>"], [1, 1]], "the code as it was, an address in it too");
+		const ownClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (writtenText) => { writtenTexts.push(writtenText); } } });
+		copyNodes[0].querySelector("button").click();
+		await new Promise((shortWait) => setTimeout(shortWait));
+		ownClipboard ? Object.defineProperty(navigator, "clipboard", ownClipboard) : delete navigator.clipboard;
+		assertEqual([writtenTexts, copyNodes.map((copyNode) => copyNode.className)], [["ls -l\n  cd .."], ["copied", ""]], "what is copied");
+	},
+
+	"Markdown: a find inside the text marks each part that has it, and steps through them"() {
+		const drawnNode = drawBlock({ kind: "markdown", findLabel: "Find in the manual", text: "# Lamp\n\nA *la*mp here.\n\n- a lamp\n  - dark\n- none\n  - LAMP\n\n| Lamp | b |\n|---|---|\n| c | lamp |\n\n```\nlamp on\n```\n\n> lamp said" });
+		const findInput = drawnNode.querySelector("search-field input"), foundNodes = () => [...drawnNode.querySelectorAll(".found")], countText = () => drawnNode.querySelector("search-field .count").textContent;
+		const findText = (typedText) => { findInput.value = typedText; findInput.dispatchEvent(new Event("input")); };
+		const pressEnter = (pressKeys) => findInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true, ...pressKeys }));
+		assertEqual([findInput.getAttribute("aria-label"), findInput.type, foundNodes().length, countText()], ["Find in the manual", "search", 0, ""], "before");
+		findText(" lamp ");
+		assertEqual([foundNodes().map((foundNode) => foundNode.localName), countText()], [["h3", "p", "li", "li", "th", "td", "pre", "p"], "8"], "each part once, an item without the items inside it");
+		pressEnter({});
+		pressEnter({});
+		assertEqual([textsOf(drawnNode, "[aria-current]"), countText()], [["A lamp here."], "2/8"], "a step on");
+		pressEnter({ shiftKey: true });
+		pressEnter({ shiftKey: true });
+		assertEqual([textsOf(drawnNode, "[aria-current]"), countText()], [["lamp said"], "8/8"], "a step back goes round");
+		findText("");
+		assertEqual([foundNodes().length, countText(), drawnNode.querySelectorAll("[aria-current]").length], [0, "", 0], "nothing looked for");
+		assertEqual(drawBlock({ kind: "markdown", text: "a" }).querySelector("search-field"), null, "none where nobody asked for it");
+	},
+
+	"Markdown: what a find or a way leads to stands below the find, never under it"() {
+		const drawnNode = drawBlock({ kind: "markdown", hasContents: true, findLabel: "Find", text: Array.from({ length: 12 }, (_, partNumber) => `## Part ${partNumber}\n\nlamp ${partNumber}`).join("\n\n") });
+		const scrollNode = testStage.appendChild(el("div", { style: { "block-size": "200px", "overflow": "auto" } }, drawnNode)), findInput = drawnNode.querySelector("search-field input");
+		const gapBelowFind = (partNode) => partNode.getBoundingClientRect().top - findInput.parentElement.getBoundingClientRect().bottom;
+		findInput.value = "lamp";
+		findInput.dispatchEvent(new Event("input"));
+		// from the first one back to the last, and then up again
+		for (let stepCount = 0; stepCount < 6; stepCount += 1) {
+			findInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, cancelable: true }));
+		}
+		assertEqual([textsOf(drawnNode, "[aria-current]"), gapBelowFind(drawnNode.querySelector("[aria-current]")) >= 0], [["lamp 6"], true], "a step up");
+		showPart(drawnNode, "part-4");
+		const headingGap = gapBelowFind(document.activeElement);
+		assertEqual([document.activeElement.textContent, headingGap >= 0, headingGap < 40], ["Part 4", true, true], "a heading, with its text under it");
+		scrollNode.remove();
+	},
+
 	"Markdown: only a full address becomes a link"() {
 		// on a page of https a relative address would resolve to a safe one
 		const baseNode = el("base", { href: "https://hub.example.org/" });
@@ -429,6 +515,94 @@ const testCases = {
 			testStage.append(planeNode);
 			assertEqual([getComputedStyle(drawnNode.querySelector("td")).display, planeNode.scrollWidth <= planeNode.clientWidth], [cellDisplay, true], `at ${planeSize}`);
 		}
+	},
+
+	"a card shows who or what it is, what can be done, the facts and the lists behind tabs"() {
+		const askedPaths = [], drawnNode = testStage.appendChild(drawBlock({ kind: "card", item: { icon: "info", name: "Ada", lines: ["Keeper of the hall"], state: "ready", command: "leave", argument: "x" }, menu: [{ name: "Write" }, { name: "Remove", isMore: true }], fields: [["Room", "12"]], pages: [{ name: "Lamps", block: { kind: "list", items: ["Hall", "Yard"] } }, { name: "Notes", block: { kind: "text", text: "None" } }] },
+			{ itemNode: (menuItem, itemPath) => { askedPaths.push(itemPath); return el("button", { type: "button" }, menuItem.name); } }));
+		assertEqual([...drawnNode.children].map((partNode) => partNode.dataset.kind ?? partNode.localName), ["pane-block", "block-items", "record", "tabs"], "its parts, in their order");
+		assertEqual([drawnNode.querySelector("pane-block > b").textContent, drawnNode.querySelector("dd").textContent, drawnNode.querySelectorAll("[role=tab]").length, drawnNode.querySelector("tab-page:not([hidden]) li").textContent], ["Ada", "12", 2, "Hall"], "their content");
+		assertEqual([askedPaths.map((itemPath) => itemPath.split("/").slice(1).join("/")), drawnNode.querySelectorAll("[mlt-click]").length], [["menu/0", "menu/1"], 0], "the commands come from the application, never from the answer");
+	},
+
+	"a button of the library shows its picture inside a block too"() {
+		const menuNode = testStage.appendChild(drawBlock({ kind: "menu", items: [{ name: "Again" }] }, { itemNode: () => el("button", { type: "button", "data-i": "retry" }, "Again") })), pictureStyle = getComputedStyle(menuNode.querySelector("button"), "::before");
+		// an inline picture has no size on screen, whatever its style says
+		assertEqual([pictureStyle.maskImage.includes("retry.svg"), pictureStyle.display], [true, "block"], "the picture has room");
+	},
+
+	"a card with a head alone has no empty places, and its inner blocks have paths of their own"() {
+		assertEqual([...drawBlock({ kind: "card", item: { name: "Lamp" } }).children].map((partNode) => partNode.localName), ["pane-block"], "the head alone");
+		const askedPaths = [];
+		drawBlock({ kind: "card", item: { name: "Lamp" }, fields: [["Door", { kind: "menu", items: [{ name: "Open" }] }]], pages: [{ name: "More", block: { kind: "menu", items: [{ name: "Light" }] } }] }, { itemNode: (menuItem, itemPath) => { askedPaths.push(itemPath.split("/").slice(1).join("/")); return el("button", null, menuItem.name); } });
+		assertEqual(askedPaths, ["facts/0/0", "pages/0/0"], "the paths");
+	},
+
+	"a setting says its value, where it comes from, and whether it was changed"() {
+		const askedPaths = [], drawnNode = testStage.appendChild(drawBlock({ kind: "settings", items: [
+			{ name: "lamp-hours", label: "Hours of light", kind: "number", unit: "h", value: 8, default: 6, source: "This house", hint: "In winter more", menu: [{ name: "Change" }, { name: "Reset", isReset: true }] },
+			{ name: "way", label: "Way", kind: "choice", options: [{ id: "a", name: "By day" }], value: "a", default: "a", menu: [{ name: "Change" }, { name: "Reset", isReset: true }] },
+			{ name: "note", value: "x" }
+		] }, { itemNode: (menuItem, itemPath) => { askedPaths.push(itemPath.split("/").slice(1).join("/")); return el("button", { type: "button" }, menuItem.name); } }));
+		const [hoursNode, wayNode, noteNode] = drawnNode.querySelectorAll("setting-row");
+		assertEqual(["b", "setting-value", "setting-source", "setting-default", "small"].map((partName) => hoursNode.querySelector(partName).textContent), ["Hours of light", "8 h", "This house", "6 h", "In winter more"], "its words");
+		assertEqual([hoursNode, wayNode, noteNode].map((rowNode) => [rowNode.classList.contains("changed"), rowNode.querySelectorAll("setting-default").length, rowNode.querySelectorAll("button").length]), [[true, 1, 2], [false, 0, 1], [false, 0, 0]], "changed, as it was, and with no default known");
+		assertEqual([wayNode.querySelector("setting-value").textContent, noteNode.querySelector("b").textContent, askedPaths], ["By day", "note", ["0/0", "0/1", "1/0"]], "the way back is offered only where there is one");
+	},
+
+	"a secret is there or not there, and never shown, nor compared"() {
+		const drawnNode = testStage.appendChild(drawBlock({ kind: "settings", items: [{ name: "a", kind: "secret", value: true, default: false }, { name: "b", kind: "secret", value: false }, { name: "c", kind: "secret", value: "lamp-word" }] }));
+		assertEqual([...drawnNode.querySelectorAll("setting-value > span")].map((valueNode) => valueNode.className), ["secret-there", "secret-missing", "secret-there"], "each");
+		assertEqual([drawnNode.outerHTML.includes("lamp-word"), drawnNode.querySelectorAll(".changed").length], [false, 0], "what a service sends by mistake is not written");
+		assertEqual([getComputedStyle(drawnNode.querySelector(".secret-there"), "::before").content, getComputedStyle(drawnNode.querySelector(".secret-missing"), "::before").content], ['"Set"', '"Not set"'], "the words");
+		assertEqual([null, undefined, ""].map((emptyValue) => drawBlock({ kind: "record", fields: [{ name: "a", kind: "secret", value: emptyValue }] }).querySelector("dd > span").className), Array(3).fill("secret-missing"), "nothing there");
+	},
+
+	"bars by day are stacked by what a person chooses, with the numbers in a legend and in a table"() {
+		const drawnNode = testStage.appendChild(drawBlock({ kind: "day-bars", label: "Lamp hours", measure: { kind: "number", unit: "h" }, groupings: [{ name: "room", label: "By room", options: [{ id: "yard", name: "Yard" }, { id: "hall", name: "Hall" }] }, { name: "keeper", label: "By keeper" }], rows: [
+			{ day: "2026-05-04", room: "hall", keeper: "Ada", value: 3 }, { day: "2026-05-04", room: "yard", keeper: "Ada", value: 1 }, { day: "2026-05-06", room: "hall", keeper: "Bo", value: 2 }, { day: "2026-05-04", room: "hall", keeper: "Bo", value: 2 }
+		] }));
+		const barsShown = () => [...drawnNode.querySelectorAll("bars-day")].map((dayNode) => [...dayNode.children].map((partNode) => [partNode.dataset.series, partNode.style.blockSize]));
+		const legendShown = () => [...drawnNode.querySelectorAll("bars-legend li")].map((lineNode) => [lineNode.querySelector("i").dataset.series, lineNode.querySelector("span").textContent, lineNode.querySelector("b").textContent]);
+		assertEqual(barsShown(), [[["1", "16.6667%"], ["2", "83.3333%"]], [], [["2", "33.3333%"]]], "a day with nothing has its place");
+		assertEqual([legendShown(), [...drawnNode.querySelectorAll("bars-scale > span")].map((markNode) => markNode.textContent)], [[["1", "Yard", "1 h"], ["2", "Hall", "7 h"]], ["6", "4", "2", "0"]], "the legend in the order of the options, and the scale");
+		assertEqual([...drawnNode.querySelectorAll("details tr")].map((rowNode) => [...rowNode.children].map((cellNode) => cellNode.textContent)), [["", "Yard", "Hall", ""], ["May 4, 2026", "1 h", "5 h", "6 h"], ["May 6, 2026", "", "2 h", "2 h"]], "the same numbers");
+		const [roomButton, keeperButton] = drawnNode.querySelectorAll("bars-groupings > button");
+		assertEqual([roomButton.getAttribute("aria-pressed"), keeperButton.textContent], ["true", "By keeper"], "the switch");
+		keeperButton.click();
+		assertEqual([legendShown(), document.activeElement === keeperButton || drawnNode.contains(keeperButton), keeperButton.getAttribute("aria-pressed"), roomButton.getAttribute("aria-pressed")], [[["1", "Ada", "4 h"], ["2", "Bo", "4 h"]], true, "true", "false"], "by the other");
+	},
+
+	"the legend gives the numbers of the day that is pointed at, by the pointer or by keys"() {
+		const drawnNode = testStage.appendChild(drawBlock({ kind: "day-bars", label: "Lamp hours", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", room: "Hall", value: 3 }, { day: "2026-05-05", room: "Yard", value: 4 }] }));
+		const plotNode = drawnNode.querySelector("bars-plot"), shownNow = () => [drawnNode.querySelector("bars-moment").textContent, ...[...drawnNode.querySelectorAll("bars-legend b")].map((valueNode) => valueNode.textContent), drawnNode.querySelectorAll("bars-day.pointed").length];
+		assertEqual([shownNow(), plotNode.tabIndex, plotNode.getAttribute("aria-label"), drawnNode.querySelectorAll("bars-groupings").length], [["May 4, 2026 – May 5, 2026", "3", "4", 0], 0, "Lamp hours", 0], "all days, and no switch where there is one grouping");
+		drawnNode.querySelectorAll("bars-day")[1].dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+		assertEqual(shownNow(), ["May 5, 2026", "0", "4", 1], "by the pointer");
+		plotNode.dispatchEvent(new PointerEvent("pointerleave"));
+		assertEqual(shownNow()[0], "May 4, 2026 – May 5, 2026", "it goes");
+		const pressKey = (keyName) => plotNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
+		pressKey("ArrowRight");
+		assertEqual(shownNow()[0], "May 4, 2026", "the first by a key");
+		pressKey("End");
+		pressKey("ArrowRight");
+		assertEqual(shownNow()[0], "May 5, 2026", "and it stops at the last");
+		plotNode.dispatchEvent(new FocusEvent("blur"));
+		assertEqual(shownNow()[0], "May 4, 2026 – May 5, 2026", "all again");
+	},
+
+	"with more things than colours the smallest stand together, and with none there is a word"() {
+		const manyRows = Array.from({ length: 10 }, (emptySlot, rowIndex) => ({ day: "2026-05-04", room: `R${rowIndex}`, value: rowIndex === 0 ? 50 : rowIndex }));
+		const drawnNode = drawBlock({ kind: "day-bars", groupings: [{ name: "room" }], rows: manyRows }), legendLines = [...drawnNode.querySelectorAll("bars-legend li")];
+		assertEqual(legendLines.map((lineNode) => [lineNode.querySelector("i").dataset.series, lineNode.querySelector("span").textContent, lineNode.querySelector("b").textContent]), [["1", "R0", "50"], ["2", "R4", "4"], ["3", "R5", "5"], ["4", "R6", "6"], ["5", "R7", "7"], ["6", "R8", "8"], ["7", "R9", "9"], ["other", "", "6"]], "seven and the rest");
+		assertEqual(legendLines.at(-1).querySelector("span").className, "series-other", "whose word is of the language");
+		assertEqual(drawBlock({ kind: "day-bars", groupings: [{ name: "room" }], rows: [] }).querySelectorAll("bars-none").length, 1, "nothing yet");
+	},
+
+	"a thing keeps its colour while another has nothing, and the marks are printed"() {
+		const drawnNode = testStage.appendChild(drawBlock({ kind: "day-bars", groupings: [{ name: "room", options: ["yard", "hall", "roof"].map((roomId) => ({ id: roomId, name: roomId })) }], rows: [{ day: "2026-05-04", room: "roof", value: 3 }, { day: "2026-05-04", room: "hall", value: 1 }] }));
+		assertEqual([...drawnNode.querySelectorAll("bars-legend li")].map((lineNode) => [lineNode.querySelector("i").dataset.series, lineNode.querySelector("span").textContent]), [["2", "hall"], ["3", "roof"]], "the place among the options");
+		assertEqual([...drawnNode.querySelectorAll("[data-series]")].map((markNode) => getComputedStyle(markNode).getPropertyValue("print-color-adjust") || getComputedStyle(markNode).getPropertyValue("-webkit-print-color-adjust")), Array(4).fill("exact"), "on paper");
 	}
 };
 

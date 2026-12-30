@@ -1,4 +1,4 @@
-// The basic dialogs of an interface, each known by its ID. See README, "Dialogs".
+// The basic dialogs of an interface, each known by its ID. See docs/dialogs.md.
 
 import { buttonNode } from "../mlt261/buttons.js";
 import { copyNode } from "../mlt261/copy.js";

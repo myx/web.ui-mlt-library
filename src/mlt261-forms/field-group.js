@@ -1,4 +1,4 @@
-// The fields that stand together: those of a form, or those of one row in a list of rows. See README.
+// The fields that stand together: those of a form, or those of one row in a list of rows. See docs/fields.md.
 
 import { buttonNode } from "../mlt261/buttons.js";
 import { el, replaceChildren } from "../mlt261/markup.js";
@@ -64,7 +64,7 @@ export class FieldGroup {
 		const errorNode = el("form-error", { id: `${fieldId}-error`, role: "alert" });
 		fieldControl.node.id = fieldId;
 		fieldControl.node.setAttribute("aria-labelledby", labelNode.id);
-		const unitNode = fieldData.unit && el("form-unit", { id: `${fieldId}-unit` }, fieldData.unit);
+		const unitText = fieldData.kind === "percent" ? "%" : fieldData.unit, unitNode = unitText && el("form-unit", { id: `${fieldId}-unit` }, unitText);
 		fieldControl.node.setAttribute("aria-describedby", `${unitNode ? `${unitNode.id} ` : ""}${fieldId}-hint ${errorNode.id}`);
 		if (fieldControl.node.matches("input, select, textarea")) {
 			fieldData.required && fieldControl.node.setAttribute("aria-required", "true");

@@ -1,15 +1,32 @@
 // The kinds of block a result is made of. Each function gets the block, its path and the tools of the application, and gives an element.
 
 import { copyNode } from "../mlt261/copy.js";
-import { stepNode } from "../mlt261/items.js";
+import { itemNode, stepNode } from "../mlt261/items.js";
 import { el } from "../mlt261/markup.js";
+import { PartFinder } from "../mlt261/part-finder.js";
 import { linkNode, valueNode } from "../mlt261/values.js";
+import { dayBarsNodes } from "./day-bars.js";
 import { markdownNodes } from "./markdown.js";
 
 // a detail in words longer than this folds by itself
 const DETAIL_LENGTH = 300;
 
+/** What a find inside a text marks. An item, a quote or a cell with parts inside it counts for its own words alone. */
+const TEXT_PARTS = "h3, h4, h5, h6, p, li, th, td, pre";
+
 let choiceNumber = 0, tabsNumber = 0;
+
+function goToPart(partNode) {
+	partNode.scrollIntoView();
+	partNode.focus({ preventScroll: true });
+}
+
+/** Leads to the heading of a text by its key, as a link in the text does. Says whether it is there. */
+export function showPart(textNode, partKey) {
+	const headingNode = textNode.querySelector(`[data-part="${CSS.escape(partKey)}"]`);
+	headingNode && goToPart(headingNode);
+	return headingNode !== null;
+}
 
 const fieldLabel = (fieldData) => fieldData.shortLabel ?? fieldData.label ?? fieldData.name;
 /** The whole name as a hint, where a short one stands. */
@@ -27,9 +44,9 @@ function placedNode(shownValue, fieldData, valuePath, blockTools, linkAddress) {
 function itemsNode(itemList, listPath, blockTools) {
 	const shownNodes = [], foldedNodes = [];
 	itemList.forEach((menuItem, itemIndex) => {
-		const itemNode = blockTools.itemNode(menuItem, `${listPath}/${itemIndex}`);
-		if (itemNode) {
-			(menuItem.isMore ? foldedNodes : shownNodes).push(itemNode);
+		const menuNode = blockTools.itemNode(menuItem, `${listPath}/${itemIndex}`);
+		if (menuNode) {
+			(menuItem.isMore ? foldedNodes : shownNodes).push(menuNode);
 		}
 	});
 	return shownNodes.length + foldedNodes.length > 0 ? el("block-items", null, ...shownNodes,
@@ -47,7 +64,45 @@ export const BLOCK_KINDS = {
 		detailNode && (blockData.isFolded ?? blockData.detail.length > DETAIL_LENGTH) ? el("details", null, el("summary", { class: "more-detail" }), detailNode) : detailNode];
 	},
 
-	markdown: (blockData) => markdownNodes(blockData.text),
+	/** With `hasContents` its headings stand beside it, each a way to its place, and with `findLabel` a find over it. */
+	markdown(blockData, blockPath, blockTools) {
+		const bodyNode = el("text-body", null, ...markdownNodes(blockData.text)), partNodes = new Map();
+		if (blockData.hasContents) {
+			for (const headingNode of bodyNode.querySelectorAll(":scope > :is(h3, h4, h5, h6)")) {
+				// the keys that a link in a text of Markdown already uses
+				const wordsKey = headingNode.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-");
+				let partKey = wordsKey;
+				for (let sameCount = 1; partNodes.has(partKey); sameCount += 1) {
+					partKey = `${wordsKey}-${sameCount}`;
+				}
+				partNodes.set(partKey, headingNode);
+				headingNode.dataset.part = partKey;
+				headingNode.tabIndex = -1;
+			}
+		}
+		const partWay = (partKey, wayProps, ...wayWords) => {
+			const partAddress = blockTools.partAddress?.(partKey);
+			return el(partAddress ? "a" : "button", { ...wayProps, href: partAddress, type: partAddress ? null : "button", onClick(clickEvent) {
+				if (!(clickEvent.metaKey || clickEvent.ctrlKey || clickEvent.shiftKey || clickEvent.altKey)) {
+					clickEvent.preventDefault();
+					goToPart(partNodes.get(partKey));
+				}
+			} }, ...wayWords);
+		};
+		for (const nameNode of bodyNode.querySelectorAll('span[title^="#"]')) {
+			const partKey = nameNode.title.slice(1).toLowerCase();
+			partNodes.has(partKey) && nameNode.replaceWith(partWay(partKey, { class: "part-link" }, ...nameNode.childNodes));
+		}
+		const textFinder = blockData.findLabel && new PartFinder(blockData.findLabel, {
+			readParts: () => bodyNode.querySelectorAll(TEXT_PARTS),
+			partText: (partNode) => [...partNode.childNodes].filter((innerNode) => !innerNode.matches?.(`${TEXT_PARTS}, ul, ol, blockquote, block-table, value-copy`)).map((innerNode) => innerNode.textContent).join(""),
+			goToPart: (partNode) => partNode.scrollIntoView({ block: "nearest" })
+		});
+		return partNodes.size < 2 && !textFinder ? [...bodyNode.childNodes] : el("text-parts", null,
+			textFinder && textFinder.node,
+			partNodes.size > 1 && el("nav", null, el("ol", null, ...[...partNodes].map(([partKey, headingNode]) => el("li", { class: headingNode.localName }, partWay(partKey, null, headingNode.textContent))))),
+			bodyNode);
+	},
 
 	/** A field is a pair of name and value, or a declaration as a form takes it, with its value in `values`. One with `isExtra` stands folded, after the others. */
 	record(blockData, blockPath, blockTools) {
@@ -181,6 +236,28 @@ export const BLOCK_KINDS = {
 
 	figures: (blockData) => el("dl", null, ...blockData.items.map((figureData) => el("div", { "data-state": figureData.state },
 		el("dt", null, figureData.name), el("dd", null, valueNode(figureData.value, figureData)), figureData.note && el("dd", { class: "note" }, figureData.note)))),
+
+	/** One thing or person whole: the box of an item as its head, what can be done, the facts of a `record`, and `pages` behind tabs. The head raises no command, whatever an answer says. */
+	card: (blockData, blockPath, blockTools) => [
+		itemNode({ ...blockData.item, command: null }),
+		blockData.menu && itemsNode(blockData.menu, `${blockPath}/menu`, blockTools),
+		blockData.fields && blockNode({ kind: "record", fields: blockData.fields, values: blockData.values }, `${blockPath}/facts`, blockTools),
+		blockData.pages && blockNode({ kind: "tabs", pages: blockData.pages }, `${blockPath}/pages`, blockTools)
+	],
+
+	/** Each value with its source. One that differs from its `default` is marked and says the default, and only there an item with `isReset` is offered. */
+	settings: (blockData, blockPath, blockTools) => el("setting-list", { role: "list" }, ...blockData.items.map((settingData, settingIndex) => {
+		const isChanged = settingData.default !== undefined && settingData.kind !== "secret" && JSON.stringify(settingData.value) !== JSON.stringify(settingData.default);
+		return el("setting-row", { role: "listitem", class: isChanged && "changed" },
+			el("b", { "data-icon": settingData.icon }, fieldLabel(settingData)),
+			el("setting-value", null, valueNode(settingData.value, settingData)),
+			settingData.source && el("setting-source", null, settingData.source),
+			isChanged && el("setting-default", null, valueNode(settingData.default, settingData)),
+			settingData.hint && el("small", null, settingData.hint),
+			settingData.menu && itemsNode(settingData.menu.filter((menuItem) => isChanged || !menuItem.isReset), `${blockPath}/${settingIndex}`, blockTools));
+	})),
+
+	"day-bars": dayBarsNodes,
 
 	/** One measure over several names, from zero up. The value stands beside each bar, so the chart is its own table. */
 	chart(blockData) {
