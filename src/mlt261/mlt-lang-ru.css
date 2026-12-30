@@ -35,7 +35,6 @@
 	problem-level.level-danger::after { content: "Опасно"; }
 	button.button-stop::after { content: "Остановить"; }
 	:is(bars-none, line-none)::before { content: "Пока ничего"; }
-	span.series-other::before { content: "Другое"; }
 	span.chart-rest::before { content: "Остальные"; }
 	span.chart-rest.all::before { content: "Все"; }
 	span.series-none::before { content: "Нет"; }
@@ -77,7 +76,6 @@
 	[data-way=pie]::after { content: "Круг"; }
 	[data-way=table]::after { content: "Таблица"; }
 	[data-way=share]::after { content: "Доля"; }
-	summary.as-table::before { content: "В виде таблицы"; }
 	button.button-reset::after { content: "Вернуть по умолчанию"; }
 	span.secret-there::before { content: "Задано"; }
 	span.secret-missing::before { content: "Не задано"; }

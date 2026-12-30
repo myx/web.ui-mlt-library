@@ -35,7 +35,6 @@
 	problem-level.level-danger::after { content: "Pericolo"; }
 	button.button-stop::after { content: "Ferma"; }
 	:is(bars-none, line-none)::before { content: "Ancora nulla"; }
-	span.series-other::before { content: "Altro"; }
 	span.chart-rest::before { content: "Gli altri"; }
 	span.chart-rest.all::before { content: "Tutte"; }
 	span.series-none::before { content: "Nessuno"; }
@@ -77,7 +76,6 @@
 	[data-way=pie]::after { content: "Torta"; }
 	[data-way=table]::after { content: "Tabella"; }
 	[data-way=share]::after { content: "Quota"; }
-	summary.as-table::before { content: "Come tabella"; }
 	button.button-reset::after { content: "Ripristina predefinito"; }
 	span.secret-there::before { content: "Impostato"; }
 	span.secret-missing::before { content: "Non impostato"; }

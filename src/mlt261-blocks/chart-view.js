@@ -11,7 +11,7 @@ import { addFigures, averageFigures, chartFigures, MOST_STEPS } from "./chart-fi
 import { CHART_FORMS, roundPlace } from "./chart-forms.js";
 
 /** So many colours stand apart. A source past them joins the rest. */
-const MOST_COLOURS = 9;
+export const MOST_COLOURS = 9;
 /** The colour each source got first on this page, by its ID. The oldest is forgotten past the bound. */
 const COLOUR_BY_SOURCE = new Map();
 const MOST_REMEMBERED = 1000;
@@ -66,7 +66,7 @@ export const momentName = (rowId, stretchLength) => stretchLength === "month" ? 
 
 /** Tells every other place of the page that is drawn over time. Each takes what is of its own length of bucket. */
 export function tellSameTime(ownPlace, eventName, eventDetail) {
-	for (const otherPlace of ownPlace.getRootNode().querySelectorAll("chart-plot, chart-disc, band-rows, heat-grid")) {
+	for (const otherPlace of ownPlace.getRootNode().querySelectorAll("chart-plot, chart-disc, band-rows, heat-grid, line-plot")) {
 		otherPlace === ownPlace || otherPlace.dispatchEvent(new CustomEvent(eventName, { detail: eventDetail }));
 	}
 }
@@ -124,6 +124,14 @@ const STATE_COLOURS = new Map([
 	["failed", "state-bad-1"], ["check-failed", "state-bad-1"], ["suspended", "state-bad-2"], ["check-unknown", null]
 ]);
 
+/** Gives a source its colour for this page, where it has none. */
+export function keepColour(rowId, colourKey) {
+	if (!COLOUR_BY_SOURCE.has(rowId)) {
+		COLOUR_BY_SOURCE.set(rowId, colourKey);
+		COLOUR_BY_SOURCE.size > MOST_REMEMBERED && COLOUR_BY_SOURCE.delete(COLOUR_BY_SOURCE.keys().next().value);
+	}
+}
+
 /** The colour of each row, `other` for the rest. With a palette it follows the place. Else those with a colour of their own go first, and the others take what is free. */
 export function rowColours(sourceRows, paletteName) {
 	if (paletteName === "states") {
@@ -148,18 +156,15 @@ export function rowColours(sourceRows, paletteName) {
 		if (keptColour) {
 			return keptColour;
 		}
-		const [firstFree] = freeColours, { rowId } = sourceRows[rowIndex];
+		const [firstFree] = freeColours;
 		freeColours.delete(firstFree);
-		if (!COLOUR_BY_SOURCE.has(rowId)) {
-			COLOUR_BY_SOURCE.set(rowId, firstFree);
-			COLOUR_BY_SOURCE.size > MOST_REMEMBERED && COLOUR_BY_SOURCE.delete(COLOUR_BY_SOURCE.keys().next().value);
-		}
+		keepColour(sourceRows[rowIndex].rowId, firstFree);
 		return firstFree;
 	});
 }
 
-/** What a row is called: its name, the word of its state, its ID, or the rest with its count. */
-export const rowName = ({ isRest, isAll, shownName, rowId, rowCount, sourceState }) => isRest ? el("span", { class: isAll ? "chart-rest all" : "chart-rest" }, el("small", null, valueNode(rowCount, { kind: "number" }))) : el("span", null, shownName ?? (STATE_COLOURS.has(sourceState) ? valueNode(sourceState, { kind: "state" }) : rowId));
+/** What a row is called: its name, the word of its state, its ID, the word for none, or the rest with its count. */
+export const rowName = ({ isRest, isAll, shownName, rowId, rowCount, sourceState }) => isRest ? el("span", { class: isAll ? "chart-rest all" : "chart-rest" }, el("small", null, valueNode(rowCount, { kind: "number" }))) : el("span", { class: rowId === "" && !shownName && "series-none" }, shownName ?? (STATE_COLOURS.has(sourceState) ? valueNode(sourceState, { kind: "state" }) : rowId));
 
 /** A cell of CSV. A text that a spreadsheet would run as a formula begins with an apostrophe. */
 function csvCell(cellValue) {
@@ -684,7 +689,7 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 }
 
 /** Under these states no figure is drawn, and none that was sent before comes back by itself. */
-const isWithheld = ({ state: answerState }) => answerState === "refused" || answerState === "empty";
+export const isWithheld = ({ state: answerState }) => answerState === "refused" || answerState === "empty";
 /** The parts of the record of settings that say how a chart is looked at. They need no other figures. */
 const LOOK_PARTS = ["drawAs", "isPartOfWhole", "pinnedSources"];
 /** One text for one record, whatever the order of its names. */

@@ -35,7 +35,6 @@
 	problem-level.level-danger::after { content: "Danger"; }
 	button.button-stop::after { content: "Stop"; }
 	:is(bars-none, line-none)::before { content: "Nothing yet"; }
-	span.series-other::before { content: "Other"; }
 	span.chart-rest::before { content: "The Rest"; }
 	span.chart-rest.all::before { content: "All"; }
 	span.series-none::before { content: "None"; }
@@ -77,7 +76,6 @@
 	[data-way=pie]::after { content: "Pie"; }
 	[data-way=table]::after { content: "Table"; }
 	[data-way=share]::after { content: "Share"; }
-	summary.as-table::before { content: "As a table"; }
 	button.button-reset::after { content: "Back to default"; }
 	span.secret-there::before { content: "Set"; }
 	span.secret-missing::before { content: "Not set"; }

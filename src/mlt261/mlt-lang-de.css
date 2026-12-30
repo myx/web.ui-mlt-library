@@ -35,7 +35,6 @@
 	problem-level.level-danger::after { content: "Gefahr"; }
 	button.button-stop::after { content: "Anhalten"; }
 	:is(bars-none, line-none)::before { content: "Noch nichts"; }
-	span.series-other::before { content: "Andere"; }
 	span.chart-rest::before { content: "Übrige"; }
 	span.chart-rest.all::before { content: "Alle"; }
 	span.series-none::before { content: "Keine"; }
@@ -77,7 +76,6 @@
 	[data-way=pie]::after { content: "Kreis"; }
 	[data-way=table]::after { content: "Tabelle"; }
 	[data-way=share]::after { content: "Anteil"; }
-	summary.as-table::before { content: "Als Tabelle"; }
 	button.button-reset::after { content: "Auf Standard zurücksetzen"; }
 	span.secret-there::before { content: "Gesetzt"; }
 	span.secret-missing::before { content: "Nicht gesetzt"; }

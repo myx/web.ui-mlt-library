@@ -4,7 +4,7 @@ One shape of data for every chart, how it is drawn, and the arithmetic on it. Ba
 
 Audience: developers who send figures from a service, or who draw them.
 
-The block `chart` draws this data where it has `sources`. A `chart` with `items` is the plain one of [blocks.md](blocks.md), and `line` and `day-bars` keep their own data too.
+The block `chart` draws this data where it has `sources`. A `chart` with `items`, `line` and `day-bars` take the simpler data of [blocks.md](blocks.md), and are drawn from the same parts.
 
 ```js
 blockNode({

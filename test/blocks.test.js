@@ -354,8 +354,8 @@ const testCases = {
 		const planeNode = el("div", { style: { "inline-size": "360px", "container": "plane / inline-size" } }), chartBlock = { kind: "chart", items: [{ name: "Mon", value: 5 }, { name: "Tue", value: 9 }] };
 		planeNode.append(blockNode({ kind: "table", columns: ["Lamp", "Use"], rows: [["Hall", chartBlock]] }, 0, testTools));
 		testStage.append(planeNode);
-		assertEqual([getComputedStyle(planeNode.querySelector("block-table > table > tbody > tr > td")).display, getComputedStyle(planeNode.querySelector("[data-kind=chart] td")).display, planeNode.scrollWidth <= planeNode.clientWidth], ["flex", "table-cell", true], "the chart");
-		assertEqual(planeNode.querySelector("chart-bar").getBoundingClientRect().width > 20, true, "the width of a bar");
+		assertEqual([getComputedStyle(planeNode.querySelector("block-table > table > tbody > tr > td")).display, getComputedStyle(planeNode.querySelector("[data-kind=chart] td")).display, planeNode.scrollWidth <= planeNode.clientWidth], ["flex", "block", true], "the chart, whose rows are a grid");
+		assertEqual(planeNode.querySelector("chart-track > i").getBoundingClientRect().width > 20, true, "the width of a bar");
 	},
 
 	"any block has a bar of commands, and what is marked stands under More"() {
@@ -624,9 +624,9 @@ const testCases = {
 
 	"the bars of a chart follow its values, and each value stands in words"() {
 		const drawnNode = drawBlock({ kind: "chart", items: [{ name: "Mon", value: 50 }, { name: "Tue", value: 2000 }, { name: "Wed", value: 1000, label: "1000 s" }, { name: "Thu", value: 0 }] });
-		assertEqual([...drawnNode.querySelectorAll("chart-bar")].map((barNode) => barNode.style.inlineSize), ["2.5%", "100%", "50%", "0%"], "the bars");
+		assertEqual([...drawnNode.querySelectorAll("chart-rows chart-track")].map((trackNode) => [...trackNode.children].map((barNode) => [barNode.style.inlineSize, barNode.dataset.series, barNode.className])), [[["2.5%", "1", "outer"]], [["100%", "1", "outer"]], [["50%", "1", "outer"]], []], "the bars, as in every chart, and none for zero");
 		assertEqual([textsOf(drawnNode, "th"), textsOf(drawnNode, "td:last-child")], [["Mon", "Tue", "Wed", "Thu"], ["50", "2,000", "1000 s", "0"]], "names and values");
-		assertEqual([...drawBlock({ kind: "chart", items: [{ name: "Mon", value: 0 }] }).querySelectorAll("chart-bar")].map((barNode) => barNode.style.inlineSize), ["0%"], "nothing but zero");
+		assertEqual([...drawBlock({ kind: "chart", items: [{ name: "Mon", value: 0 }] }).querySelectorAll("chart-track")].map((trackNode) => trackNode.children.length), [0], "nothing but zero");
 	},
 
 	"a kind the library does not know shows its text"() {
@@ -952,51 +952,66 @@ const testCases = {
 		assertEqual([null, undefined, ""].map((emptyValue) => drawBlock({ kind: "record", fields: [{ name: "a", kind: "secret", value: emptyValue }] }).querySelector("dd > span").className), Array(3).fill("secret-missing"), "nothing there");
 	},
 
-	"bars by day are stacked by what a person chooses, with the numbers in a legend and in a table"() {
-		const drawnNode = testStage.appendChild(drawBlock({ kind: "day-bars", label: "Lamp hours", measure: { kind: "number", unit: "h" }, groupings: [{ name: "room", label: "By room", options: [{ id: "yard", name: "Yard" }, { id: "hall", name: "Hall" }] }, { name: "keeper", label: "By keeper" }], rows: [
-			{ day: "2026-05-04", room: "hall", keeper: "Ada", value: 3 }, { day: "2026-05-04", room: "yard", keeper: "Ada", value: 1 }, { day: "2026-05-06", room: "hall", keeper: "Bo", value: 2 }, { day: "2026-05-04", room: "hall", keeper: "Bo", value: 2 }
+	"bars by day are a chart, stacked by what a person chooses, with the numbers in its legend and its table"() {
+		const drawnNode = testStage.appendChild(drawBlock({ kind: "day-bars", label: "Lamp hours", measure: { kind: "number", unit: "h" }, groupings: [{ name: "room", label: "By room", options: [{ id: "bars-yard", name: "Yard" }, { id: "bars-hall", name: "Hall" }] }, { name: "keeper", label: "By keeper" }], rows: [
+			{ day: "2026-05-04", room: "bars-hall", keeper: "Ada", value: 3 }, { day: "2026-05-04", room: "bars-yard", keeper: "Ada", value: 1 }, { day: "2026-05-06", room: "bars-hall", keeper: "Bo", value: 2 }, { day: "2026-05-04", room: "bars-hall", keeper: "Bo", value: 2 }
 		] }));
-		const barsShown = () => [...drawnNode.querySelectorAll("bars-day")].map((dayNode) => [...dayNode.children].map((partNode) => [partNode.dataset.series, partNode.style.blockSize]));
-		const legendShown = () => [...drawnNode.querySelectorAll("bars-legend li")].map((lineNode) => [lineNode.querySelector("i").dataset.series, lineNode.querySelector("span").textContent, lineNode.querySelector("b").textContent]);
-		assertEqual(barsShown(), [[["1", "16.6667%"], ["2", "83.3333%"]], [], [["2", "33.3333%"]]], "a day with nothing has its place");
-		assertEqual([legendShown(), [...drawnNode.querySelectorAll("bars-scale > span")].map((markNode) => markNode.textContent)], [[["1", "Yard", "1 h"], ["2", "Hall", "7 h"]], ["6", "4", "2", "0"]], "the legend in the order of the options, and the scale");
-		assertEqual([...drawnNode.querySelectorAll("details tr")].map((rowNode) => [...rowNode.children].map((cellNode) => cellNode.textContent)), [["", "Yard", "Hall", ""], ["May 4, 2026", "1 h", "5 h", "6 h"], ["May 6, 2026", "", "2 h", "2 h"]], "the same numbers");
+		const legendShown = () => [...drawnNode.querySelectorAll("chart-legend .show-part")].map((partButton) => [partButton.querySelector("span").textContent, partButton.querySelector("b").textContent]);
+		assertEqual([[...drawnNode.querySelectorAll("chart-bucket")].map((bucketNode) => bucketNode.children.length), legendShown()], [[2, 0, 1], [["Hall", "7 h"], ["Yard", "1 h"]]], "a day with nothing has its place");
+		drawnNode.querySelector("[data-way=table]").click();
+		assertEqual([...drawnNode.querySelectorAll("bars-table tbody tr")].map((rowNode) => [...rowNode.children].map((cellNode) => cellNode.textContent)), [["May 4, 2026", "5 h", "1 h", "6 h"], ["May 5, 2026", "0 h", "0 h", "0 h"], ["May 6, 2026", "2 h", "0 h", "2 h"]], "the same numbers");
+		drawnNode.querySelector("[data-way=bars]").click();
 		const [roomButton, keeperButton] = drawnNode.querySelectorAll("bars-groupings > button");
 		assertEqual([roomButton.getAttribute("aria-pressed"), keeperButton.textContent], ["true", "By keeper"], "the switch");
 		keeperButton.click();
-		assertEqual([legendShown(), document.activeElement === keeperButton || drawnNode.contains(keeperButton), keeperButton.getAttribute("aria-pressed"), roomButton.getAttribute("aria-pressed")], [[["1", "Ada", "4 h"], ["2", "Bo", "4 h"]], true, "true", "false"], "by the other");
+		assertEqual([legendShown().sort(), drawnNode.contains(keeperButton), keeperButton.getAttribute("aria-pressed"), roomButton.getAttribute("aria-pressed"), drawnNode.querySelectorAll("chart-body").length, drawnNode.querySelectorAll("chart-ways").length], [[["Ada", "4 h"], ["Bo", "4 h"]], true, "true", "false", 1, 1], "by the other");
 	},
 
-	"the legend gives the numbers of the day that is pointed at, by the pointer or by keys"() {
+	"bars by day point at the day that the other charts of the page point at"() {
 		const drawnNode = testStage.appendChild(drawBlock({ kind: "day-bars", label: "Lamp hours", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", room: "Hall", value: 3 }, { day: "2026-05-05", room: "Yard", value: 4 }] }));
-		const plotNode = drawnNode.querySelector("bars-plot"), shownNow = () => [drawnNode.querySelector("bars-moment").textContent, ...[...drawnNode.querySelectorAll("bars-legend b")].map((valueNode) => valueNode.textContent), drawnNode.querySelectorAll("bars-day.pointed").length];
-		assertEqual([shownNow(), plotNode.tabIndex, plotNode.getAttribute("aria-label"), drawnNode.querySelectorAll("bars-groupings").length], [["May 4, 2026 – May 5, 2026", "3", "4", 0], 0, "Lamp hours", 0], "all days, and no switch where there is one grouping");
-		drawnNode.querySelectorAll("bars-day")[1].dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-		assertEqual(shownNow(), ["May 5, 2026", "0", "4", 1], "by the pointer");
-		plotNode.dispatchEvent(new PointerEvent("pointerleave"));
-		assertEqual(shownNow()[0], "May 4, 2026 – May 5, 2026", "it goes");
-		const pressKey = (keyName) => plotNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
-		pressKey("ArrowRight");
-		assertEqual(shownNow()[0], "May 4, 2026", "the first by a key");
-		pressKey("End");
-		pressKey("ArrowRight");
-		assertEqual(shownNow()[0], "May 5, 2026", "and it stops at the last");
+		const otherNode = testStage.appendChild(drawBlock({ kind: "chart", label: "Visits", measure: { kind: "number", addsUp: "always" }, eachLasts: "day", moments: ["2026-05-05", "2026-05-06"], sources: [{ id: "one", values: [8, 9] }] }));
+		const plotNode = drawnNode.querySelector("chart-plot"), headOf = (chartNode) => chartNode.querySelector("chart-head").textContent;
+		assertEqual([headOf(drawnNode).endsWith("7"), plotNode.tabIndex, plotNode.getAttribute("aria-label"), drawnNode.querySelectorAll("bars-groupings").length], [true, 0, "Lamp hours", 0], "all days, and no switch where there is one grouping");
+		plotNode.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+		assertEqual([headOf(drawnNode), headOf(otherNode)], ["May 5, 20264", "May 5, 20268"], "one day in both");
 		plotNode.dispatchEvent(new FocusEvent("blur"));
-		assertEqual(shownNow()[0], "May 4, 2026 – May 5, 2026", "all again");
+		assertEqual(headOf(drawnNode).endsWith("7"), true, "all again");
 	},
 
-	"with more things than colours the smallest stand together, and with none there is a word"() {
-		const manyRows = Array.from({ length: 10 }, (emptySlot, rowIndex) => ({ day: "2026-05-04", room: `R${rowIndex}`, value: rowIndex === 0 ? 50 : rowIndex }));
-		const drawnNode = drawBlock({ kind: "day-bars", groupings: [{ name: "room" }], rows: manyRows }), legendLines = [...drawnNode.querySelectorAll("bars-legend li")];
-		assertEqual(legendLines.map((lineNode) => [lineNode.querySelector("i").dataset.series, lineNode.querySelector("span").textContent, lineNode.querySelector("b").textContent]), [["1", "R0", "50"], ["2", "R4", "4"], ["3", "R5", "5"], ["4", "R6", "6"], ["5", "R7", "7"], ["6", "R8", "8"], ["7", "R9", "9"], ["other", "", "6"]], "seven and the rest");
-		assertEqual(legendLines.at(-1).querySelector("span").className, "series-other", "whose word is of the language");
+	"with more things than colours the smallest stand together, a thing with no name has a word, and with no rows there is one"() {
+		const manyRows = Array.from({ length: 12 }, (emptySlot, rowIndex) => ({ day: "2026-05-04", room: `R${rowIndex}`, value: 20 + rowIndex })), drawnNode = drawBlock({ kind: "day-bars", groupings: [{ name: "room" }], rows: manyRows });
+		assertEqual([drawnNode.querySelectorAll("chart-legend .show-part").length, drawnNode.querySelector("chart-legend .chart-rest small").textContent], [10, "3"], "nine and the rest");
+		const unnamedNode = testStage.appendChild(drawBlock({ kind: "day-bars", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", value: 3 }, { day: "2026-05-04", room: "Hall", value: 2 }] }));
+		assertEqual(unnamedNode.querySelectorAll("chart-legend .series-none").length, 1, "whose word is of the language");
 		assertEqual(drawBlock({ kind: "day-bars", groupings: [{ name: "room" }], rows: [] }).querySelectorAll("bars-none").length, 1, "nothing yet");
 	},
 
-	"a thing keeps its colour while another has nothing, and the marks are printed"() {
-		const drawnNode = testStage.appendChild(drawBlock({ kind: "day-bars", groupings: [{ name: "room", options: ["yard", "hall", "roof"].map((roomId) => ({ id: roomId, name: roomId })) }], rows: [{ day: "2026-05-04", room: "roof", value: 3 }, { day: "2026-05-04", room: "hall", value: 1 }] }));
-		assertEqual([...drawnNode.querySelectorAll("bars-legend li")].map((lineNode) => [lineNode.querySelector("i").dataset.series, lineNode.querySelector("span").textContent]), [["2", "hall"], ["3", "roof"]], "the place among the options");
-		assertEqual([...drawnNode.querySelectorAll("[data-series]")].map((markNode) => getComputedStyle(markNode).getPropertyValue("print-color-adjust") || getComputedStyle(markNode).getPropertyValue("-webkit-print-color-adjust")), Array(4).fill("exact"), "on paper");
+	"a thing has the colour of its place among the options, while another has nothing, and the marks are printed"() {
+		const drawnNode = testStage.appendChild(drawBlock({ kind: "day-bars", groupings: [{ name: "room", options: ["lamp-yard", "lamp-hall", "lamp-roof"].map((roomId) => ({ id: roomId, name: roomId })) }], rows: [{ day: "2026-05-04", room: "lamp-roof", value: 3 }, { day: "2026-05-04", room: "lamp-hall", value: 1 }] }));
+		assertEqual([...drawnNode.querySelectorAll("chart-legend .show-part")].map((partButton) => [partButton.querySelector("i").dataset.series, partButton.querySelector("span").textContent]), [["3", "lamp-roof"], ["2", "lamp-hall"]], "the place among the options");
+		assertEqual([...drawnNode.querySelectorAll("chart-bucket [data-series]")].map((markNode) => getComputedStyle(markNode).getPropertyValue("print-color-adjust") || getComputedStyle(markNode).getPropertyValue("-webkit-print-color-adjust")), ["exact", "exact"], "on paper");
+	},
+
+	async "newer bars by day come in their place, under the grouping and with what a person hid"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js");
+		const barsData = (hallValue) => ({ kind: "day-bars", label: "Lamp hours", groupings: [{ name: "room", label: "By room" }, { name: "keeper", label: "By keeper" }], rows: [{ day: "2026-05-04", room: "Hall", keeper: "Ada", value: hallValue }, { day: "2026-05-04", room: "Yard", keeper: "Bo", value: 2 }] });
+		const drawnNode = testStage.appendChild(drawBlock(barsData(3))), keeperButton = drawnNode.querySelectorAll("bars-groupings > button")[1];
+		keeperButton.click();
+		const bodyNode = drawnNode.querySelector("chart-body"), partOf = (partName) => [...drawnNode.querySelectorAll("chart-legend .show-part")].find((partButton) => partButton.querySelector("span").textContent === partName);
+		partOf("Bo").click();
+		updateBlock(drawnNode, barsData(5), "4", testTools);
+		assertEqual([drawnNode.querySelector("chart-body") === bodyNode, drawnNode.contains(keeperButton), partOf("Ada").querySelector("b").textContent, partOf("Bo").getAttribute("aria-pressed")], [true, true, "5", "false"], "the same chart with the newer figure");
+		drawnNode.querySelector("chart-legend .show-alone").click();
+		assertEqual(drawnNode.querySelectorAll("chart-body [role=alert]").length, 0, "and it goes on");
+		updateBlock(drawnNode, { kind: "day-bars", state: "failed", reason: "No answer" }, "4", testTools);
+		assertEqual([drawnNode.querySelector("chart-body") === bodyNode, drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelectorAll("chart-state").length], [true, 1, 1], "a state alone keeps the bars");
+		drawnNode.querySelector("bars-groupings > button").click();
+		assertEqual([partOf("Hall").querySelector("b").textContent, drawnNode.querySelectorAll("chart-state").length], ["5", 1], "and so does another grouping, with the state");
+		updateBlock(drawnNode, { kind: "day-bars", state: "refused" }, "4", testTools);
+		updateBlock(drawnNode, { kind: "day-bars", state: "old" }, "4", testTools);
+		assertEqual(drawnNode.querySelectorAll("chart-bucket").length, 0, "what was refused does not come back by itself");
+		updateBlock(drawnNode, { ...barsData(5), groupings: [{ name: "keeper", label: "By keeper" }] }, "4", testTools);
+		assertEqual([drawnNode.querySelectorAll("bars-groupings").length, partOf("Ada").querySelector("b").textContent], [0, "5"], "other groupings are drawn anew");
 	},
 
 	"a line goes by the time of its points, from the least to the greatest, and says the last one"() {
@@ -1019,6 +1034,22 @@ const testCases = {
 		assertEqual(shownNow()[0], "May 8, 2026", "left by keys");
 		const tableNode = drawnNode.querySelector("line-table > table");
 		assertEqual([tableNode.getAttribute("aria-label"), [...tableNode.rows].map((rowNode) => [...rowNode.cells].map((cellNode) => cellNode.textContent)), tableNode.getBoundingClientRect().height > 20, tableNode.parentNode.getBoundingClientRect().height <= 1], ["Lamp hours", [["May 4, 2026", "2 h"], ["May 5, 2026", "4 h"], ["May 8, 2026", "6 h"]], true, true], "the same for a screen reader");
+	},
+
+	"a line of days points at the day that the charts of the page point at, and they at its day"() {
+		const drawnNode = testStage.appendChild(drawBlock({ kind: "line", label: "Lamp hours", points: [{ moment: "2026-05-04", value: 2 }, { moment: "2026-05-05", value: 4 }, { moment: "2026-05-06", value: 6 }] }));
+		const otherNode = testStage.appendChild(drawBlock({ kind: "chart", label: "Visits", measure: { kind: "number", addsUp: "always" }, eachLasts: "day", moments: ["2026-05-05", "2026-05-06", "2026-05-07"], sources: [{ id: "one", values: [8, 9, 1] }] }));
+		const pressKey = (plotNode, keyName) => plotNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true })), linePlot = drawnNode.querySelector("line-plot"), chartPlot = otherNode.querySelector("chart-plot"), headNode = drawnNode.querySelector("line-head"), chartHead = otherNode.querySelector("chart-head"), wholeHead = chartHead.textContent;
+		pressKey(linePlot, "ArrowLeft");
+		assertEqual([headNode.textContent, chartHead.textContent], ["4May 5, 2026", "May 5, 20268"], "the line leads");
+		linePlot.dispatchEvent(new FocusEvent("blur"));
+		assertEqual([headNode.textContent, chartHead.textContent], ["6May 6, 2026", wholeHead], "it goes, in both");
+		pressKey(chartPlot, "Home");
+		assertEqual([headNode.textContent, headNode.getAttribute("aria-live")], ["4May 5, 2026", "off"], "the chart leads, and the line is not read aloud");
+		pressKey(chartPlot, "End");
+		assertEqual(headNode.textContent, "6May 6, 2026", "a day that the line lacks gives its last one");
+		pressKey(linePlot, "Home");
+		assertEqual(headNode.hasAttribute("aria-live"), false, "read aloud again by its own keys");
 	},
 
 	async "a calendar of an answer shows its entries, and a press raises the command that the application names, never one of the answer"() {

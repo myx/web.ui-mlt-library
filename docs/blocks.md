@@ -22,7 +22,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 | Call | Gives |
 |---|---|
 | `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id` |
-| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources`, `gauges`, `figures`, `day-strip`, `heat-calendar`, `parts`, `ranked`, `state-bands` and `states` change in place, and any other content is built again |
+| `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources`, `day-bars`, `gauges`, `figures`, `day-strip`, `heat-calendar`, `parts`, `ranked`, `state-bands` and `states` change in place, and any other content is built again |
 | `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
 | `BLOCK_KINDS` | The function of each kind, by its name |
 | `addChartForms({ <id>: { draw, isTrend, isStacked, fits } })` | Nothing. A chart can be drawn so, see [charts.md](charts.md) |
@@ -49,7 +49,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `value` | `value`, `field` | One value alone, written as its `field` declares |
 | `list` | `items`, `isNumbered` | A list, plain or numbered. An item is a value or a block |
 | `card` | `item`, `menu`, `fields`, `values`, `pages` | One person or thing whole: a head, a row of buttons, facts and tabs, see below |
-| `day-bars` | `rows`, `groupings`, `measure`, `label` | Amounts by day as stacked bars, see below |
+| `day-bars` | `rows`, `groupings`, `measure`, `label` | Amounts by day as a chart, stacked by what a person chooses, see below |
 | `compare` | `before`, `after`, `beforeName`, `afterName`, `around` | Two texts line beside line, see below |
 | `line` | `points`, `measure`, `of`, `label` | One measure over time as a small line, see below |
 | `settings` | `items` | Settings with their source and the way back, see below |
@@ -174,6 +174,7 @@ blockNode({ kind: "line", label: "Hours of light", measure: { kind: "number", un
 - The value and the time of the last point stand above it. While the pointer is on the line, or the arrow keys stand on it, they are those of the nearest point.
 - The line goes from the least value to the greatest, and not from zero. It shows how a measure moves. To compare amounts, use `day-bars`.
 - A `value` of `null` breaks the line there.
+- A line of days points at the same day as the charts of the page do.
 - A screen reader gets the same values as a table, which is not seen.
 
 ## A figure and its last time
@@ -206,9 +207,10 @@ blockNode({
 - A row is one amount: a `day`, a `value` from zero up, and a field for each grouping. Rows of one day and one thing are added up.
 - `groupings` are the fields a person may stack by, each declared as a field. With two or more there is a switch. **Give the `options`**, so that each thing keeps its place and its colour when the numbers change.
 - `measure` declares how an amount is written, and `label` names the bars for a screen reader.
-- The legend shows the sum of all days, and the numbers of one day while the pointer is on it or the arrow keys stand on it.
-- Eight things have a colour, by their place among the `options`. With more, the seven largest are shown, the rest stand together as "Other", and a colour may pass to another thing when the numbers change.
-- The same numbers stand below as a table, folded.
+- It is drawn as the `chart` of [charts.md](charts.md), over time and with a measure that adds up. So it has the ways to look, the table, the legend with its facts, a stretch of time and the state of an answer. Here the library adds the rows up, and for a `chart` the service sends the sums.
+- Nine things have a colour. The first nine `options` take theirs by their place. With more things the rest stand together, and open into a list.
+- `updateBlock` puts newer rows in the same place, and the grouping that a person chose stays.
+- Of the names an application gives, only `chartCommand` works here.
 
 ## Two texts compared
 

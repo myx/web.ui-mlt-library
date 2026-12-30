@@ -265,9 +265,9 @@ const testCases = {
 		try {
 			for (const legendNode of [
 				drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [1, 2] }, { id: "yard", values: [1, 2] }] }).querySelector("chart-legend"),
-				testStage.appendChild(blockNode({ kind: "day-bars", label: "Visits", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", room: "hall", value: 3 }, { day: "2026-05-04", room: "yard", value: 2 }] }, "0", {})).querySelector("bars-legend")]) {
+				testStage.appendChild(blockNode({ kind: "day-bars", label: "Visits", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", room: "hall", value: 3 }, { day: "2026-05-04", room: "yard", value: 2 }] }, "0", {})).querySelector("chart-legend")]) {
 				const [oneBox, otherBox] = [...legendNode.querySelectorAll("li:not(.legend-heads)")].map((itemNode) => itemNode.getBoundingClientRect());
-				assertEqual([oneBox.left - legendNode.closest("view-block").getBoundingClientRect().left, oneBox.top === otherBox.top], [0, true], legendNode.localName);
+				assertEqual([oneBox.left - legendNode.closest("view-block").getBoundingClientRect().left, oneBox.top === otherBox.top], [0, true], legendNode.closest("view-block").dataset.kind);
 			}
 		} finally {
 			testStage.style.width = "";
@@ -293,7 +293,7 @@ const testCases = {
 		for (const drawnNode of [
 			drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [1, 2] }, { id: "yard", values: [1, 2] }] }),
 			testStage.appendChild(blockNode({ kind: "day-bars", label: "Visits", groupings: [{ name: "room" }], rows: [{ day: "2026-05-04", room: "hall", value: 3 }, { day: "2026-05-04", room: "yard", value: 2 }] }, "0", {}))]) {
-			drawnNode.dataset.kind === "chart" ? showWay(drawnNode, "table") : drawnNode.querySelector("details").open = true;
+			showWay(drawnNode, "table");
 			const cellLooks = [...drawnNode.querySelectorAll("bars-table tbody tr:first-child > *")].map((cellNode) => getComputedStyle(cellNode)).map(({ textAlign, borderBottomWidth }) => `${textAlign} ${borderBottomWidth}`);
 			assertEqual(cellLooks, ["start 1px", "end 1px", "end 1px", "end 1px"], drawnNode.dataset.kind);
 		}

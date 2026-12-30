@@ -12,6 +12,7 @@ import { openPanel } from "../mlt261/panel.js";
 import { PartFinder } from "../mlt261/part-finder.js";
 import { shapeNode } from "../mlt261/shape.js";
 import { linkNode, valueNode } from "../mlt261/values.js";
+import { CHART_FORMS } from "./chart-forms.js";
 import { chartNodes } from "./chart-view.js";
 import { compareNodes } from "./compare.js";
 import { dayBarsNodes } from "./day-bars.js";
@@ -340,11 +341,12 @@ export const BLOCK_KINDS = {
 		if (!blockData.items) {
 			return chartNodes(blockData, blockPath, blockTools);
 		}
-		const greatestValue = Math.max(...blockData.items.map((barData) => barData.value));
-		return el("table", null, el("tbody", null, ...blockData.items.map((barData) => el("tr", null,
-			el("th", { scope: "row" }, barData.name),
-			el("td", null, el("chart-bar", { style: { "inline-size": `${greatestValue > 0 ? barData.value / greatestValue * 100 : 0}%` } })),
-			el("td", null, barData.label ?? valueNode(barData.value, barData))))));
+		const greatestValue = Math.max(...blockData.items.map((barData) => barData.value)) || 1;
+		// each bar may have a kind and a label of its own, so the whole item stands for its figure
+		return el("chart-rows", null, CHART_FORMS.lying.draw({
+			chartLabel: blockData.label, shownBuckets: blockData.items.map((barData) => ({ barName: barData.name, figures: [barData] })), extentRows: [blockData.items.map((barData) => [0, barData.value])], seriesKeys: ["1"],
+			scalePlace: (barValue) => barValue / greatestValue * 100, rowName: ({ barName }) => barName, figureNode: (barData) => barData.label ?? valueNode(barData.value, barData)
+		}));
 	}
 };
 
@@ -375,7 +377,7 @@ export function blockNode(blockData, blockPath, blockTools) {
 }
 
 /** The part of a block that takes newer data where it stands, by the kind of the block. */
-const MOVED_PARTS = { chart: "chart-body", "day-strip": "strip-body", figures: "dl", gauges: "gauge-list", "heat-calendar": "heat-body", parts: "parts-list", ranked: "ranked-list", "state-bands": "bands-body", states: "states-list" };
+const MOVED_PARTS = { chart: "chart-body", "day-bars": "chart-body", "day-strip": "strip-body", figures: "dl", gauges: "gauge-list", "heat-calendar": "heat-body", parts: "parts-list", ranked: "ranked-list", "state-bands": "bands-body", states: "states-list" };
 
 /** Draws a block that stands with newer data. Under the same title the kinds of `MOVED_PARTS` change in their place, a chart under another title too, and any other content is built again. */
 export function updateBlock(drawnBlock, blockData, blockPath, blockTools) {
