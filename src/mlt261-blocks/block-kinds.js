@@ -15,6 +15,7 @@ import { linkNode, valueNode } from "../mlt261/values.js";
 import { chartNodes } from "./chart-view.js";
 import { compareNodes } from "./compare.js";
 import { dayBarsNodes } from "./day-bars.js";
+import { dayStripNode } from "./day-strip.js";
 import { figuresNode } from "./figures.js";
 import { gaugesNode } from "./gauges.js";
 import { heatCalendarNode } from "./heat-calendar.js";
@@ -289,6 +290,7 @@ export const BLOCK_KINDS = {
 	states: (blockData, blockPath, blockTools) => statesNode(blockData, (itemId, menuItems) => itemsNode(menuItems, `${blockPath}/${itemId}`, blockTools)),
 
 	"heat-calendar": heatCalendarNode,
+	"day-strip": (blockData, blockPath, blockTools) => dayStripNode(blockData, (itemId, menuItems) => itemsNode(menuItems, `${blockPath}/${itemId}`, blockTools)),
 	"state-bands": (blockData, blockPath, blockTools) => stateBandsNode(blockData, (itemId, menuItems) => itemsNode(menuItems, `${blockPath}/${itemId}`, blockTools)),
 	ranked: (blockData, blockPath, blockTools) => rankedNode(blockData, (itemId, menuItems) => itemsNode(menuItems, `${blockPath}/${itemId}`, blockTools)),
 
@@ -373,7 +375,7 @@ export function blockNode(blockData, blockPath, blockTools) {
 }
 
 /** The part of a block that takes newer data where it stands, by the kind of the block. */
-const MOVED_PARTS = { chart: "chart-body", figures: "dl", gauges: "gauge-list", "heat-calendar": "heat-body", parts: "parts-list", ranked: "ranked-list", "state-bands": "bands-body", states: "states-list" };
+const MOVED_PARTS = { chart: "chart-body", "day-strip": "strip-body", figures: "dl", gauges: "gauge-list", "heat-calendar": "heat-body", parts: "parts-list", ranked: "ranked-list", "state-bands": "bands-body", states: "states-list" };
 
 /** Draws a block that stands with newer data. Under the same title the kinds of `MOVED_PARTS` change in their place, a chart under another title too, and any other content is built again. */
 export function updateBlock(drawnBlock, blockData, blockPath, blockTools) {

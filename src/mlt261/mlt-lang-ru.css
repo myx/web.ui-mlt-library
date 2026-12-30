@@ -92,6 +92,9 @@
 	.counted-at::before { content: "Подсчитано"; }
 	.limited-by-role::before { content: "Ваша роль видит не всё"; }
 	.all-changes > summary::after { content: "Все изменения"; }
+	.strip-earlier > summary::after { content: "Раньше"; }
+	.strip-later > summary::after { content: "Позже"; }
+	.overdue > b::after { content: " (опаздывает)"; }
 	button.button-move-earlier::after { content: "Переместить раньше"; }
 	button.button-go::after { content: "Дальше"; }
 	button.button-move-later::after { content: "Переместить позже"; }

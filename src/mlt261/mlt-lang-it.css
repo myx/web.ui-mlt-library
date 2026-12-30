@@ -92,6 +92,9 @@
 	.counted-at::before { content: "Contato"; }
 	.limited-by-role::before { content: "Questo ruolo non vede tutto"; }
 	.all-changes > summary::after { content: "Tutti i cambi"; }
+	.strip-earlier > summary::after { content: "Prima"; }
+	.strip-later > summary::after { content: "Più tardi"; }
+	.overdue > b::after { content: " (in ritardo)"; }
 	button.button-move-earlier::after { content: "Sposta prima"; }
 	button.button-go::after { content: "Avanti"; }
 	button.button-move-later::after { content: "Sposta dopo"; }

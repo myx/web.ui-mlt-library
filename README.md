@@ -101,6 +101,7 @@ One folder is one version, and its name is the version. A published version is n
 | [docs/gauges.md](docs/gauges.md) | Values of now against their limits |
 | [docs/parts.md](docs/parts.md) | What fills a whole, in one bar |
 | [docs/heat.md](docs/heat.md) | A calendar of heat, days by weeks or hours by the days of the week |
+| [docs/strip.md](docs/strip.md) | The strip of what comes, a day on one line of time with now marked |
 | [docs/ranked.md](docs/ranked.md) | The greatest few, and the Rest |
 | [docs/states.md](docs/states.md) | A grid of states, the worst first, and bands of states over time |
 | [docs/elements.md](docs/elements.md) | An element of your own, its name, and the bus between the parts |

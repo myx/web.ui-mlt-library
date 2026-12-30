@@ -414,6 +414,19 @@ const testCases = {
 		});
 	},
 
+	async "a style uses no colour name without a value, or it says what stands in its place"() {
+		for (const [styleName] of styleRows) {
+			const styleText = await fetchText(`${libraryPath}/mlt-style-${styleName}.css`), givenNames = new Set(styleText.match(/--ui-[a-z-]+(?=:)/g));
+			assertEqual([...new Set(styleText.match(/(?<=var\()--ui-[a-z-]+(?=\))/g))].filter((usedName) => !givenNames.has(usedName)), [], styleName);
+		}
+	},
+
+	async "in every style the line of now is seen on its strip"() {
+		await eachLook(`<strip-line><strip-now></strip-now></strip-line>`, (lookStage, styleName, lookName) => {
+			assertEqual(getComputedStyle(lookStage.querySelector("strip-now")).backgroundColor, getComputedStyle(lookStage).color, lookName);
+		});
+	},
+
 	async "in every style any two states of a chart are told apart, with colour blindness too"() {
 		const stateKeys = ["ok", "ask", "bad", "calm"].flatMap((groupName) => [`state-${groupName}-1`, `state-${groupName}-2`]).concat("other");
 		await eachLook(stateKeys.map((stateKey) => `<i data-series="${stateKey}"></i>`).join(""), (lookStage, styleName, lookName) => {
