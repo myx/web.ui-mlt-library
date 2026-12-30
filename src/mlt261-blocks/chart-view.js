@@ -100,8 +100,25 @@ function spanText(startDates, isDateOnly, stretchLength) {
 	}).formatRange(startDates[0], isWholeDays ? new Date(lastEnd - 1) : lastEnd);
 }
 
+/** The states that have a word of their own, each with its colour in the palette `states`. A colour that two share is an error, as nobody could tell them apart. */
+const STATE_COLOURS = new Map([
+	["done", "state-ok-1"], ["check-well", "state-ok-1"], ["running", "state-ok-2"], ["waiting", "state-ask-1"], ["check-warning", "state-ask-1"], ["queued", "state-ask-2"],
+	["failed", "state-bad-1"], ["check-failed", "state-bad-1"], ["suspended", "state-bad-2"], ["check-unknown", null]
+]);
+
 /** The colour of each row, `other` for the rest. With a palette it follows the place. Else those with a colour of their own go first, and the others take what is free. */
 function rowColours(sourceRows, paletteName) {
+	if (paletteName === "states") {
+		const calmColours = ["state-calm-1", "state-calm-2"], takenColours = new Set();
+		return sourceRows.map(({ isRest, rowId, sourceState }) => {
+			const stateColour = isRest ? "other" : STATE_COLOURS.get(sourceState) ?? calmColours.shift();
+			if (!stateColour || takenColours.has(stateColour)) {
+				throw new RangeError(`The palette states has no colour left for ${rowId}`);
+			}
+			takenColours.add(stateColour);
+			return stateColour;
+		});
+	}
 	if (paletteName) {
 		// the ends are always taken, and an even number of steps leaves out the middle
 		const lastStep = Math.max(1, sourceRows.filter(({ isRest }) => !isRest).length - 1);
@@ -123,7 +140,7 @@ function rowColours(sourceRows, paletteName) {
 	});
 }
 
-const rowName = ({ isRest, isAll, shownName, rowId, rowCount }) => isRest ? el("span", { class: isAll ? "chart-rest all" : "chart-rest" }, el("small", null, valueNode(rowCount, { kind: "number" }))) : el("span", null, shownName ?? rowId);
+const rowName = ({ isRest, isAll, shownName, rowId, rowCount, sourceState }) => isRest ? el("span", { class: isAll ? "chart-rest all" : "chart-rest" }, el("small", null, valueNode(rowCount, { kind: "number" }))) : el("span", null, shownName ?? (STATE_COLOURS.has(sourceState) ? valueNode(sourceState, { kind: "state" }) : rowId));
 
 /** A cell of CSV. A text that a spreadsheet would run as a formula begins with an apostrophe. */
 function csvCell(cellValue) {
@@ -202,7 +219,7 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 		const footFigures = (someColumns) => someColumns.map((someColumn) => stretchFigure(someColumn, firstShown, lastShown)), footRow = { headNode: togetherNode(), figures: footFigures(columnList) };
 		const rowNode = ({ headNode, figures, isAside }) => el("tr", { class: isAside && "aside" }, el("th", { scope: "row" }, headNode), ...figures.map((oneFigure) => el("td", null, oneFigure !== null && figureNode(oneFigure))));
 		/** The text of a head, with the word that the language of the page puts before it. */
-		const headText = ({ headNode }) => [getComputedStyle(headNode, "::before").content.match(/^"(.*)"$/u)?.[1], headNode.textContent].filter(Boolean).join(" ");
+		const headText = ({ headNode }) => [getComputedStyle(headNode, "::before").content.match(/^"(.*)"$/u)?.[1], headNode.textContent, ...[...headNode.querySelectorAll(".state")].map((stateNode) => getComputedStyle(stateNode, "::after").content.match(/^"(.*)"$/u)?.[1])].filter(Boolean).join(" ");
 		/** Every source has a column in the copy. Its heads stand in the table while they are read, as only there they have their words. */
 		const csvText = () => {
 			const everyColumn = columnsOf(Infinity), cornerNode = tableNode.querySelector("th");
@@ -223,7 +240,7 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 	}
 	const scaleField = isPart ? { kind: "percent" } : measureField, leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0, isMoney = scaleField.kind === "money" && scaleField.currency;
 	const stepNode = (scaleFigure) => isMoney || scaleField.kind === "number" ? el("span", null, scaleFigure.toLocaleString(pageLanguage(), { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2, ...isMoney && { style: "currency", currency: isMoney } })) : el("span", null, isPart ? valueNode(scaleFigure, scaleField) : figureNode(scaleFigure, { ...measureField, unit: undefined }));
-	const seriesKeys = rowColours(sourceRows, blockData.palette), isByCategory = isPie && pieBy === "category", partRows = isByCategory ? bucketRows : sourceRows, partKeys = isByCategory ? rowColours(bucketRows) : seriesKeys;
+	const seriesKeys = rowColours(sourceRows, blockData.palette), isByCategory = isPie && pieBy === "category", partRows = isByCategory ? bucketRows : sourceRows, partKeys = isByCategory ? rowColours(bucketRows, blockData.palette === "states" ? "states" : undefined) : seriesKeys;
 	const hiddenIds = isByCategory ? chartChoice.hiddenCategories : chartChoice.hiddenSources, hiddenKeys = new Set(partKeys.filter((partKey, partIndex) => hiddenIds.has(partRows[partIndex].rowId))), canStretch = isTrend && !isPie;
 	const shownLimits = isPie || isLying || isPart ? [] : limitLines, placedEvents = canStretch ? eventPlaces(eventList, startDates, isDateOnly, stretchLength) : [];
 	const hasBefore = beforeRows && canStretch && !isPart;

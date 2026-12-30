@@ -60,10 +60,10 @@ export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentLis
 	if (!["asGiven", "greatestFirst"].includes(categoryOrder)) {
 		throw new TypeError(`The categoryOrder is asGiven or greatestFirst, not ${categoryOrder}`);
 	}
-	if (![undefined, "scale", "split"].includes(paletteName)) {
-		throw new TypeError(`The palette of a chart is scale or split, not ${paletteName}`);
+	if (![undefined, "scale", "split", "states"].includes(paletteName)) {
+		throw new TypeError(`The palette of a chart is scale, split or states, not ${paletteName}`);
 	}
-	if (paletteName && sourceList.length > MOST_STEPS) {
+	if (paletteName && paletteName !== "states" && sourceList.length > MOST_STEPS) {
 		throw new RangeError(`A palette ${paletteName} has ${MOST_STEPS} steps at most, not ${sourceList.length}`);
 	}
 	const isCounted = [...sourceList, leftOutSources].some((sentSource) => sentSource?.counts), hasTotals = overallTotal !== undefined || [...sourceList, leftOutSources].some((sentSource) => sentSource?.total !== undefined);
@@ -76,7 +76,7 @@ export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentLis
 	if (leftOutCategories && (isTrend || ((isAdded || isCounted) && leftOutCategories.values.length !== sourceList.length))) {
 		throw new RangeError("leftOut.categories is for a chart of categories, with one value for each source");
 	}
-	const bucketHeads = isTrend ? momentList.map((bucketMoment) => ({ rowId: bucketMoment })) : categoryList.map(({ id: categoryId, name: categoryName, shortName }) => ({ rowId: categoryId, shownName: categoryName, shortName }));
+	const bucketHeads = isTrend ? momentList.map((bucketMoment) => ({ rowId: bucketMoment })) : categoryList.map(({ id: categoryId, name: categoryName, shortName, state: categoryState = paletteName === "states" ? categoryId : undefined }) => ({ rowId: categoryId, shownName: categoryName, shortName, sourceState: categoryState }));
 	/** The figures a service sent for each bucket. They stand by place, so one missing would move all others. */
 	const checkedFigures = (figureList, ownerName) => {
 		if (figureList.length !== bucketHeads.length) {
@@ -111,7 +111,7 @@ export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentLis
 	const foldedFigures = (sourceIndex) => bucketRows.map(({ figures }) => figures[sourceIndex]), foldedCounts = (sourceIndex) => isCounted ? bucketRows.map(({ counts }) => counts[sourceIndex]) : undefined;
 	const totalOf = ({ figures, counts, givenTotal = null }) => isAddedAcross ? addFigures(figures) : isAdded ? figures.at(-1) ?? null : counts ? averageFigures(figures, counts) : givenTotal;
 	const sourceRows = foldRows(
-		sourceList.map(({ id: sourceId, name: sourceName, state: sourceState, total: givenTotal }, sourceIndex) => ({ rowId: sourceId, shownName: sourceName, sourceState, givenTotal, figures: foldedFigures(sourceIndex), counts: foldedCounts(sourceIndex) })),
+		sourceList.map(({ id: sourceId, name: sourceName, state: sourceState = paletteName === "states" ? sourceId : undefined, total: givenTotal }, sourceIndex) => ({ rowId: sourceId, shownName: sourceName, sourceState, givenTotal, figures: foldedFigures(sourceIndex), counts: foldedCounts(sourceIndex) })),
 		leftOutSources && { count: leftOutSources.count, givenTotal: leftOutSources.total, figures: isAdded || leftOutSources.values ? foldedFigures(sourceList.length) : bucketRows.map(() => null), counts: foldedCounts(sourceList.length) },
 		// steps have an order of their own, so none is ranked, folded or left out
 		paletteName ? Infinity : rowLimit,

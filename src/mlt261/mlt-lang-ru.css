@@ -86,6 +86,13 @@
 	step-state.step-failed::after { content: "Не удалось"; }
 	step-state.step-to-do::after { content: "Предстоит"; }
 	step-state.step-skipped::after { content: "Пропущено"; }
+	/* with no weight, so the words of an application win */
+	:where(.state[data-state="running"])::after { content: "Выполняется"; }
+	:where(.state[data-state="done"])::after { content: "Готово"; }
+	:where(.state[data-state="waiting"])::after { content: "Ожидает"; }
+	:where(.state[data-state="queued"])::after { content: "В очереди"; }
+	:where(.state[data-state="failed"])::after { content: "Не удалось"; }
+	:where(.state[data-state="suspended"])::after { content: "Приостановлено"; }
 	.state[data-state="check-well"]::after { content: "В порядке"; }
 	.state[data-state="check-warning"]::after { content: "Предупреждение"; }
 	.state[data-state="check-failed"]::after { content: "Сбой"; }

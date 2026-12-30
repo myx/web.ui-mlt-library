@@ -413,6 +413,21 @@ const testCases = {
 		assertEqual(longMarks.slice(1).filter(({ left: markLeft }, markIndex) => markLeft < longMarks[markIndex].right), [], "long names are cut");
 	},
 
+	"a palette for states gives each state its own colour, whatever stands beside it"() {
+		const statesOf = (sourceStates, chartData) => { const drawnNode = drawChart({ ...AMOUNT, ...manyDays(1), palette: "states", sources: sourceStates.map(([sourceId, stateName], sourceIndex) => ({ id: sourceId, state: stateName, values: [sourceIndex + 1] })), ...chartData }); return textsOf(drawnNode, "[role=alert]")[0] ?? [...drawnNode.querySelectorAll("chart-legend [data-series]")].map((seriesNode) => seriesNode.dataset.series).join(); };
+		assertEqual([statesOf([["done"], ["running"], ["waiting"], ["queued"], ["failed"], ["suspended"]]), statesOf([["failed"], ["running"]]), statesOf([["a", "check-warning"], ["b", "check-well"]])], ["state-ok-1,state-ok-2,state-ask-1,state-ask-2,state-bad-1,state-bad-2", "state-bad-1,state-ok-2", "state-ask-1,state-ok-1"], "by its ID or its state, in the order sent");
+		assertEqual([statesOf([["skipped"], ["failed"], ["held"]]), statesOf([["skipped"], ["held"], ["lost"]]), statesOf([["done"], ["a", "check-well"]])], ["state-calm-1,state-bad-1,state-calm-2", "The palette states has no colour left for lost", "The palette states has no colour left for a"], "states nobody knows are calm, and none looks like another");
+		const pieNode = drawChart({ ...AMOUNT, drawAs: "pie", palette: "states", categories: [{ id: "f", name: "Failed", state: "failed" }, { id: "d", name: "Done", state: "done" }], sources: [{ id: "runs", values: [2, 9] }] });
+		assertEqual([...pieNode.querySelectorAll("chart-legend [data-series]")].map((seriesNode) => seriesNode.dataset.series).sort(), ["state-bad-1", "state-ok-1"], "categories that are states, in a pie");
+		const legendNode = drawChart({ ...AMOUNT, ...manyDays(1), palette: "states", sources: [{ id: "failed", values: [1] }, { id: "x", state: "done", name: "Finished", values: [2] }, { id: "skipped", values: [3] }] }).querySelector("chart-legend");
+		assertEqual([textsOf(legendNode, ".show-part > span"), [...legendNode.querySelectorAll(".show-part > span > .state")].map((stateNode) => stateNode.dataset.state)], [["", "Finished", "skipped"], ["failed"]], "a state with no name says its own word");
+		assertEqual(getComputedStyle(legendNode.querySelector(".state"), "::after").content, "\"Failed\"", "in the language of the page");
+		const ownWords = document.head.appendChild(document.createElement("style"));
+		ownWords.textContent = `@layer mlt.lang { [data-state="failed"]::after { content: "broken off"; } }`;
+		assertEqual(getComputedStyle(legendNode.querySelector(".state"), "::after").content, "\"broken off\"", "and the words of an application win");
+		ownWords.remove();
+	},
+
 	"a palette for a scale or for two directions keeps the order as given, and the colour follows the place"() {
 		const orderedSources = (sourceCount) => Array.from({ length: sourceCount }, (emptySlot, sourceIndex) => ({ id: `step${sourceIndex}`, name: `Step ${sourceIndex}`, values: [sourceIndex === 1 ? 0 : sourceIndex + 1] }));
 		const partsOf = (chartData) => [...drawChart({ ...AMOUNT, ...manyDays(1), ...chartData }).querySelectorAll("chart-legend li")].filter((itemNode) => itemNode.querySelector("i[data-series]")).map((itemNode) => `${itemNode.querySelector(".show-part > span").textContent.trim()} ${itemNode.querySelector("i").dataset.series}`);
@@ -421,7 +436,7 @@ const testCases = {
 		assertEqual(partsOf({ palette: "split", sources: orderedSources(7) }).map((partText) => partText.slice(-1)), ["1", "2", "3", "4", "5", "6", "7"], "seven steps");
 		assertEqual(partsOf({ palette: "scale", sources: orderedSources(2), leftOut: { sources: { count: 3, values: [4] } } }).map((partText) => partText.split(" ").at(-1)), ["scale-1", "scale-7", "other"], "the rest is no step");
 		assertEqual(textsOf(drawChart({ ...AMOUNT, ...manyDays(1), palette: "scale", sources: orderedSources(8) }), "[role=alert]"), ["A palette scale has 7 steps at most, not 8"], "no more than can be told apart");
-		assertEqual(textsOf(drawChart({ ...AMOUNT, ...manyDays(1), palette: "rainbow", sources: orderedSources(2) }), "[role=alert]"), ["The palette of a chart is scale or split, not rainbow"], "a name nobody knows");
+		assertEqual(textsOf(drawChart({ ...AMOUNT, ...manyDays(1), palette: "rainbow", sources: orderedSources(2) }), "[role=alert]"), ["The palette of a chart is scale, split or states, not rainbow"], "a name nobody knows");
 	},
 
 	"a chart names nine sources at most, as there are nine colours"() {
@@ -776,7 +791,8 @@ const testCases = {
 			for (const chartData of [
 				{ ...AMOUNT, ...THREE_HOURS, sources: [{ id: "one", name: 'Hall, "big"', values: [1200.5, null, 0] }, { id: "two", name: "=1+1", values: [1, 2, 3] }], leftOut: { sources: { count: 4, values: [null, 1, null] } } },
 				{ ...AMOUNT, ...manyDays(1), sources: Array.from({ length: 11 }, (emptySlot, sourceIndex) => ({ id: `t${sourceIndex}`, values: [sourceIndex < 9 ? 90 : 1] })), leftOut: { sources: { count: 2, values: [5] } } },
-				{ ...LEVEL, categories: [{ id: "a", name: "-5" }, { id: "b" }], sources: [{ id: "one", values: [-1, 2] }, { id: "two", values: [3, 4] }] }]) {
+				{ ...LEVEL, categories: [{ id: "a", name: "-5" }, { id: "b" }], sources: [{ id: "one", values: [-1, 2] }, { id: "two", values: [3, 4] }] },
+				{ ...AMOUNT, ...manyDays(1), palette: "states", sources: [{ id: "failed", values: [1] }, { id: "done", values: [2] }] }]) {
 				const drawnNode = drawChart(chartData);
 				showWay(drawnNode, "table");
 				drawnNode.querySelector("value-copy > button").click();
@@ -786,6 +802,7 @@ const testCases = {
 		} finally {
 			ownClipboard ? Object.defineProperty(navigator, "clipboard", ownClipboard) : delete navigator.clipboard;
 		}
+		assertEqual(writtenTexts.pop().split("\r\n")[0].split(",").slice(1, 3), ["Failed", "Done"], "a state by its word");
 		assertEqual(writtenTexts.map((writtenText) => writtenText.split("\r\n")), [
 			[',"Hall, ""big""",\'=1+1,The Rest 4,Total', "2026-05-04T10:00:00Z,1200.5,1,,1201.5", "2026-05-04T11:00:00Z,,2,1,3", "2026-05-04T12:00:00Z,0,3,,3", "Total,1200.5,6,1,1207.5"],
 			[",t0,t1,t2,t3,t4,t5,t6,t7,t8,t9,t10,The Rest 2,Total", "2026-05-01,90,90,90,90,90,90,90,90,90,1,1,5,817"],

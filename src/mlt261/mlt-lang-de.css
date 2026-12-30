@@ -86,6 +86,13 @@
 	step-state.step-failed::after { content: "Fehlgeschlagen"; }
 	step-state.step-to-do::after { content: "Offen"; }
 	step-state.step-skipped::after { content: "Ausgelassen"; }
+	/* with no weight, so the words of an application win */
+	:where(.state[data-state="running"])::after { content: "Läuft"; }
+	:where(.state[data-state="done"])::after { content: "Fertig"; }
+	:where(.state[data-state="waiting"])::after { content: "Wartet"; }
+	:where(.state[data-state="queued"])::after { content: "Eingereiht"; }
+	:where(.state[data-state="failed"])::after { content: "Fehlgeschlagen"; }
+	:where(.state[data-state="suspended"])::after { content: "Angehalten"; }
 	.state[data-state="check-well"]::after { content: "In Ordnung"; }
 	.state[data-state="check-warning"]::after { content: "Warnung"; }
 	.state[data-state="check-failed"]::after { content: "Fehlgeschlagen"; }

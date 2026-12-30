@@ -406,6 +406,14 @@ const testCases = {
 		});
 	},
 
+	async "in every style any two states of a chart are told apart, with colour blindness too"() {
+		const stateKeys = ["ok", "ask", "bad", "calm"].flatMap((groupName) => [`state-${groupName}-1`, `state-${groupName}-2`]).concat("other");
+		await eachLook(stateKeys.map((stateKey) => `<i data-series="${stateKey}"></i>`).join(""), (lookStage, styleName, lookName) => {
+			const markNodes = [...lookStage.children];
+			assertEqual(markNodes.flatMap((oneNode, nodeIndex) => markNodes.slice(nodeIndex + 1).flatMap((otherNode) => EYE_KINDS.flatMap(([eyeName, leastDistance, eyeRows]) => alikePairs([oneNode, otherNode], eyeRows, leastDistance).map((pairText) => `${pairText}, ${eyeName}`)))), [], `${lookName}, too much alike`);
+		});
+	},
+
 	async "a text is readable on its tone, and on the tone of a head"() {
 		const toneText = await fetchText("../styles/source/tones/colour.css");
 		const tonePairs = [...toneText.matchAll(/--tone-([a-z]+): (#[0-9a-f]+); --tone-\1-ink: (#[0-9a-f]+);/g)];
