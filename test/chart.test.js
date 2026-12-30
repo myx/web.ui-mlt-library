@@ -49,6 +49,12 @@ const stretchOf = (drawnNode) => [textsOf(drawnNode, "chart-head > span").join()
 const manyDays = (dayCount) => ({ eachLasts: "day", moments: Array.from({ length: dayCount }, (emptySlot, dayIndex) => new Date(Date.UTC(2026, 4, 1 + dayIndex)).toISOString().slice(0, 10)) });
 const addAll = (figureList) => figureList.reduce((figureSum, oneFigure) => figureSum + (oneFigure ?? 0), 0);
 
+const roundRows = (figureList) => figureList.map((oneFigure) => oneFigure === null ? null : Math.round(oneFigure * 100) / 100);
+/** Waiting times, each with how many were counted. An average of the averages would be another figure in every sum. */
+const WAITING = { ...RATIO, ...THREE_HOURS, sources: [{ id: "desk", values: [10, 20, null], counts: [1, 3, 0] }, { id: "phone", values: [40, null, 30], counts: [1, 0, 2] }] };
+/** Different visitors. One seen in two hours, or by two sources, is one visitor. */
+const VISITORS = { ...RATIO, ...THREE_HOURS, sources: [{ id: "web", values: [5, 6, 7], total: 9 }, { id: "app", values: [1, 2, 3], total: 4 }], overallValues: [5, 7, 8], overallTotal: 11 };
+
 const testCases = {
 	"moments make a trend, categories make a distribution, and both or none is said"() {
 		assertEqual(chartFigures({ ...AMOUNT, ...THREE_HOURS, sources: [] }).chartType, "trend", "with moments");
@@ -288,6 +294,74 @@ const testCases = {
 		assertEqual(coloursOf({ elm: 9, cedar: 5 }), { elm: "1", cedar: "3" }, "a new source takes the first colour that is free in its chart");
 		assertEqual(coloursOf({ elm: 9, ash: 5 }), { elm: "1", ash: "2" }, "two of one colour never meet in one chart");
 		assertEqual(coloursOf({ ash: 9, birch: 5 }), { ash: "1", birch: "2" }, "and a source that had to give way has its own again elsewhere");
+	},
+
+	"an average with its counts is joined by them, over sources, over buckets and in the rest"() {
+		const { sourceRows, bucketRows, grandTotal } = chartFigures(WAITING);
+		assertEqual([rowIds(sourceRows), roundRows(rowTotals(sourceRows)), roundRows(rowTotals(bucketRows)), roundRows([grandTotal])], [["phone", "desk"], [33.33, 17.5], [25, 20, 30], [24.29]], "no average of averages");
+		const restRow = chartFigures({ ...WAITING, maxNamed: 1, leftOut: { sources: { count: 4, values: [5, 5, 5], counts: [2, 0, 2] } } }).sourceRows[1];
+		assertEqual([restRow.rowCount, roundRows(restRow.figures), roundRows([restRow.rowTotal])], [5, [6.67, 20, 5], [11.25]], "the rest, with what the service left out");
+		assertEqual(roundRows(rowTotals(chartFigures({ ...WAITING, overallValues: [1, 2, 3] }).bucketRows)), [1, 2, 3], "what the service says of all goes first");
+		const { sourceRows: landRows, bucketRows: landBuckets } = chartFigures({ ...RATIO, categories: [{ id: "a" }, { id: "b" }, { id: "c" }], categoryOrder: "greatestFirst", maxNamed: 2, sources: [{ id: "low", values: [1, 9, 3], counts: [1, 1, 3] }, { id: "high", values: [5, 5, 5], counts: [1, 1, 1] }] });
+		assertEqual([rowIds(landRows), rowIds(landBuckets), roundRows(rowTotals(landBuckets))], [["high", "low"], ["b", "c", "rest"], [7, 3.5, 3]], "categories stand by their average");
+	},
+
+	"an average joins the categories that the service left out"() {
+		const { sourceRows, bucketRows, grandTotal } = chartFigures({ ...RATIO, categories: [{ id: "a" }], sources: [{ id: "one", values: [10], counts: [1] }], leftOut: { categories: { count: 4, values: [20], counts: [3] } } });
+		assertEqual([rowTotals(sourceRows), rowTotals(bucketRows), grandTotal], [[17.5], [10, 20], 17.5], "by their counts");
+	},
+
+	"different things are counted by the service alone, for each source and for all"() {
+		const { sourceRows, grandTotal } = chartFigures(VISITORS);
+		assertEqual([rowTotals(sourceRows), grandTotal], [[9, 4], 11], "as sent, and never added");
+		assertEqual(chartFigures({ ...VISITORS, maxNamed: 1, leftOut: { sources: { count: 2, values: [1, 1, 1], total: 2 } } }).sourceRows[1].rowTotal, null, "a rest that the chart made has none");
+		assertEqual(chartFigures({ ...VISITORS, leftOut: { sources: { count: 2, values: [1, 1, 1], total: 2 } } }).sourceRows[2].rowTotal, 2, "a rest that the service made has its own");
+	},
+
+	"counts and totals that do not fit are an error"() {
+		const [deskSource, phoneSource] = WAITING.sources;
+		assertThrows({ ...AMOUNT, ...THREE_HOURS, sources: [deskSource] }, /counts.* never adds up/, "an amount with counts");
+		assertThrows({ ...WAITING, sources: [deskSource, { id: "phone", values: [1, 2, 3] }] }, /phone has no counts/, "one source without");
+		assertThrows({ ...WAITING, leftOut: { sources: { count: 1, values: [1, 1, 1] } } }, /leftOut.sources has no counts/, "the rest without");
+		assertThrows({ ...WAITING, sources: [{ ...phoneSource, counts: [1] }] }, /counts of phone has 1 values/, "too few");
+		assertThrows({ ...WAITING, sources: [{ id: "one", values: [1, 2, 3], counts: [1, null, 1] }] }, /counts of one lacks the count/, "a known value whose count is not known");
+		assertThrows({ ...AMOUNT, ...THREE_HOURS, sources: [], overallTotal: 3 }, /overallTotal .* never adds up/, "an amount with a total of its own");
+		assertThrows({ ...WAITING, overallTotal: 3 }, /counts or totals/, "both");
+	},
+
+	"the legend, the head and the table name an average and different things as what they are"() {
+		const wordOf = (shownNode) => getComputedStyle(shownNode, "::before").content, legendOf = (drawnNode) => [...drawnNode.querySelectorAll("chart-legend .show-part")].map((partButton) => `${partButton.querySelector("span").textContent} ${partButton.querySelector("b").textContent}`);
+		const headOf = (drawnNode) => textsOf(drawnNode, "chart-head > b").join(), headWords = (drawnNode) => [...drawnNode.querySelectorAll(".legend-heads > span")].map(wordOf);
+		const waitingNode = drawChart({ ...WAITING, measure: { ...RATIO.measure, digits: 1 } }), visitorsNode = drawChart(VISITORS);
+		assertEqual([headOf(waitingNode), legendOf(waitingNode), headWords(waitingNode)], ["24.3", ["phone 33.3", "desk 17.5"], ["\"Average\"", "\"Latest\"", "\"Least\"", "\"Greatest\""]], "averages");
+		assertEqual([headOf(visitorsNode), legendOf(visitorsNode), headWords(visitorsNode)[0]], ["11", ["web 9", "app 4"], "\"Different\""], "different ones");
+		const footOf = (drawnNode) => {
+			showWay(drawnNode, "table");
+			return [wordOf(drawnNode.querySelector("thead th:last-child > span")), wordOf(drawnNode.querySelector("tfoot th > span")), textsOf(drawnNode, "tfoot td")];
+		};
+		assertEqual(footOf(waitingNode), ["\"Average\"", "\"Average\"", ["33.3", "17.5", "24.3"]], "the table of averages");
+		assertEqual(footOf(visitorsNode), ["\"Different\"", "\"Different\"", ["9", "4", "11"]], "the table of different ones");
+		showWay(waitingNode, "lines");
+		waitingNode.querySelector("chart-legend .show-part").click();
+		assertEqual(headOf(waitingNode), "17.5", "without the hidden source, by the counts of the others");
+		showWay(visitorsNode, "lines");
+		const placeNode = visitorsNode.querySelector("chart-plot");
+		pressKey(placeNode, "Home");
+		assertEqual([headOf(visitorsNode), legendOf(visitorsNode)], ["5", ["web 5", "app 1"]], "one hour");
+		pressKey(placeNode, "ArrowRight", true);
+		assertEqual([headOf(visitorsNode), legendOf(visitorsNode)], ["", ["web –", "app –"]], "two hours together nobody can work out");
+	},
+
+	"the time before an average is joined by its own counts, and before different things by the service"() {
+		const beforeOf = (chartData, compareWith) => drawChart({ ...chartData, measure: { ...RATIO.measure, digits: 1 }, compareWith: { name: "Before", moments: THREE_HOURS.moments, ...compareWith } });
+		const pastOf = (drawnNode) => textsOf(drawnNode, "chart-legend .before-entry b").join(), waitingNode = beforeOf(WAITING, { sources: [{ id: "desk", values: [10, 40, 40], counts: [8, 1, 1] }, { id: "phone", values: [90, null, null], counts: [2, 0, 0] }] });
+		assertEqual(pastOf(waitingNode), "28.3", "the whole time, by the counts");
+		waitingNode.querySelector("chart-legend .show-part").click();
+		assertEqual(pastOf(waitingNode), "16.0", "without the hidden source");
+		const visitorsNode = beforeOf(VISITORS, { sources: [{ id: "web", values: [4, 4, 4], total: 6 }], overallValues: [4, 5, 6], overallTotal: 8 });
+		assertEqual(pastOf(visitorsNode), "8.0", "as the service counted them");
+		showWay(visitorsNode, "table");
+		assertEqual(textsOf(visitorsNode, "tfoot td"), ["9.0", "4.0", "11.0", "8.0"], "and in the table");
 	},
 
 	"a table wider than its chart scrolls, and does not stand over the edge"() {

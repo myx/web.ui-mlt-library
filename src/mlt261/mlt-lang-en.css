@@ -40,11 +40,14 @@
 	span.series-none::before { content: "None"; }
 	span.series-sum::before { content: "Total"; }
 	span.series-together::before { content: "All together"; }
+	span.series-average::before { content: "Average"; }
+	span.series-different::before { content: "Different"; }
 	.greatest-part::before { content: "Greatest: "; }
 	.highest-bucket::before { content: "Highest: "; }
 	.lowest-bucket::before { content: "Lowest: "; }
 	chart-sentence > span::after { content: ". "; }
 	.part-fact.total::before { content: "Total"; }
+	.part-fact.different::before { content: "Different"; }
 	.part-fact.latest::before { content: "Latest"; }
 	.part-fact.least::before { content: "Least"; }
 	.part-fact.average::before { content: "Average"; }

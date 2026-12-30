@@ -223,6 +223,19 @@ A bucket is one place on the axis, and the buckets decide the type. A chart has 
 
 `overallValues` has the figure of all together for each bucket. It is for a measure that never adds up, because nobody can compute it from the parts.
 
+A measure that never adds up may say more. Then the chart has a figure for the whole time, for the rest and for all together. A chart has one of the two, never both, and a measure that adds up has neither.
+
+| What it is | Fields | What the chart does with them |
+|---|---|---|
+| An average, such as a waiting time | `counts` in each source, one for each value: how many it is the average of | Joins averages by their counts. An average of averages is never shown |
+| Different things, such as visitors | `total` in each source, and `overallTotal` for all together: how many different ones in the whole time | Shows them as they are, for the whole time alone. For one bucket it shows the value, and for a shorter stretch "–" |
+
+- With `counts` every source has them, and so have `leftOut.sources` and `leftOut.categories`. A known value with no count is an error. The count of a value that is `null` is not read.
+- `overallValues` goes before the average that the chart works out.
+- `leftOut.sources.total` is the number of different things in all that was left out. Where the chart puts one more source into the rest, that number is not known.
+- `compareWith` takes the same fields for the time before.
+- `digits` of the measure says how far an average is shown.
+
 ## Who is named
 
 - `maxNamed` sources are named, 9 where nothing is said. The block names 9 at most, as there are nine colours, and 6 where bars stand side by side. All others stand as one rest, which is always the last row.
@@ -244,7 +257,7 @@ A service that does not send every source or category says in `leftOut` what it 
 | `leftOut.categories` | `count`, and `values` with one figure for each source: the sum of the categories left out |
 | `leftOut.sources.inLeftOutCategories` | Where both are left out: the figure of those sources in those categories |
 
-- A measure that never adds up may have `count` alone. Its `leftOut.sources.values` are the figures of all that was left out, counted by the service, and are shown as they are and never added. Where the chart itself puts one more source into the rest, the figure of the rest is not known, so send no more sources than are named.
+- A measure that never adds up may have `count` alone. Its `leftOut.sources.values` are the figures of all that was left out, counted by the service, and are shown as they are and never added. Where the chart itself puts one more source into the rest, the figure of the rest is not known, so send no more sources than are named. With `counts` it is known, as the chart joins them.
 - The service ranks as the chart does. Otherwise a source it left out may be greater than one that is named.
 
 ## What comes back

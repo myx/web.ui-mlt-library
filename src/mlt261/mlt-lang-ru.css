@@ -40,11 +40,14 @@
 	span.series-none::before { content: "Нет"; }
 	span.series-sum::before { content: "Всего"; }
 	span.series-together::before { content: "Все вместе"; }
+	span.series-average::before { content: "Среднее"; }
+	span.series-different::before { content: "Разных"; }
 	.greatest-part::before { content: "Больше всего: "; }
 	.highest-bucket::before { content: "Самое высокое: "; }
 	.lowest-bucket::before { content: "Самое низкое: "; }
 	chart-sentence > span::after { content: ". "; }
 	.part-fact.total::before { content: "Всего"; }
+	.part-fact.different::before { content: "Разных"; }
 	.part-fact.latest::before { content: "Последнее"; }
 	.part-fact.least::before { content: "Минимум"; }
 	.part-fact.average::before { content: "Среднее"; }

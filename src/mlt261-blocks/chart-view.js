@@ -4,7 +4,7 @@ import { clearNode } from "../mlt261/clear.js";
 import { copyNode } from "../mlt261/copy.js";
 import { el, raiseState, replaceChildren } from "../mlt261/markup.js";
 import { DAY_SHAPE, momentDate, pageLanguage, valueNode } from "../mlt261/values.js";
-import { addFigures, chartFigures, MOST_STEPS } from "./chart-figures.js";
+import { addFigures, averageFigures, chartFigures, MOST_STEPS } from "./chart-figures.js";
 import { CHART_FORMS, roundPlace } from "./chart-forms.js";
 
 /** So many colours stand apart. A source past them joins the rest. */
@@ -151,7 +151,8 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 		...blockData, pinnedSources, maxNamed: mostNamed, smallAgainst: isPieAsked || drawAs === "areas" || (drawAs === "bars" && momentList?.length > MOST_BARS) ? "whole" : "greatest",
 		...isPieAsked && pieBy === "category" && blockData.categories?.length > MOST_COLOURS && { categoryOrder: "greatestFirst" }
 	});
-	const measureField = { kind: "number", ...givenMeasure }, isAdded = measureField.addsUp !== "never", isLatest = isTrend && measureField.addsUp !== "always", knownFigures = sourceRows.flatMap(({ figures }) => figures).filter((oneFigure) => oneFigure !== null);
+	const measureField = { kind: "number", ...givenMeasure }, isAdded = measureField.addsUp !== "never", isCounted = sourceRows.some(({ counts }) => counts), isDifferent = !isAdded && [blockData.overallTotal, blockData.leftOut?.sources?.total, ...blockData.sources.map(({ total: givenTotal }) => givenTotal)].some((givenTotal) => givenTotal !== undefined);
+	const wholeName = isCounted ? "average" : isDifferent ? "different" : isTrend && measureField.addsUp !== "always" ? "latest" : "total", isLatest = wholeName === "latest", hasWhole = isAdded || isCounted || isDifferent, knownFigures = sourceRows.flatMap(({ figures }) => figures).filter((oneFigure) => oneFigure !== null);
 	if (knownFigures.length === 0) {
 		return { offeredWays: [], shownNodes: [el("bars-none")] };
 	}
@@ -180,17 +181,24 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 	const bucketName = (bucketRow) => !isTrend ? rowName(bucketRow) : stretchLength === "month" ? valueNode(bucketRow.rowId.slice(0, 7), { kind: "month" }) : valueNode(bucketRow.rowId, { kind: isDateOnly ? "day" : "moment" });
 	/** The time before, by place: a bucket that it lacks is a gap, and one too many is left out. */
 	const beforeRows = isTrend && compareWith && chartFigures({ measure: givenMeasure, ...compareWith, maxNamed: Infinity }), beforeFigures = ({ figures }) => bucketRows.map((emptySlot, bucketIndex) => figures[bucketIndex] ?? null);
+	/** The time before as one row, with how many of those sources stand behind each figure. */
+	const beforeColumn = (countedRows, pastTotals, pastWhole) => ({ figures: beforeFigures({ figures: pastTotals }), counts: isCounted ? bucketRows.map((emptySlot, bucketIndex) => addFigures(countedRows.map(({ counts }) => counts?.[bucketIndex] ?? 0))) : undefined, rowTotal: pastWhole });
+	/** One figure of several buckets: the latest, the sum or the average. Different things are known only for the whole time, from the service. */
+	const joinFigures = (figureList, countList, wholeTotal) => figureList.length === 1 ? figureList[0] : isLatest ? figureList.at(-1) : isAdded ? addFigures(figureList) : isCounted ? averageFigures(figureList, countList) : figureList.length === bucketRows.length ? wholeTotal : null;
+	/** The figure of one row over some buckets. */
+	const stretchFigure = ({ figures, counts, rowTotal }, firstIndex, lastIndex) => joinFigures(figures.slice(firstIndex, lastIndex + 1), counts?.slice(firstIndex, lastIndex + 1), rowTotal);
 	const wholeFigure = ({ figures, rowTotal }) => rowTotal ?? (figures.length === 1 ? figures[0] : null);
 	const placeByMoment = new Map(isTrend ? bucketRows.map(({ rowId }, bucketIndex) => [rowId, bucketIndex]) : []), wholeEnd = bucketRows.length - 1;
 	const keptEnds = isTrend && chartChoice.stretchEnds?.map((keptMoment) => placeByMoment.get(keptMoment));
 	// the stretch that is drawn counts in the whole time, what is pointed at or being chosen counts in the stretch
 	let [firstShown, lastShown] = keptEnds && !keptEnds.includes(undefined) ? keptEnds : [0, wholeEnd];
 	if (chartChoice.drawAs === "table" && offeredWays.includes("table")) {
-		const allFigures = bucketRows.map(({ rowTotal }) => rowTotal), hasFoot = isAdded && !isLatest && bucketRows.length > 1;
-		const columnsOf = (columnLimit) => [...chartFigures({ ...blockData, pinnedSources, maxNamed: columnLimit }).sourceRows.map((sourceRow) => ({ headNode: rowName(sourceRow), figures: sourceRow.figures })), ...hasSeveral && allFigures.some((oneFigure) => oneFigure !== null) ? [{ headNode: el("span", { class: isAdded ? "series-sum" : "series-together" }), figures: allFigures }] : [], ...beforeRows ? [{ headNode: el("span", null, compareWith.name), figures: beforeFigures({ figures: beforeRows.bucketRows.map(wholeFigure) }) }] : []];
+		const togetherRow = { figures: bucketRows.map(({ rowTotal }) => rowTotal), counts: isCounted ? bucketRows.map(({ counts }) => addFigures(counts)) : undefined, rowTotal: grandTotal }, hasFoot = hasWhole && !isLatest && bucketRows.length > 1;
+		const togetherNode = () => el("span", { class: isAdded ? "series-sum" : hasWhole ? `series-${wholeName}` : "series-together" }), pastColumn = beforeRows && beforeColumn(beforeRows.sourceRows, beforeRows.bucketRows.map(wholeFigure), beforeRows.grandTotal);
+		const columnsOf = (columnLimit) => [...chartFigures({ ...blockData, pinnedSources, maxNamed: columnLimit }).sourceRows.map((sourceRow) => ({ ...sourceRow, headNode: rowName(sourceRow) })), ...hasSeveral && togetherRow.figures.some((oneFigure) => oneFigure !== null) ? [{ ...togetherRow, headNode: togetherNode() }] : [], ...pastColumn ? [{ ...pastColumn, headNode: el("span", null, compareWith.name) }] : []];
 		const columnList = columnsOf(Math.min(blockData.maxNamed ?? MOST_COLUMNS, MOST_COLUMNS));
 		const tableRows = bucketRows.map((bucketRow, bucketIndex) => ({ headNode: bucketName(bucketRow), figures: columnList.map(({ figures }) => figures[bucketIndex]), isAside: bucketIndex < firstShown || bucketIndex > lastShown }));
-		const footFigures = (someColumns) => someColumns.map(({ figures }) => addFigures(figures.slice(firstShown, lastShown + 1))), footRow = { headNode: el("span", { class: "series-sum" }), figures: footFigures(columnList) };
+		const footFigures = (someColumns) => someColumns.map((someColumn) => stretchFigure(someColumn, firstShown, lastShown)), footRow = { headNode: togetherNode(), figures: footFigures(columnList) };
 		const rowNode = ({ headNode, figures, isAside }) => el("tr", { class: isAside && "aside" }, el("th", { scope: "row" }, headNode), ...figures.map((oneFigure) => el("td", null, oneFigure !== null && figureNode(oneFigure))));
 		/** The text of a head, with the word that the language of the page puts before it. */
 		const headText = ({ headNode }) => [getComputedStyle(headNode, "::before").content.match(/^"(.*)"$/u)?.[1], headNode.textContent].filter(Boolean).join(" ");
@@ -219,10 +227,11 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 	const shownLimits = isPie || isLying || isPart ? [] : limitLines, placedEvents = canStretch ? eventPlaces(eventList, startDates, isDateOnly, stretchLength) : [];
 	const hasBefore = beforeRows && canStretch && !isPart;
 	let drawnChart, pointedIndex = -1, chosenEnds = null;
-	/** The figure of one row over some buckets: the sum of an amount, the latest of any other. */
-	const stretchFigure = ({ figures }, firstIndex, lastIndex) => isLatest ? figures[lastIndex] : addFigures(figures.slice(firstIndex, lastIndex + 1));
-	/** The figure of all rows together over some buckets. That of a ratio comes from the service, for moments alone. */
-	const stretchTotal = (someBuckets) => !isAdded && !isTrend ? null : isLatest ? someBuckets.at(-1).rowTotal : addFigures(someBuckets.map(({ rowTotal }) => rowTotal));
+	/** The figure of all that is shown together over some buckets. One source alone is its own whole. */
+	const stretchTotal = (someBuckets) => {
+		const shownRows = sourceRows.filter((sourceRow, sourceIndex) => !hiddenKeys.has(seriesKeys[sourceIndex]));
+		return joinFigures(someBuckets.map(({ rowTotal }) => rowTotal), someBuckets.map(({ countTotal }) => countTotal), (shownRows.length === sourceRows.length ? grandTotal : null) ?? (shownRows.length === 1 ? shownRows[0].rowTotal : null));
+	};
 
 	const factNames = isPie || sourceRows.length < 2 ? [] : !isTrend ? isAdded && !hasNegative && grandTotal > 0 ? ["share"] : [] : bucketRows.length < 2 ? [] : [...isLatest ? [] : ["latest"], "least", ...isAdded ? ["average"] : [], "greatest"];
 	/** What the legend says of one row beside its figure. A bucket that is not over is no least and in no average, and only the service could average a ratio. */
@@ -246,7 +255,7 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 
 	/** The figures of one bucket on top and in the legend, of a stretch with a last one, or of all with -1. */
 	const showBucket = (bucketIndex, lastIndex = bucketIndex) => {
-		const { shownBuckets, extentRows, shownTotal, scalePlace, beforeTotals } = drawnChart, isAll = bucketIndex === -1, isStretch = lastIndex !== bucketIndex, shownBucket = isStretch ? undefined : shownBuckets[bucketIndex];
+		const { shownBuckets, extentRows, shownTotal, scalePlace, beforeTotals, beforeCounts, pastWhole } = drawnChart, isAll = bucketIndex === -1, isStretch = lastIndex !== bucketIndex, shownBucket = isStretch ? undefined : shownBuckets[bucketIndex];
 		const firstFigure = firstShown + Math.max(0, bucketIndex), lastFigure = isAll ? lastShown : firstShown + lastIndex;
 		if (isAll !== (pointedIndex === -1)) {
 			// shorter words and figures must not move what stands below and beside them
@@ -270,7 +279,7 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 			eventNode.classList.toggle("pointed", Boolean(shownBucket) && Number(eventNode.dataset.bucket) === firstFigure);
 		}
 		const isOneFigure = shownBucket?.figures.length === 1, headFigure = shownBucket ? shownBucket.rowTotal ?? (isOneFigure ? shownBucket.figures[0] : null) : isStretch ? stretchTotal(shownBuckets.slice(bucketIndex, lastIndex + 1)) : shownTotal;
-		const pastFigures = beforeTotals?.slice(Math.max(0, bucketIndex), isAll ? undefined : lastIndex + 1), pastFigure = pastFigures && (isLatest || !isAdded ? pastFigures.at(-1) : addFigures(pastFigures));
+		const pastFigures = beforeTotals?.slice(Math.max(0, bucketIndex), isAll ? undefined : lastIndex + 1), pastFigure = pastFigures && joinFigures(pastFigures, beforeCounts?.slice(Math.max(0, bucketIndex), isAll ? undefined : lastIndex + 1), pastWhole);
 		// a bucket that is not over, and a time with a gap, would make a change that is none
 		const canCompare = pastFigure > 0 && headFigure !== null && isAdded && (isLatest || !pastFigures.includes(null)) && !(isLastUnfinished && lastFigure === wholeEnd);
 		if (hasBefore) {
@@ -291,8 +300,8 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 	const showParts = () => {
 		const isShown = (partRow, partIndex) => !hiddenKeys.has(partKeys[partIndex]), shownSources = isByCategory ? sourceRows : sourceRows.filter(isShown);
 		const stretchRows = bucketRows.slice(firstShown, lastShown + 1), namedBuckets = stretchRows.map((bucketRow, bucketIndex) => {
-			const figures = shownSources.map((sourceRow) => sourceRow.figures[firstShown + bucketIndex]);
-			return { ...bucketRow, figures, rowTotal: isAdded ? addFigures(figures) : hiddenKeys.size === 0 ? bucketRow.rowTotal : null };
+			const figures = shownSources.map((sourceRow) => sourceRow.figures[firstShown + bucketIndex]), counts = isCounted ? shownSources.map((sourceRow) => sourceRow.counts[firstShown + bucketIndex]) : undefined;
+			return { ...bucketRow, figures, countTotal: counts && addFigures(counts), rowTotal: isAdded ? addFigures(figures) : hiddenKeys.size === 0 ? bucketRow.rowTotal : counts ? averageFigures(figures, counts) : null };
 		});
 		const shownBuckets = isByCategory ? namedBuckets.filter(isShown) : namedBuckets, upSums = stretchRows.map(() => 0), downSums = stretchRows.map(() => 0);
 		/** Where each figure begins and ends on the scale. A stack grows away from zero both ways. */
@@ -308,8 +317,8 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 		const pastRows = hasBefore ? beforeRows.sourceRows : [], shownIds = new Set(shownSources.map(({ rowId }) => rowId)), pastById = new Map(pastRows.map((pastRow) => [pastRow.rowId, pastRow]));
 		// what the rest is made of has no name here, so it is what no other source is
 		const isRestShown = shownSources.at(-1)?.isRest || !sourceRows.at(-1).isRest, namedIds = new Set(sourceRows.map(({ rowId }) => rowId)), countedRows = pastRows.filter(({ rowId, isRest }) => shownIds.has(rowId) || (isRestShown && (isRest || !namedIds.has(rowId))));
-		const pastTotals = hasBefore && (hiddenKeys.size === 0 ? beforeRows.bucketRows.map(wholeFigure) : bucketRows.map((emptySlot, bucketIndex) => isAdded ? addFigures(countedRows.map(({ figures }) => figures[bucketIndex] ?? null)) : null));
-		const beforeTotals = pastTotals && beforeFigures({ figures: pastTotals }).slice(firstShown, lastShown + 1);
+		const pastTotals = hasBefore && (hiddenKeys.size === 0 ? beforeRows.bucketRows.map(wholeFigure) : bucketRows.map((emptySlot, bucketIndex) => isAdded ? addFigures(countedRows.map(({ figures }) => figures[bucketIndex] ?? null)) : isCounted ? averageFigures(countedRows.map(({ figures }) => figures[bucketIndex] ?? null), countedRows.map(({ counts }) => counts?.[bucketIndex] ?? 0)) : null));
+		const pastRow = pastTotals && beforeColumn(countedRows, pastTotals, hiddenKeys.size === 0 ? beforeRows.grandTotal : null), beforeTotals = pastRow && pastRow.figures.slice(firstShown, lastShown + 1);
 		const beforeExtents = !hasBefore ? [] : (formName === "lines" ? shownSources.map(({ rowId, isRest }) => isRest || !pastById.has(rowId) ? null : beforeFigures(pastById.get(rowId)).slice(firstShown, lastShown + 1)) : [beforeTotals]).map((figureList) => (figureList ?? []).map((oneFigure) => oneFigure === null ? null : [oneFigure, oneFigure]));
 		// not by spreading, as a long time has more figures than a call takes
 		const [leastFigure, greatestFigure] = [...extentRows.flat(2), ...beforeExtents.flat(2), ...shownLimits.map(({ value: limitFigure }) => limitFigure)].reduce(([leastSoFar, greatestSoFar], oneFigure) => oneFigure === null ? [leastSoFar, greatestSoFar] : [Math.min(leastSoFar ?? oneFigure, oneFigure), Math.max(greatestSoFar ?? oneFigure, oneFigure)], formName === "lines" ? [null, null] : [0, isPart ? 100 : 0]);
@@ -318,7 +327,7 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 		const scalePlace = (scaleFigure) => (scaleFigure - scaleList[0]) / (scaleList.at(-1) - scaleList[0]) * 100;
 		drawnChart = {
 			shownBuckets, extentRows, scalePlace, seriesKeys: isByCategory ? seriesKeys : seriesKeys.filter((seriesKey) => !hiddenKeys.has(seriesKey)),
-			shownTotal: stretchTotal(shownBuckets), beforeTotals: beforeTotals || undefined
+			shownTotal: stretchTotal(shownBuckets), beforeTotals: beforeTotals || undefined, beforeCounts: pastRow?.counts?.slice(firstShown, lastShown + 1), pastWhole: pastRow?.rowTotal
 		};
 		replaceChildren(scaleNode, ...scaleList.map(stepNode).reverse());
 		replaceChildren(linesNode, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } })));
@@ -489,7 +498,7 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 			}
 		}
 	};
-	const headNode = (isTrend || isAdded || canPoint) && el("chart-head", { role: "status" }), sentenceNode = el("chart-sentence"), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" }), marksNode = el("chart-marks", { "aria-hidden": "true" }), markStep = Math.ceil(bucketRows.length / MOST_MARKS);
+	const headNode = (isTrend || hasWhole || canPoint) && el("chart-head", { role: "status" }), sentenceNode = el("chart-sentence"), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" }), marksNode = el("chart-marks", { "aria-hidden": "true" }), markStep = Math.ceil(bucketRows.length / MOST_MARKS);
 	const wholeButton = el("button", { type: "button", class: "whole-time", onClick() {
 		drawEverywhere(null);
 		// the button is gone now, and the focus must not go with it
@@ -535,10 +544,10 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 				hiddenKeys.delete(partKey) || hiddenKeys.add(partKey);
 				showHidden();
 			}
-		}, el("i", { "data-series": partKey }), rowName(partRow), (isTrend || isAdded) && el("b"), isPie && el("small"));
+		}, el("i", { "data-series": partKey }), rowName(partRow), (isTrend || hasWhole) && el("b"), isPie && el("small"));
 	}) : [];
 	const endsNode = formName === "lines" && sourceRows.length > 1 && sourceRows.length <= MOST_ENDS && el("chart-ends", { "aria-hidden": "true" });
-	const headsNode = factNames.length > 0 && el("li", { class: "legend-heads", "aria-hidden": "true" }, el("span", { class: `part-fact ${isLatest ? "latest" : "total"}` }), ...factNames.map((factName) => el("span", { class: `part-fact ${factName}` })));
+	const headsNode = factNames.length > 0 && el("li", { class: "legend-heads", "aria-hidden": "true" }, el("span", { class: `part-fact ${wholeName}` }), ...factNames.map((factName) => el("span", { class: `part-fact ${factName}` })));
 	const beforeNode = hasBefore && el("li", { class: "before-entry" });
 	/** Keeps a source among the named ones, or lets it go. Past the limit the one that was pinned first goes. */
 	const pinButton = (rowId, isPinned) => el("button", { type: "button", class: "pin-source", "aria-pressed": String(isPinned), onClick() {
