@@ -87,6 +87,13 @@
 	:is(button.button-open, .menu-open)::after { content: "Open"; }
 	:is(button.button-open-tab, a.button-open-tab, .menu-open-tab)::after { content: "Open in a new tab"; }
 	:is(button.button-open-address, .menu-open-address)::after { content: "Address"; }
+	.menu-tester::after { content: "For a tester"; }
+	.menu-test-size::after { content: "Size of the page"; }
+	.menu-test-holds::after { content: "What holds here"; }
+	.menu-test-states::after { content: "States"; }
+	.menu-test-dialogs::after { content: "Dialogs"; }
+	.menu-test-connection::after { content: "Connection"; }
+	.menu-test-page::after { content: "Back to the page"; }
 
 	/* a calendar */
 	button.button-calendar-back::after { content: "Before"; }

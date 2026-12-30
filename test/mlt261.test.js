@@ -431,6 +431,121 @@ const testCases = {
 		assertEqual(heardSince(), "light lamp-block ,dim  ,refuse lamp-block ", "each once, and the open screen is asked first");
 	},
 
+	async "a table, a list of sections and the tabs of a block speak and listen on the bus as a field does"() {
+		const { RecordTable } = await import("../src/mlt261/record-table.js"), { SectionList } = await import("../src/mlt261/sections.js"), { blockNode } = await import("../src/mlt261-blocks/index.js");
+		const testPlane = createPlane(), hostNode = testPlane.enter(new PlainScreen()).screen.appendChild(el("div")), heardCommands = [], closedIds = new Set(["later"]);
+		testPlane.onCommand(({ detail: { command: commandName, target: raisingNode, data: commandData } }) => heardCommands.push(`${commandName} ${raisingNode?.localName ?? null} ${JSON.stringify(commandData)}`));
+		const heardSince = () => heardCommands.splice(0).join(" + ");
+
+		const lampTable = new RecordTable(hostNode, { label: "Lamps", command: "lamps-view", columns: [{ name: "who", label: "Who", canSort: true, canFilter: true }, { name: "state", label: "State", options: ["on", "off"], canFilter: true }, { name: "note", label: "Note" }] });
+		lampTable.show([{ id: "a", cells: { who: "Zoe", state: "on" } }, { id: "b", cells: { who: "Ada", state: "off" } }]);
+		const shownRows = () => [...hostNode.querySelectorAll("tbody > tr:not([inert])")].map((rowNode) => rowNode.dataset.row).join("");
+		assertEqual(heardSince(), "", "drawn, and nobody did anything");
+		hostNode.querySelector("th > button").click();
+		assertEqual([shownRows(), heardSince()].join(), 'ba,lamps-view record-table {"order":{"by":"who","isDown":false},"filters":{}}', "a person orders");
+		testPlane.command("lamps-view", null, { filters: { state: "on", who: "zo", note: "x", other: "y" } });
+		assertEqual([shownRows(), hostNode.querySelector("record-filter > select").value, hostNode.querySelector("search-field > input").value, heardSince()].join(), 'a,on,zo,lamps-view record-table {"order":{"by":"who","isDown":false},"filters":{"who":"zo","state":"on"}}', "filters from outside, and only of columns that have one");
+		testPlane.command("lamps-view", null, { order: { by: "note", isDown: true }, filters: {} });
+		assertEqual([shownRows(), hostNode.querySelector("search-field > input").value, heardSince()].join(), 'ba,,lamps-view record-table {"order":{"by":"who","isDown":false},"filters":{}}', "the filters go, and a column with no order is passed over");
+		testPlane.command("lamps-view", null, { filters: {} });
+		assertEqual(heardSince(), 'lamps-view null {"filters":{}}', "what stands already passes as it is");
+
+		const listNode = hostNode.appendChild(el("section-list")), sectionList = new SectionList(listNode, { closedIds, command: "plan-section", build: ({ id: itemId }) => el("p", null, itemId) });
+		sectionList.show([{ id: "now", name: "Now", items: [{ id: "a" }] }, { id: "later", name: "Later", items: [{ id: "b" }] }]);
+		await new Promise((toggleTold) => setTimeout(toggleTold, 50));
+		assertEqual(heardSince(), "", "drawn, and nobody folded");
+		testPlane.command("plan-section", null, { id: "later", isOpen: true });
+		assertEqual([listNode.children[1].open, closedIds.size, listNode.children[1].textContent, heardSince()].join(), 'true,0,Laterb,plan-section section-list {"id":"later","isOpen":true}', "unfolded from outside");
+		listNode.children[0].querySelector("summary").click();
+		await new Promise((toggleTold) => setTimeout(toggleTold, 50));
+		assertEqual([[...closedIds].join(), heardSince()].join(), 'now,plan-section section-list {"id":"now","isOpen":false}', "a person folds, and each is heard once");
+
+		const cardNode = hostNode.appendChild(blockNode({ kind: "card", item: { name: "Ada" }, pages: [{ name: "Facts", block: { kind: "text", text: "On" } }, { name: "Log", block: { kind: "text", text: "Lit" } }] }, "0", { pageCommand: "card-page" })), otherNode = hostNode.appendChild(blockNode({ kind: "tabs", command: "lamp-off", pages: [{ name: "One", block: { kind: "text", text: "1" } }, { name: "Two", block: { kind: "text", text: "2" } }] }, "1", { pageCommand: "card-page" }));
+		const openTabs = () => [...hostNode.querySelectorAll("[role=tab][aria-selected=true]")].map((tabNode) => tabNode.textContent).join();
+		assertEqual([openTabs(), heardSince()].join(), "Facts,One,", "drawn");
+		testPlane.command("card-page", null, { page: "1/1" });
+		assertEqual([openTabs(), heardSince()].join(), 'Facts,Two,card-page tab-list {"page":"1/1"}', "the tabs whose page it is");
+		cardNode.querySelectorAll("[role=tab]")[1].click();
+		cardNode.querySelectorAll("[role=tab]")[1].click();
+		assertEqual([openTabs(), heardSince()].join(), 'Log,Two,card-page tab-list {"page":"0/pages/1"}', "a person opens one, heard once, and a command that an answer names is never raised");
+		testPlane.command("card-page", null, { page: "7/7" });
+		assertEqual(heardSince(), 'card-page null {"page":"7/7"}', "a page that nobody has passes as it is");
+	},
+
+	async "two tables of one name keep a filter that only one of them offers, a text from outside is trimmed, and a section is found by its number"() {
+		const { RecordTable } = await import("../src/mlt261/record-table.js"), { SectionList } = await import("../src/mlt261/sections.js");
+		const testPlane = createPlane(), hostNode = testPlane.enter(new PlainScreen()).screen.appendChild(el("div")), heardCommands = [];
+		testPlane.onCommand(({ detail: { command: commandName, data: commandData } }) => heardCommands.push(`${commandName} ${JSON.stringify(commandData)}`));
+		for (const stateOptions of [["on", "dim"], ["on", "off"]]) {
+			new RecordTable(hostNode, { label: "Lamps", command: "lamps-view", columns: [{ name: "who", label: "Who", canFilter: true }, { name: "state", label: "State", options: stateOptions, canFilter: true }] }).show([]);
+		}
+		const [firstChoice, secondChoice] = hostNode.querySelectorAll("record-filter > select"), textField = hostNode.querySelector("search-field > input");
+		firstChoice.value = "dim";
+		firstChoice.dispatchEvent(new Event("change", { bubbles: true }));
+		assertEqual([firstChoice.value, secondChoice.value, heardCommands.splice(0).join(" + ")].join(), 'dim,,lamps-view {"order":null,"filters":{"state":"dim"}}', "what a person chose stays");
+		testPlane.command("lamps-view", null, { filters: { who: " zo " } });
+		assertEqual(textField.value, "zo", "trimmed as typed words are");
+
+		const closedIds = new Set([3]), listNode = hostNode.appendChild(el("section-list"));
+		new SectionList(listNode, { closedIds, command: "plan-section", build: ({ id: itemId }) => el("p", null, itemId) }).show([{ id: 3, name: "Third", items: [] }]);
+		testPlane.command("plan-section", null, { id: "3", isOpen: true });
+		assertEqual([listNode.firstElementChild.open, closedIds.size].join(), "true,0", "a number and its text name one section");
+	},
+
+	async "a menu for a tester draws each state and dialog the plane knows, sets the connection and says which sizes hold"() {
+		const { testerMenu } = await import("../src/mlt261/tester.js"), testPlane = createPlane(), openedDialogs = [];
+		let drawnCount = 0;
+		testPlane.addStates({ "own-state": (ownPlane) => { ownPlane.element.dataset.own = "drawn"; } });
+		testPlane.addDialogs({ "confirm-word": (dialogPlane, dialogData) => openedDialogs.push(dialogData.word), "message": () => openedDialogs.push("message") });
+		const readMenu = testerMenu(testPlane, { dialogs: { "confirm-word": { word: "hall" } }, drawPage: () => { drawnCount += 1; }, blocks: [[{ id: "clear-kept", label: "Clear" }]] });
+		const hostNode = testPlane.element.appendChild(el("div")), testMenus = new MenuStack(hostNode), heardCommands = [];
+		testPlane.onCommand(({ detail: { command: commandName } }) => heardCommands.push(commandName));
+		testMenus.show(() => [readMenu()]);
+		const pressKey = (entryKey) => hostNode.querySelector(`[data-menu-key="${entryKey}"]`).click();
+		assertEqual(hostNode.querySelector(".menu-facts").textContent.includes(`${testPlane.element.clientWidth} × ${testPlane.element.clientHeight}`), true, "the size of the plane");
+		pressKey("tester/test-states");
+		assertEqual([...hostNode.querySelectorAll('[mlt-click="test-state"]')].map((entryNode) => entryNode.dataset.arg).join(), "connecting,offline,error,unknown,obsolete,own-state", "those of the library and of the application");
+		pressKey("tester/test-states/test-state:offline");
+		assertEqual(testPlane.element.querySelector("screen.offline") !== null, true, "a state of the library");
+		pressKey("tester/test-states/test-state:own-state");
+		assertEqual(testPlane.element.dataset.own, "drawn", "a state of the application");
+		pressKey("tester/test-dialogs");
+		pressKey("tester/test-dialogs/test-dialog:confirm-word");
+		pressKey("tester/test-dialogs/test-dialog:message");
+		assertEqual(openedDialogs.join(), "hall,message", "each dialog, with what it needs");
+		pressKey("tester/test-connection");
+		pressKey("tester/test-connection/test-net:connecting");
+		assertEqual(testPlane.element.dataset.net, "connecting", "the word of the connection");
+		pressKey("tester/test-page");
+		assertEqual([drawnCount, hostNode.querySelectorAll('[data-menu-key="tester/clear-kept"]').length].join(), "1,1", "back to the page, and the entries of the application");
+		pressKey("tester/clear-kept");
+		assertEqual(heardCommands.join(), "clear-kept", "the application hears its own commands alone");
+	},
+
+	async "a brand has a long logo and a small mark: the mark in a narrow head that holds more, the long one wherever there is room"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), logoNode = el("header-logo"), bodyNode = el("header-body", null, el("search-field")), sideNode = el("header-side");
+		try {
+			testPlane.element.querySelector("screen").replaceChildren(el("screen-head", null, logoNode, bodyNode, sideNode));
+			const logoAt = (planeWidth) => {
+				testPlane.element.style.inlineSize = planeWidth;
+				const logoStyle = getComputedStyle(logoNode);
+				return [logoStyle.backgroundImage.match(/(long|mark)\.svg/)?.[1] ?? logoStyle.backgroundImage, parseFloat(logoStyle.inlineSize) > 3 * parseFloat(logoStyle.blockSize)].join();
+			};
+			assertEqual(logoAt("320px"), "none,false", "no brand, no picture");
+			testPlane.element.style.setProperty("--ui-logo", 'url("https://example.org/long.svg")');
+			assertEqual([logoAt("320px"), logoAt("60rem")].join(), "long,false,long,true", "one picture serves every width");
+			testPlane.element.style.setProperty("--ui-logo-mark", 'url("https://example.org/mark.svg")');
+			assertEqual([logoAt("320px"), logoAt("60rem")].join(), "mark,false,long,true", "each in its width");
+			bodyNode.replaceChildren();
+			assertEqual(logoAt("320px"), "long,true", "a head with nothing else has room for the long one");
+			sideNode.remove();
+			bodyNode.remove();
+			assertEqual(logoAt("320px"), "long,true", "and so has the head of a state");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	async "a line of an item, a heading of a menu and a kind of person have small pictures, and a name with none has a neutral one"() {
 		const layoutLink = await addLayout();
 		try {

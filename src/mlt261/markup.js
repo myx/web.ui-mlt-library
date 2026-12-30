@@ -159,3 +159,6 @@ export function removeNode(targetNode) {
 	targetNode && targetNode.remove();
 	return targetNode;
 }
+
+/** A part with a state says on the bus what it is now, under the name in its `mlt-input`. The answer is false where it was refused. */
+export const raiseState = (partNode, stateData) => partNode.dispatchEvent(new CustomEvent("mlt:command", { bubbles: true, cancelable: true, detail: { command: partNode.getAttribute("mlt-input"), data: stateData } }));

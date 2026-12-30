@@ -2,7 +2,7 @@
 
 import { buttonNode } from "./buttons.js";
 import { clearNode } from "./clear.js";
-import { el, replaceChildren, setText } from "./markup.js";
+import { el, raiseState, replaceChildren, setText } from "./markup.js";
 import { syncList } from "./sync-list.js";
 import { momentDate, optionId, optionName, valueNode } from "./values.js";
 
@@ -17,6 +17,7 @@ export class RecordTable {
 	#rowOrder;
 	#rowList = [];
 	#filterValues = new Map();
+	#filterFields = new Map();
 	#pickedIds = new Set();
 	#shownRows = [];
 	#hasMore = false;
@@ -36,8 +37,8 @@ export class RecordTable {
 	#allBox = el("input", { type: "checkbox" });
 	#orderChoice;
 
-	/** The table comes into `hostNode`. `readPage({ order, filters, from, count })` answers `{ rows, hasMore, total }`. */
-	constructor(hostNode, { label: tableLabel, columns: givenColumns, order: firstOrder = null, readPage = null, menuNode = null, actNodes = null }) {
+	/** The table comes into `hostNode`. `readPage({ order, filters, from, count })` answers `{ rows, hasMore, total }`. `command` is its name on the bus. */
+	constructor(hostNode, { label: tableLabel, command: commandName, columns: givenColumns, order: firstOrder = null, readPage = null, menuNode = null, actNodes = null }) {
 		this.#columnList = givenColumns.filter(({ hidden: isHidden }) => !isHidden);
 		this.#rowOrder = firstOrder;
 		this.#readPage = readPage;
@@ -57,6 +58,7 @@ export class RecordTable {
 			const takeFilter = (filterValue, restTime) => {
 				filterValue === "" ? this.#filterValues.delete(columnName) : this.#filterValues.set(columnName, filterValue);
 				this.#draw();
+				this.#tellView();
 				clearTimeout(this.#restTimer);
 				if (!this.#isWhole) {
 					restTime > 0 ? this.#restTimer = setTimeout(() => this.#askRows({ from: 0 }), restTime) : this.#askRows({ from: 0 });
@@ -64,13 +66,16 @@ export class RecordTable {
 			};
 			// the choice of nothing has the name of the column, so the field says what it is about
 			if (columnOptions) {
-				return el("record-filter", null, el("select", { "aria-label": columnLabel, onChange: ({ target: choiceNode }) => takeFilter(choiceNode.value, 0) },
-					el("option", { value: "" }, columnLabel), ...columnOptions.map((optionData) => el("option", { value: optionId(optionData) }, optionName(optionData)))));
+				const choiceNode = el("select", { "aria-label": columnLabel, onChange: () => takeFilter(choiceNode.value, 0) },
+					el("option", { value: "" }, columnLabel), ...columnOptions.map((optionData) => el("option", { value: optionId(optionData) }, optionName(optionData))));
+				this.#filterFields.set(columnName, choiceNode);
+				return el("record-filter", null, choiceNode);
 			}
 			const filterNode = el("input", { type: "search", "aria-label": columnLabel, placeholder: columnLabel, onInput: () => {
 				const typedText = filterNode.value.trim();
 				typedText !== (this.#filterValues.get(columnName) ?? "") && takeFilter(typedText, TYPING_REST);
 			} });
+			this.#filterFields.set(columnName, filterNode);
 			return el("search-field", { "data-i": "search" }, filterNode, clearNode(filterNode));
 		});
 		this.#pickedBar.append(this.#pickedCount, this.#pickedActs, clearButton);
@@ -83,6 +88,10 @@ export class RecordTable {
 					columnData.canSort ? el("button", { type: "button", onClick: () => this.#orderBy({ by: columnData.name, isDown: this.#rowOrder?.by === columnData.name && !this.#rowOrder.isDown }) }, columnData.label ?? columnData.name) : columnData.label ?? columnData.name)), menuNode && el("td"))),
 				this.#bodyNode)),
 			this.#noneNode, this.#moreButton);
+		if (commandName) {
+			this.#tableNode.setAttribute("mlt-input", commandName);
+			this.#tableNode.mltInput = (viewData) => this.#takeView(viewData);
+		}
 		hostNode.append(this.#tableNode);
 		this.#draw();
 	}
@@ -149,9 +158,37 @@ export class RecordTable {
 		}
 	}
 
+	#tellView() {
+		return this.#tableNode.hasAttribute("mlt-input") ? raiseState(this.#tableNode, { order: this.#rowOrder, filters: Object.fromEntries(this.#filterValues) }) : true;
+	}
+
+	/** An order and filters from outside. One that is not given stays, and a column that has none is passed over. */
+	#takeView({ order: givenOrder, filters: givenFilters }) {
+		const isTurned = givenOrder && this.#columnList.some(({ name: columnName, canSort }) => canSort && columnName === givenOrder.by) && (givenOrder.by !== this.#rowOrder?.by || Boolean(givenOrder.isDown) !== Boolean(this.#rowOrder.isDown));
+		const changedFilters = givenFilters ? [...this.#filterFields].map(([columnName, fieldNode]) => {
+			const filterValue = Object.hasOwn(givenFilters, columnName) ? String(givenFilters[columnName] ?? "").trim() : "";
+			// a choice takes only what it offers
+			return { columnName, fieldNode, filterValue: !fieldNode.options || [...fieldNode.options].some(({ value: offeredValue }) => offeredValue === filterValue) ? filterValue : "" };
+		}).filter(({ columnName, filterValue }) => filterValue !== (this.#filterValues.get(columnName) ?? "")) : [];
+		if (!isTurned && changedFilters.length === 0) {
+			return undefined;
+		}
+		if (isTurned) {
+			this.#rowOrder = { by: givenOrder.by, isDown: Boolean(givenOrder.isDown) };
+		}
+		for (const { columnName, fieldNode, filterValue } of changedFilters) {
+			fieldNode.value = filterValue;
+			filterValue === "" ? this.#filterValues.delete(columnName) : this.#filterValues.set(columnName, filterValue);
+		}
+		this.#draw();
+		this.#isWhole || this.#askRows({ from: 0 });
+		return this.#tellView();
+	}
+
 	#orderBy(newOrder) {
 		this.#rowOrder = newOrder;
 		this.#draw();
+		this.#tellView();
 		this.#isWhole || this.#askRows({ from: 0 });
 	}
 

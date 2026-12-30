@@ -90,6 +90,7 @@ sectionList.show([
 - A section has an `id`, a `name`, its `items`, and may have a `count` and a `progress`. `build(item)` gives the element of a row and `update(rowNode, item)`, where it is given, changes one in place, as in `syncList`. A focus in a row stays with that row either way.
 - `closedIds` is the Set of the closed sections. The list changes it as the person folds, and the application keeps it.
 - The rows of a closed section are drawn when it opens.
+- `command` is its name on the bus, see "The bus" in [elements.md](elements.md). Each fold is told there, and one can be asked for.
 - A section that comes anew stays open or closed as the person left it.
 
 ## A tree
@@ -250,6 +251,7 @@ A row is `{ id, cells, isMarked, command, argument }`. `id` is a text, and `cell
 | `order` | `{ by, isDown }`, the order it starts with |
 | `readPage` | Reads rows from the service. It answers `{ rows, hasMore, total }`, and `total` may be left out |
 | `menuNode(row)` | The menu of a row, or nothing |
+| `command` | Its name on the bus, for the order and the filters, see "The bus" in [elements.md](elements.md) |
 | `actNodes(rows)` | What can be done with the picked rows. With it each row has a box to pick it |
 
 - **With every row at hand the table orders and filters by itself.** Where the service said `hasMore`, it asks the service for each order, filter and next page. The rows stand until the answer, and only the newest answer counts. A text is asked for once the typing rests.

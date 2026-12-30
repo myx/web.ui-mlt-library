@@ -2,7 +2,7 @@
 
 import { copyNode } from "../mlt261/copy.js";
 import { itemNode, stepNode } from "../mlt261/items.js";
-import { el } from "../mlt261/markup.js";
+import { el, raiseState } from "../mlt261/markup.js";
 import { PartFinder } from "../mlt261/part-finder.js";
 import { linkNode, valueNode } from "../mlt261/values.js";
 import { dayBarsNodes } from "./day-bars.js";
@@ -177,7 +177,7 @@ export const BLOCK_KINDS = {
 			const innerNode = !pageData.address && blockNode(pageData.block, `${blockPath}/${pageIndex}`, blockTools), tabId = `mlt-tab-${tabsNumber}-${pageIndex}`;
 			if (innerNode || (pageData.address && blockTools.readBlocks)) {
 				tabPages.push({
-					pageData, isRead: !pageData.address,
+					pageData, pagePath: `${blockPath}/${pageIndex}`, isRead: !pageData.address,
 					tabNode: el("button", { type: "button", role: "tab", id: tabId, "aria-controls": `${tabId}-page`, "data-icon": pageData.icon }, pageData.name),
 					pageNode: el("tab-page", { role: "tabpanel", id: `${tabId}-page`, "aria-labelledby": tabId, tabindex: "0" }, innerNode)
 				});
@@ -205,13 +205,19 @@ export const BLOCK_KINDS = {
 				openedPage.pageNode.removeAttribute("aria-busy");
 			}
 		};
+		/** One that is opened by a person or from outside is told on the bus, once. */
+		const turnPage = (openedPage) => {
+			const isOther = openedPage.tabNode.getAttribute("aria-selected") !== "true";
+			openPage(openedPage);
+			return isOther ? !blockTools.pageCommand || raiseState(tabList, { page: openedPage.pagePath }) : undefined;
+		};
 		const tabList = el("tab-list", {
-			role: "tablist",
+			role: "tablist", "mlt-input": blockTools.pageCommand,
 			onClick: ({ target }) => {
 				const pressedPage = tabPages.find(({ tabNode }) => tabNode.contains(target));
 				if (pressedPage) {
 					pressedPage.tabNode.focus();
-					openPage(pressedPage);
+					turnPage(pressedPage);
 				}
 			},
 			onKeydown(keyEvent) {
@@ -221,10 +227,14 @@ export const BLOCK_KINDS = {
 					keyEvent.preventDefault();
 					const nextPage = tabPages[(nextIndex + tabPages.length) % tabPages.length];
 					nextPage.tabNode.focus();
-					openPage(nextPage);
+					turnPage(nextPage);
 				}
 			}
 		}, ...tabPages.map(({ tabNode }) => tabNode));
+		tabList.mltInput = ({ page: askedPath }) => {
+			const askedPage = tabPages.find(({ pagePath }) => pagePath === askedPath);
+			return askedPage && turnPage(askedPage);
+		};
 		openPage(tabPages.find(({ pageData }) => pageData.isOpen) ?? tabPages[0]);
 		return [tabList, ...tabPages.map(({ pageNode }) => pageNode)];
 	},

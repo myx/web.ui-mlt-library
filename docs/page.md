@@ -175,6 +175,22 @@ A screen with `isKept = true` is a window. It stays in the page, out of sight, w
 
 `plane.showConnection(word)` puts the word on the plane as `data-net`. While it is `offline` or `connecting`, a line over the head says so, with a button that raises `retry`. The line stays away while the screen of that state is open.
 
+### A menu for a tester
+
+`testerMenu` shows each screen without causing it. Give it only to who tests, for instance behind a word in the address:
+
+```js
+const readTester = testerMenu(plane, { dialogs: { "confirm-word": { word: "hall" } }, drawPage: () => plane.enter(new HallScreen()) });
+menu.show(() => [...hallMenus(), readTester()]);
+```
+
+- It draws every state and every dialog the plane knows, those of the application among them. `dialogs` has what a dialog needs, by its ID.
+- It sets the word of the connection, and changes nothing of the connection itself.
+- It says the size of the page and which of the queries of a stylesheet hold, such as `(pointer: coarse)`. `menu.draw()` reads them again.
+- `drawPage()` shows the page again after a state. With none there is no such entry.
+- `blocks` are your own entries, for instance one that clears what the browser keeps.
+- Call `testerMenu` once for a plane. The function it gives makes the menu at each drawing.
+
 ### Steps back
 
 `BackSteps` makes the Back of the browser, and the key of a phone, close what lies on top:

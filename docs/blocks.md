@@ -76,6 +76,7 @@ The library knows no command. The application makes what a person presses:
 | `menuNode` | A row of a `table` that has a `menu` | The path `<block>/<row>`, and the row |
 | `formNode` | A `form` | The block, and its path |
 | `readBlocks` | Optional. A page of `tabs` with an `address`, at its first opening | The address and the `values`. It gives a promise of the elements to show. The message of a failure is shown in their place. With no such tool the page has no tab |
+| `pageCommand` | Optional, a name and no function. The command that `tabs` raise with `{ page }`, the path of the page a person opened, and follow from outside | |
 | `partAddress` | Optional. A heading of a `markdown` with `hasContents` | The key of the heading. It gives the address that opens the text there |
 | `drawings` | Optional. `{ byId, byKind }`: the application's own drawings, by the `id` of a block or by a kind | The block, its path and the tools. An `id` goes before a kind, and both before the library's own |
 

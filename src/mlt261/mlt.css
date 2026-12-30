@@ -217,17 +217,29 @@
 		display: block;
 		block-size: 2em;
 		inline-size: 2em;
-		background: center / contain no-repeat;
+		background: var(--ui-logo-mark, var(--ui-logo, none)) center / contain no-repeat;
 	}
 
 	/* Sized by the plane it sits in, not by the viewport: a plane in a split layout
 	   gets the narrow logo without anything telling it the window is wide. */
 	@container plane (inline-size > 30rem) {
-		header-logo { inline-size: 7em; }
+		header-logo {
+			inline-size: 7em;
+			background-image: var(--ui-logo, var(--ui-logo-mark, none));
+		}
 	}
 
 	@container plane (inline-size > 48rem) {
 		header-logo { inline-size: 9em; }
+	}
+
+	/* nothing else needs the room, so the long one stands there at any width */
+	header-logo:is(:only-child, :has(+ header-body:empty)) {
+		inline-size: 9em;
+		background-image: var(--ui-logo, var(--ui-logo-mark, none));
+		background-position-x: left;
+
+		&:dir(rtl) { background-position-x: right; }
 	}
 
 	header-body {

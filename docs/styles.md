@@ -90,6 +90,7 @@ A style with no tones paints all things alike, with no change in the application
 - A text has a contrast of at least 4.5 on its background. A head, a heading and a main button are large and bold, and have at least 3. An entered text colour that is harder to read gives way to black or white.
 - `colourBack` decides whether the interface is light or dark. Without it, the browser decides.
 - The screens that say a state keep their own heads.
+- `--ui-logo` is the logo, and `--ui-logo-mark` a small square mark, each as `url("https://…")` with the whole address. The mark stands in a narrow head beside other things, and the logo wherever there is room. With one of them alone it serves both.
 - `--ui-font` names a font that the application has loaded, and `--ui-font-space` the space between its letters, such as `-.02em`.
 
 Set the colours of a brand on the style that the organisation chose, and take them away on every other one. A person who takes another style then gets it as it was made.

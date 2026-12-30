@@ -1,7 +1,7 @@
 // A plane that lives, for a person who looks at motion: its pane lies over the page or stands beside it, and its boxes open and close.
 // The address takes `style=<name>`, `scheme=<light or dark>`, and `moving` for motion also where the system asks for less.
 
-import { ItemCalendar, MenuStack, Plane, ScreenFullView, ScreenModal, TemplateSet, buttonNode, clearNode, el, itemNode, syncList } from "../../src/mlt261/index.js";
+import { ItemCalendar, MenuStack, Plane, ScreenFullView, ScreenModal, TemplateSet, buttonNode, clearNode, el, itemNode, syncList, testerMenu } from "../../src/mlt261/index.js";
 import { basicDialogs } from "../../src/mlt261-forms/index.js";
 
 const askedLook = new URLSearchParams(location.search);
@@ -52,7 +52,8 @@ new ItemCalendar(lampScreen.screen.querySelector("screen-body"), { label: "Routi
 	];
 } }).open();
 livePlane.contextBody.replaceChildren();
-new MenuStack(livePlane.contextBody).show(() => [{ id: "lamp", label: "Hall", icon: "info", blocks: [[{ id: "add", icon: "add", label: "Add" }, { id: "retry", icon: "retry", label: "Restart" }], [{ id: "copy", icon: "copy", label: "Copy" }], [{ isHeading: true, icon: "account", label: "Light" }, { id: "bright", label: "Bright light", isChosen: true }, { id: "soft", label: "Soft light", isChosen: false }], [{ id: "remove", icon: "remove", label: "Remove", isDanger: true, isAsking: true }]] }]);
+const readTester = askedLook.has("tester") && testerMenu(livePlane, { dialogs: { "confirm-word": { word: "hall" }, "ask-value": { fields: [{ name: "name", kind: "text", label: "Name" }] } }, drawPage: () => livePlane.enter(lampScreen) });
+new MenuStack(livePlane.contextBody).show(() => [readTester && readTester(), { id: "lamp", label: "Hall", icon: "info", blocks: [[{ id: "add", icon: "add", label: "Add" }, { id: "retry", icon: "retry", label: "Restart" }], [{ id: "copy", icon: "copy", label: "Copy" }], [{ isHeading: true, icon: "account", label: "Light" }, { id: "bright", label: "Bright light", isChosen: true }, { id: "soft", label: "Soft light", isChosen: false }], [{ id: "remove", icon: "remove", label: "Remove", isDanger: true, isAsking: true }]] }]);
 livePlane.onCommand(({ detail: { command: commandName, data: commandData } }) => {
 	if (commandName === "find") {
 		drawLamps(commandData.text);

@@ -226,6 +226,10 @@ export class Plane {
 		return this;
 	}
 
+	get dialogIds() {
+		return [...this.#dialogMakers.keys()];
+	}
+
 	/** Opens a dialog by its ID. Resolves to what the person did, and to nothing where the box was closed. */
 	async openDialog(dialogId, dialogData = {}) {
 		if (!this.#dialogMakers.has(dialogId)) {
@@ -240,6 +244,10 @@ export class Plane {
 			this.#stateMakers.set(stateName, stateMaker);
 		}
 		return this;
+	}
+
+	get stateNames() {
+		return [...this.#stateMakers.keys()];
 	}
 
 	openState(stateName) {
@@ -335,11 +343,18 @@ export class Plane {
 		if (!commandName) {
 			return false;
 		}
-		if (typeof commandData?.text === "string") {
-			const fieldNode = this.element.querySelector(`[mlt-input="${CSS.escape(commandName)}"]`);
-			if (fieldNode && fieldNode !== targetNode && fieldNode.value !== commandData.text) {
-				fieldNode.value = commandData.text;
-				return fieldNode.dispatchEvent(new InputEvent("input", { bubbles: true }));
+		// a part of that name takes it and raises the command itself, and one that has nothing to change lets it pass
+		for (const partNode of commandData && typeof commandData === "object" ? this.element.querySelectorAll(`[mlt-input="${CSS.escape(commandName)}"]`) : []) {
+			if (partNode === targetNode) {
+				continue;
+			}
+			const partAnswer = partNode.mltInput?.(commandData);
+			if (partAnswer !== undefined) {
+				return partAnswer;
+			}
+			if (!partNode.mltInput && typeof commandData.text === "string" && partNode.value !== commandData.text) {
+				partNode.value = commandData.text;
+				return partNode.dispatchEvent(new InputEvent("input", { bubbles: true }));
 			}
 		}
 		const activeScreen = this.view;
