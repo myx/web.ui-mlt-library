@@ -87,6 +87,20 @@ Save it as a file in `src/`, and open it through the server of "Test" below: a b
 
 One folder is one version, and its name is the version. A published version is not changed in a way that breaks its users: such a change goes into a new folder, and an application moves when it chooses to.
 
+## Which part for which page
+
+| Page | Parts |
+|---|---|
+| Overview | `PanelBoard` with `figures`, `gauges`, `chart`, `states` and `ranked` in its panels |
+| Schedule | `ItemCalendar`, the blocks `calendar` and `day-strip`, the fields `clock`, `day`, `moment` and `week` |
+| Spending, use over time | `chart`, `heat-calendar`, `state-bands`, `table` |
+| Work and its stages | `SectionList`, `TreeList`, `StageBoard`, a `table` with a menu for each row |
+| A subsystem and its tasks | `steps`, `OutputView`, the states, `commandButtons` |
+| A person, a product, a contact | The block `card`, `record` |
+| Problems | `problemNode`, the block `message` |
+| Help and manuals | `markdown` with contents and a find, `TreeList`, `FindBox` |
+| Settings | `Form`, the blocks `record` and `settings`, the field `secret` |
+
 ## Documents
 
 | Page | What it says |
@@ -97,7 +111,7 @@ One folder is one version, and its name is the version. A published version is n
 | [docs/forms.md](docs/forms.md), [docs/fields.md](docs/fields.md) | Forms, and every kind of field |
 | [docs/dialogs.md](docs/dialogs.md) | The dialogs, by their IDs |
 | [docs/blocks.md](docs/blocks.md), [docs/values.md](docs/values.md) | The blocks of an answer, and how a value is written |
-| [docs/charts.md](docs/charts.md) | The data of a chart, and what may be added |
+| [docs/charts.md](docs/charts.md) | Charts: their data, their forms, their controls, and pointing at a moment |
 | [docs/gauges.md](docs/gauges.md) | Values of now against their limits |
 | [docs/parts.md](docs/parts.md) | What fills a whole, in one bar |
 | [docs/heat.md](docs/heat.md) | A calendar of heat, days by weeks or hours by the days of the week |

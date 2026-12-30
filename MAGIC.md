@@ -44,6 +44,7 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
   - `boring` is for a company: square, bare, greys and one colour. It takes no tones.
   - `soft` is a variation, with round corners and light shadows.
 - `styles/saturate-style.awk` takes a built style, never a source. It tells a text or a state from a ground by the name of the property: `color`, `-ink` at the end, `--ui-title`, `--ui-ok`, `--ui-ask`, `--ui-bad`, `--tone-danger`, and the state screens by their class. A new property that must keep its colour gets a name of this form, or its place in the program and in its test.
+- **The colours of a chart are measured, not judged by eye.** There are nine for distinct sources and a grey for the rest, in each style, light and dark. `styles.test.js` holds each apart from its neighbour, with protanopia and deuteranopia too. Not every pair of the nine is, so a legend, a label or a table always stands beside the colour. Of the states every pair is held apart, and from the rest.
 - The built files are kept in the project, so an application needs no build to use a style. `styles/build-styles.sh` makes them, and a change to a source is not done until it has run.
 
 ## Traps
@@ -53,6 +54,7 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - A shadow on a masked picture is cut by its mask. It is given to the element around the picture.
 - `el()` refuses `data:` and `blob:` addresses. A picture kept as data is drawn by `valueNode` with the kind `image`.
 - The tests run in a view that is not on screen, where `requestAnimationFrame` never comes. A test waits by a timer.
+- What changes a size while a `ResizeObserver` tells of sizes raises an error event on the window, and nothing in the page shows it. Such a change waits for a timer. A case counts the error events with a second observer around the part, as in `board.test.js`.
 - WebKit now and then never reports that a frame has loaded. A test that waits for a frame puts a limit on the wait and asks again.
 - A new test is run once against a copy with the fault in it, and must fail there: `index.html?library=<folder>` names the copy.
 - The picture of an element with `data-i` or `data-icon` takes its `::before`, so a word of the language never stands there. The base rule of the pictures has the mask of `i/unknown.svg`: a name with no picture would else be a filled square. An application that writes that rule again with a bare `mask` brings the square back.
@@ -73,6 +75,8 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 
 - The folders of `src` stand in the CDN repository `myx/web-static-cdn.myx`, branch `master`, under `www-root`, byte for byte. They are laid there from `src`. `project.inf` declares the export, one line for each folder, and no build has run with it. A new folder of `src` gets its line.
 - After a publish, compare what the address serves with `library-files.txt`, file by file.
+- Two routers answer for `static.myx.nz`, and each takes a publish at its own time. One can be two publishes behind the other, and why is not known. A page that loads the library from there in between can get files of two versions.
+- Its cache of a year is wanted and stays. A version in development changes under its URL, and a release gets a new one.
 - `raw.githubusercontent.com` serves a script as `text/plain` with `nosniff`, so a browser runs no module from it. It is an address for a host to download from. A page needs an address that serves a JavaScript type and `Access-Control-Allow-Origin`.
 - The source of an export line ends with a slash. Without it the build puts the folder inside itself.
 - The build that makes an application ready for its hosts is `build-application.py` of `ui-mpa-library`. This library has none.
@@ -80,7 +84,7 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 
 ## Rules of the source
 
-- **The stylesheet lays out.** A position, a size or a place is a rule of CSS. Two things alone are measured and set by script: a panel at a thing (`panel.js`), and a list that stays at its end or where a person reads (`end-list.js`). A third one needs its reason.
+- **The stylesheet lays out.** A position, a size or a place is a rule of CSS. Three things alone are measured and set by script: a panel at a thing (`panel.js`), a list that stays at its end or where a person reads (`end-list.js`), and the rows that a panel of a board takes (`board.js`). A fourth one needs its reason.
 - **Markup and data go two ways.** `html` takes no `${}`, and `el`, `text` and `setText` make texts. No other `innerHTML` takes anything that came from outside.
 - **Templates come with the page.** There is no loader, because event attributes in fetched markup run once its nodes are adopted.
 - No module holds a plane or a screen. A screen gets its plane when it is entered, and the walk through the stack belongs to the plane.
