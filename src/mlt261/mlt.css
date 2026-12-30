@@ -1917,6 +1917,10 @@
 		min-inline-size: 0;
 	}
 
+	board-panel > panel-body {
+		row-gap: var(--lt-gap);
+	}
+
 	panel-bar {
 		display: none;
 		gap: calc(var(--lt-gap) / 2);

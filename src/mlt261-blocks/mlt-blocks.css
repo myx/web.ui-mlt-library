@@ -1324,8 +1324,11 @@
 	}
 
 	.gauge-from, .gauge-problem, .gauge-counted {
-		flex-basis: 100%;
 		font-size: .85em;
+	}
+
+	.gauge-problem, .gauge-counted {
+		flex-basis: 100%;
 	}
 
 	.arcs gauge-text {

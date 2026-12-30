@@ -26,10 +26,10 @@ blockNode({
 
 | Field | What it does |
 |---|---|
-| `id`, `name` | Which one it is, and what it is called |
+| `id`, `name` | Which one it is, and what it is called: a text, or an element or a list of them, whose words may come from a stylesheet. Then the meter is named by what is drawn, and an error names the `id` |
 | `value` | The value of now. `null` is not known |
 | `limit` | The greatest value there is room for, in the unit of the value. It is above zero |
-| `limitName` | The words of the limit, such as "8 processors". They stand in place of the figure |
+| `limitName` | The words of the limit, such as "8 processors", as a text or as elements. They stand in place of the figure. A screen reader gets a text with the value, and elements as the description of the meter |
 | `warnFrom`, `badFrom` | Where the two levels begin, in the unit of the value. Each may be missing |
 | `badEnd` | `high`, where nothing is said, or `low`, for free space or a battery. With `low` a level begins at its value and holds below it |
 | `isOld`, `countedAt` | The value is too old, which the service decides, and the moment it was counted |
@@ -39,7 +39,7 @@ blockNode({
 - The value always stands in words, with its limit and its share in percent. A percent of 100 stands once.
 - **A value past its limit keeps its true share.** The gauge is then full, and says 175 percent.
 - The level is worked out from `warnFrom` and `badFrom`. It has a picture and a word beside its colour. With neither there is no level and no mark.
-- A level that begins at the limit or past it has no place on the scale. It is said in words.
+- A level that begins at the limit or past it has no place on the scale. The next one that is not reached is said in words, on one line.
 - Not known is hatched and has no figure. An old value is pale and says when it was counted. One that could not be read says so, with its `problem`. None of them looks like zero.
 - A value with no limit is no gauge. Its place says so, and the other gauges stay. Show it in the block `figures`.
 - For a screen reader each is a meter, with its value, limit and share in words.

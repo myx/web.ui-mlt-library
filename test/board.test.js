@@ -96,6 +96,12 @@ const testCases = {
 		assertEqual([nodeAt(rowNode.querySelector("problem-cause")).getAttribute("mlt-click"), nodeAt(rowNode.querySelector(".button-retry")).className], ["open", "button-retry"], "a press on the row opens it, and one on its act does not");
 	},
 
+	"two blocks in one panel do not touch"() {
+		const bodyNode = testStage.appendChild(el("board-panel", null, el("panel-body", null, el("p", null, "one"), el("p", null, "two")))).firstChild, [oneBox, twoBox] = [...bodyNode.children].map((partNode) => { partNode.style.margin = "0"; return partNode.getBoundingClientRect(); });
+		assertEqual(twoBox.top - oneBox.bottom >= 4, true, "a gap");
+		bodyNode.parentNode.remove();
+	},
+
 	"a problem with a name alone has no empty places, and a level nobody knows is a warning"() {
 		const levelRow = testStage.appendChild(mlt.problemNode({ name: "Drop the hall", level: "danger", cause: "It cannot be undone" })), partTops = ["b", "problem-level", "problem-cause"].map((partName) => levelRow.querySelector(partName).getBoundingClientRect().top);
 		assertEqual([levelRow.dataset.level, levelRow.dataset.i, partTops.join() === [...partTops].sort((oneTop, otherTop) => oneTop - otherTop).join()], ["danger", "danger", true], "danger, its word under the name");

@@ -423,10 +423,35 @@ const testCases = {
 		assertEqual([...drawnNode.querySelectorAll("gauge-item")].map((gaugeItem) => gaugeItem.querySelector(".gauge-level")?.dataset.state ?? null), ["check-warning", "check-well", "check-warning", "check-failed", null], "the levels");
 		assertEqual(meterNodes.map((meterNode) => meterNode.querySelector(".gauge-fill").style.inlineSize), ["89.5652%", "25%", "100%", "9%", "25%"], "the fill");
 		assertEqual(meterNodes.map((meterNode) => meterNode.querySelectorAll(".gauge-mark").length), [2, 2, 0, 2, 0], "a mark at the limit or past it has no place");
-		assertEqual(textsOf(drawnNode, ".gauge-from"), ["8", "16"], "and is said in words");
+		assertEqual(textsOf(drawnNode, ".gauge-from"), ["16"], "and the next one that is not reached is said in words");
 		assertEqual(meterNodes.slice(0, 3).map((meterNode) => [meterNode.getAttribute("role"), meterNode.getAttribute("aria-label"), meterNode.getAttribute("aria-valuenow"), meterNode.getAttribute("aria-valuemax"), meterNode.getAttribute("aria-valuetext")]),
 			[["meter", "Root", "412000000000", "460000000000", "412 GB / 460 GB, 90%"], ["meter", "Data", "100000000000", "400000000000", "100 GB / 400 GB, 25%"], ["meter", "Load", "8", "8", "14 / 8 processors, 175%"]], "for a screen reader");
 		assertEqual(getComputedStyle(drawnNode.querySelector(".gauge-level.low"), "::after").content, "\"Too low\"", "which end is said");
+	},
+
+	"a gauge says the next level that has no place on its scale, and one alone"() {
+		const saidAt = (gaugeValue, ...gaugeFacts) => { const drawnNode = drawBlock({ kind: "gauges", items: [Object.assign({ id: "load", name: "Load", value: gaugeValue, limit: 8, warnFrom: 8, badFrom: 16 }, ...gaugeFacts)] }); return [...drawnNode.querySelectorAll(".gauge-from")].map((fromNode) => `${fromNode.dataset.state} ${fromNode.textContent}`).join(); };
+		assertEqual([saidAt(4), saidAt(9), saidAt(20), saidAt(4, { warnFrom: 6 }), saidAt(4, { badFrom: undefined })], ["check-warning 8", "check-failed 16", "", "check-failed 16", "check-warning 8"], "from well to too high");
+		const wideNode = drawBlock({ kind: "gauges", drawAs: "bars", items: [{ id: "load", name: "Load, 1 minute", value: 4, limit: 8, limitName: "8 processors", warnFrom: 8, badFrom: 16 }] });
+		wideNode.style.inlineSize = "70em";
+		const [levelBox, fromBox] = [".gauge-level", ".gauge-from"].map((partSelector) => wideNode.querySelector(partSelector).getBoundingClientRect());
+		assertEqual([fromBox.left > levelBox.right, fromBox.top < levelBox.bottom], [true, true], "beside its level where there is room");
+	},
+
+	async "the name and the limit of a gauge may be nodes, whose words come from the stylesheet"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js"), wordNode = (wordName) => el("span", { "data-t": wordName });
+		const blockOf = (gaugeValue, firstWord = "one") => ({ kind: "gauges", items: [{ name: [wordNode(firstWord), " ", wordNode("used")], value: gaugeValue, limit: 8, limitName: wordNode("processors") }, { name: wordNode("two"), value: 1, limit: 8 }, { id: "text", name: "Text", value: 1, limit: 8, limitName: "8 lamps" }] });
+		const drawnNode = drawBlock(blockOf(2)), factsNow = () => [...drawnNode.querySelectorAll("gauge-item")].map((gaugeItem) => {
+			const meterNode = gaugeItem.querySelector("gauge-scale"), pointsTo = (factName, partName) => meterNode.hasAttribute(factName) ? document.getElementById(meterNode.getAttribute(factName)) === gaugeItem.querySelector(partName) : null;
+			return [meterNode.getAttribute("aria-label"), pointsTo("aria-labelledby", "gauge-name"), pointsTo("aria-describedby", ".gauge-limit"), meterNode.getAttribute("aria-valuetext")];
+		});
+		const firstFill = drawnNode.querySelector(".gauge-fill"), firstId = drawnNode.querySelector("gauge-name").id;
+		assertEqual(factsNow(), [[null, true, true, "2, 25%"], [null, true, null, "1 / 8, 13%"], ["Text", null, null, "1 / 8 lamps, 13%"]], "for a screen reader");
+		updateBlock(drawnNode, blockOf(4), "0", testTools);
+		assertEqual([drawnNode.querySelector(".gauge-fill") === firstFill, drawnNode.querySelector("gauge-name").id === firstId, factsNow()[0]], [true, true, [null, true, true, "4, 50%"]], "a newer value moves the same one");
+		updateBlock(drawnNode, blockOf(4, "other"), "0", testTools);
+		assertEqual(drawnNode.querySelector(".gauge-fill") === firstFill, false, "another name is another gauge");
+		assertEqual(textsOf(drawBlock({ kind: "gauges", items: [{ id: "load-1", name: wordNode("one"), value: 1 }, { id: "load-2", name: wordNode("two"), value: 1, limit: 8, badEnd: "odd" }] }), "[role=alert]").map((alertText) => alertText.match(/gauge (\S+)/)[1]), ["load-1", "load-2"], "an error names its ID");
 	},
 
 	"a gauge that is not known, old or failed does not look like zero"() {
