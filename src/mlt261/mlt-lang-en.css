@@ -60,6 +60,13 @@
 	.pin-source[aria-pressed=true]::after { content: "Unpin"; }
 	.find-member::before { content: "Find"; }
 	.whole-time::after { content: "Whole time"; }
+	.join-dimension::before { content: "Join"; }
+	label.span-dates > option-name::before { content: "Dates"; }
+	chart-ask label.label-measure::before { content: "Measure"; }
+	chart-ask label.label-timeSpan::before { content: "Time"; }
+	chart-ask label.label-eachLasts::before { content: "Each bar"; }
+	chart-ask label.label-groupBy::before { content: "Distributed by"; }
+	chart-ask label.label-timeZone::before { content: "Time zone"; }
 	[data-way=bars]::after { content: "Bars"; }
 	[data-way=columns]::after { content: "Columns"; }
 	[data-way=areas]::after { content: "Areas"; }

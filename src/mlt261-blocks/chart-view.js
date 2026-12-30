@@ -237,7 +237,7 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 		const tableNode = el("table", { "aria-label": chartLabel },
 			el("thead", null, el("tr", null, el("th"), ...columnList.map(({ headNode }) => el("th", { scope: "col" }, headNode)))),
 			el("tbody", null, ...tableRows.map(rowNode)), hasFoot && el("tfoot", null, rowNode(footRow)));
-		return { offeredWays, shownWay: "table", shownNodes: [copyNode(csvText, el("bars-table", null, tableNode), "copy-table")] };
+		return { offeredWays, sentWay: sentForm, shownWay: "table", shownNodes: [copyNode(csvText, el("bars-table", null, tableNode), "copy-table")] };
 	}
 	const scaleField = isPart ? { kind: "percent" } : measureField, leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0, isMoney = scaleField.kind === "money" && scaleField.currency;
 	const stepNode = (scaleFigure) => isMoney || scaleField.kind === "number" ? el("span", null, scaleFigure.toLocaleString(pageLanguage(), { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2, ...isMoney && { style: "currency", currency: isMoney } })) : el("span", null, isPart ? valueNode(scaleFigure, scaleField) : figureNode(scaleFigure, { ...measureField, unit: undefined }));
@@ -610,7 +610,7 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 		headNode.setAttribute("aria-live", "off");
 		tellOthers("chart-moment", { sharedMoment: drawnChart.shownBuckets[pointedIndex]?.rowId });
 	};
-	return { letGo, pointAgain, pointedRow: () => drawnChart.shownBuckets[pointedIndex]?.rowId, offeredWays, canShare: canShare && !isPie, isPart, shownWay: isPie ? "pie" : formName === "standing" ? isTrend ? "bars" : "columns" : isLying ? "bars" : formName, shownNodes: [
+	return { letGo, pointAgain, pointedRow: () => drawnChart.shownBuckets[pointedIndex]?.rowId, offeredWays, sentWay: sentForm, canShare: canShare && !isPie, isPart, shownWay: isPie ? "pie" : formName === "standing" ? isTrend ? "bars" : "columns" : isLying ? "bars" : formName, shownNodes: [
 		isTrend ? el("chart-top", null, wholeButton, headNode) : headNode,
 		// lying bars say their figures as a table does
 		!isLying && sentenceNode,
@@ -621,14 +621,49 @@ function drawnChoice(givenData, chartChoice, drawAgain) {
 	] };
 }
 
+/** The parts of the record of settings that say how a chart is looked at. They need no other figures. */
+const LOOK_PARTS = ["drawAs", "isPartOfWhole", "pinnedSources"];
+/** One text for one record, whatever the order of its names. */
+const recordText = (askedFor) => JSON.stringify(Object.entries(askedFor).sort(([oneName], [otherName]) => oneName < otherName ? -1 : 1));
+
 /** The chart under the ways to look at it. What a service sent wrong stands in its place, and the blocks around it stay. */
 export function chartNodes(givenData, blockPath, blockTools) {
-	const chartChoice = CHOICE_BY_CHART.get(givenData.id) ?? { hiddenSources: new Set(), hiddenCategories: new Set(), pinnedSources: null, stretchEnds: null }, bodyNode = el("chart-body");
+	const chartChoice = CHOICE_BY_CHART.get(givenData.id) ?? { hiddenSources: new Set(), hiddenCategories: new Set(), pinnedSources: null, stretchEnds: null }, bodyNode = el("chart-body", { "mlt-input": givenData.isFixed ? blockTools.openCommand : undefined });
 	if (givenData.id !== undefined && !CHOICE_BY_CHART.has(givenData.id)) {
 		CHOICE_BY_CHART.set(givenData.id, chartChoice);
 		CHOICE_BY_CHART.size > MOST_REMEMBERED && CHOICE_BY_CHART.delete(CHOICE_BY_CHART.keys().next().value);
 	}
-	let blockData = givenData, drawnNow;
+	const chartName = givenData.id ?? blockPath, hasControls = ({ askFields, isFixed }) => Boolean(blockTools.askCommand && askFields?.length > 0 && !isFixed);
+	let blockData = givenData, drawnNow, askedNow = givenData.askedFor ?? {};
+	/** What was asked for before the last ask. An answer to it changes no control. */
+	const overtakenTexts = new Set();
+	const takeLooks = () => LOOK_PARTS.forEach((lookName) => { chartChoice[lookName] = askedNow[lookName] ?? null; });
+	(givenData.askedFor || hasControls(givenData)) && takeLooks();
+	const askNode = hasControls(givenData) && el("chart-ask", { role: "group", "aria-label": givenData.label, "mlt-input": blockTools.askCommand });
+	/** Raises the whole record where it changed. A part that is undefined stands at its start. */
+	const askFor = (askedParts) => {
+		const nextAsked = Object.fromEntries(Object.entries({ ...askedNow, ...askedParts }).filter(([, partValue]) => partValue !== undefined)), nextText = recordText(nextAsked);
+		if (!askNode || nextText === recordText(askedNow)) {
+			return undefined;
+		}
+		overtakenTexts.add(recordText(askedNow));
+		overtakenTexts.delete(nextText);
+		askedNow = nextAsked;
+		return raiseState(askNode, { chart: chartName, askedFor: askedNow });
+	};
+	const askLook = () => askFor({
+		drawAs: (chartChoice.drawAs ?? drawnNow.sentWay) === drawnNow.sentWay ? undefined : chartChoice.drawAs,
+		isPartOfWhole: askedShare() === (blockData.isPartOfWhole === true) ? undefined : askedShare(),
+		pinnedSources: recordText(chartChoice.pinnedSources ?? blockData.pinnedSources ?? []) === recordText(blockData.pinnedSources ?? []) ? undefined : chartChoice.pinnedSources
+	});
+	const showControls = async () => {
+		try {
+			const { fillControls } = await import("./chart-ask.js");
+			fillControls(askNode, blockData.askFields, askedNow, askFor);
+		} catch (controlsError) {
+			replaceChildren(askNode, el("p", { role: "alert" }, controlsError.message));
+		}
+	};
 	const askedShare = () => (chartChoice.isPartOfWhole ?? blockData.isPartOfWhole) === true;
 	const waysNode = el("chart-ways", { role: "group", "aria-label": givenData.label, "mlt-input": blockTools.chartCommand, onClick({ target: pressedNode }) {
 		const pressedWay = pressedNode.closest("button")?.dataset.way;
@@ -636,7 +671,10 @@ export function chartNodes(givenData, blockPath, blockTools) {
 	} });
 	const showDrawn = () => {
 		try {
-			drawnNow = drawnChoice(blockData, chartChoice, () => bodyNode.mltUpdate(blockData));
+			drawnNow = drawnChoice(blockData, chartChoice, () => {
+				bodyNode.mltUpdate(blockData);
+				askLook();
+			});
 		} catch (chartError) {
 			drawnNow = { offeredWays: [], shownNodes: [el("p", { role: "alert" }, chartError.message)] };
 		}
@@ -659,16 +697,27 @@ export function chartNodes(givenData, blockPath, blockTools) {
 		}
 		Object.assign(chartChoice, { drawAs: wayName, isPartOfWhole: isShare });
 		showDrawn();
+		askLook();
 		return !blockTools.chartCommand || raiseState(waysNode, { chart: blockPath, drawAs: wayName, isPartOfWhole: isShare });
 	};
 	waysNode.mltInput = ({ chart: askedPath, drawAs: askedWay = drawnNow.shownWay, isPartOfWhole: isShareAsked = askedShare() }) => askedPath === blockPath && drawnNow.offeredWays.includes(askedWay) ? chooseWay(askedWay, isShareAsked) : undefined;
 	/** Draws newer figures in the same place. What is pointed at, opened, scrolled or has the focus stays so. */
 	bodyNode.mltUpdate = (nextData) => {
+		if (hasControls(nextData) !== Boolean(askNode)) {
+			return false;
+		}
 		const pointedRow = drawnNow.pointedRow?.(), openList = [...bodyNode.querySelectorAll("details")].map(({ open: isOpen }) => isOpen), { scrollTop: tableTop, scrollLeft: tableLeft } = bodyNode.querySelector("bars-table") ?? {}, findTexts = [...bodyNode.querySelectorAll("details input")].map(({ value: findText }) => findText);
 		const { activeElement: focusedNode } = bodyNode.getRootNode(), isInside = bodyNode.contains(focusedNode);
 		const seriesOf = (partNode) => partNode?.querySelector("[data-series]")?.dataset.series, focusedPart = isInside ? seriesOf(focusedNode.closest("li")) : undefined, focusedPath = isInside && [focusedNode.localName, ...focusedNode.classList[0] ? [CSS.escape(focusedNode.classList[0])] : []].join(".");
 		drawnNow.letGo?.();
+		const { askFields: shownFields } = blockData, nextText = recordText(nextData.askedFor ?? {}), isOtherRecord = !overtakenTexts.has(nextText) && nextText !== recordText(askedNow);
 		blockData = nextData;
+		overtakenTexts.has(nextText) || overtakenTexts.clear();
+		if (isOtherRecord) {
+			askedNow = nextData.askedFor ?? {};
+			takeLooks();
+		}
+		askNode && (isOtherRecord || JSON.stringify(shownFields) !== JSON.stringify(nextData.askFields)) && showControls();
 		nextData.label && waysNode.setAttribute("aria-label", nextData.label);
 		showDrawn();
 		pointedRow === undefined || drawnNow.pointAgain?.(pointedRow);
@@ -683,5 +732,25 @@ export function chartNodes(givenData, blockPath, blockTools) {
 		isInside && ([...bodyNode.querySelectorAll(focusedPath)].find((nextNode) => seriesOf(nextNode.closest("li")) === focusedPart) ?? bodyNode.querySelector("summary, .show-part, [tabindex]"))?.focus({ preventScroll: true });
 	};
 	showDrawn();
-	return [!givenData.isFixed && waysNode, bodyNode];
+	if (givenData.isFixed && blockTools.openCommand) {
+		bodyNode.mltOpen = () => raiseState(bodyNode, { chart: chartName, askedFor: askedNow });
+		let pressedPlace = null;
+		bodyNode.addEventListener("pointerdown", ({ pointerType, clientX: pointerPlace }) => { pressedPlace = pointerType === "mouse" ? pointerPlace : null; });
+		// a finger points at a bucket, and a pull chooses a stretch
+		bodyNode.addEventListener("click", ({ target: pressedNode, clientX: pointerPlace }) => { pressedNode.closest("chart-plot, chart-disc, chart-rows") && pressedPlace !== null && Math.abs(pointerPlace - pressedPlace) < 4 && bodyNode.mltOpen(); });
+	}
+	if (askNode) {
+		askNode.mltInput = ({ chart: askedChart, askedFor = {} }) => {
+			if (askedChart !== chartName || recordText(askedFor) === recordText(askedNow)) {
+				return undefined;
+			}
+			const askAnswer = askFor({ ...Object.fromEntries(Object.keys(askedNow).map((partName) => [partName, undefined])), ...askedFor });
+			takeLooks();
+			showDrawn();
+			showControls();
+			return askAnswer;
+		};
+		showControls();
+	}
+	return [askNode, !givenData.isFixed && waysNode, bodyNode];
 }

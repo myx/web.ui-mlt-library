@@ -60,6 +60,13 @@
 	.pin-source[aria-pressed=true]::after { content: "Открепить"; }
 	.find-member::before { content: "Найти"; }
 	.whole-time::after { content: "Всё время"; }
+	.join-dimension::before { content: "Объединить"; }
+	label.span-dates > option-name::before { content: "Даты"; }
+	chart-ask label.label-measure::before { content: "Показатель"; }
+	chart-ask label.label-timeSpan::before { content: "Время"; }
+	chart-ask label.label-eachLasts::before { content: "Один столбец"; }
+	chart-ask label.label-groupBy::before { content: "Распределить по"; }
+	chart-ask label.label-timeZone::before { content: "Часовой пояс"; }
 	[data-way=bars]::after { content: "Полосы"; }
 	[data-way=columns]::after { content: "Столбцы"; }
 	[data-way=areas]::after { content: "Области"; }

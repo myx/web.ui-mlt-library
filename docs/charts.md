@@ -84,6 +84,46 @@ A row of buttons above the chart has the ways that fit its data. `drawAs` and `i
 - A chart whose block has an `id` stands as the person left it when it is drawn anew with newer figures. This holds until the page is loaded again. What does not fit the new figures is left out.
 - To keep the way for longer, give `chartCommand` among the tools of `blockNode`. The chart raises it with `{ chart, drawAs, isPartOfWhole }`, where `chart` is the path of the block, and follows the same from outside. `drawAs` is then `table` too.
 
+## Controls
+
+A chart with `askFields` has controls above it. The service says what may be chosen, and the application asks it for the new figures.
+
+```js
+{ kind: "chart", id: "runs", ..., askFields: [
+	{ name: "measure", kind: "choice", value: "tokens", options: [{ id: "tokens", name: "Tokens" }, { id: "runs", name: "Runs" }] },
+	{ name: "timeSpan", kind: "timeSpan", value: "P7D", options: ["PT24H", "P7D", "P30D"], takesDates: true },
+	{ name: "eachLasts", kind: "choice", value: "day", options: ["hour", "day", "week"] },
+	{ name: "member", kind: "several", label: "Member", isDimension: true, options: [{ id: "a", name: "Ada" }, { id: "b", name: "Ben" }] },
+	{ name: "leastRuns", kind: "number", label: "At least", min: 0 }
+], askedFor: { measure: "runs", member: ["a"], joined: ["member"], drawAs: "lines" } }
+```
+
+- The block tool `askCommand` names the command that each change raises, with `{ chart, askedFor }`. `chart` is the `id` of the block, or its path where it has none. With no such tool, and in a chart with `isFixed`, there are no controls.
+- **`askedFor` is the whole record of settings, plain and flat.** It holds only what differs from the start, so it fits in an address. The service sends it back with its answer.
+- `drawAs`, `isPartOfWhole` and `pinnedSources` stand in it too, once a person changed them. They need no new figures: the chart shows them at once. A fixed chart with an `askedFor` is looked at as it says.
+- A part of the record that no field names stays in it.
+- A change of the record from elsewhere, such as an address that a person goes back to, comes in by the bus as `plane.command(<askCommand>, null, { chart, askedFor })`, or with newer figures.
+- An answer to a question that was overtaken draws its figures and changes no control.
+- What is typed is asked for once it is done. A wrong value says so at its field and is not asked for.
+
+**A chart with `isFixed` can open in a view of its own.** The block tool `openCommand` names the command, raised with `{ chart, askedFor }` as above. Its title is then a button. A mouse click on the plot opens it too, while a finger there points at a bucket and a pull chooses a stretch. Give such a chart a `title`, as keys and screen readers have no other way in.
+
+A chart may come back under another `title`, as with another measure: it is written where the old one stood, and the focus stays.
+
+The fields are declared as in [fields.md](fields.md), and `value` is the start. These names have a label in every language of the library, and any other field is a filter with a `label` of its own:
+
+| Name | Kind | Meaning |
+|---|---|---|
+| `measure` | `choice` | What is counted |
+| `timeSpan` | `timeSpan` | A stretch that moves, as an ISO length: `PT24H`, `P7D`, `P30D`. With `takesDates` also two dates, `2026-05-01/2026-05-31`, and both days count |
+| `eachLasts` | `choice` | How long a bucket lasts: `minute`, `hour`, `day`, `week`, `month`, `year`, or seconds. Only lengths that give 2 to 400 buckets of the time are offered, and one that does not fit any more gives way to the nearest |
+| `groupBy` | `choice` | What a distribution is distributed by |
+| `timeZone` | `choice` | Whose days are counted |
+
+- **`isDimension` on a field of the kind `several` adds a switch that joins its values.** The names of the joined fields stand in `joined`. With `isJoined` the field starts joined, and `joined` is then the whole list wherever it differs.
+- An option of a time needs no `name`: "7 days" comes in the language of the page.
+- The controls are fields of a form, so the page has the stylesheets of `mlt261-forms`. Their script is loaded with the first chart that has some.
+
 ## Limits, events and the time before
 
 ```js

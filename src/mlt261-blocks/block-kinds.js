@@ -345,6 +345,11 @@ export const BLOCK_KINDS = {
 /** Adds kinds of block for every answer, `{ <kind>: (blockData, blockPath, blockTools) => element }`. A kind that is there takes the new one. */
 export const addBlockKinds = (drawByKind) => { Object.assign(BLOCK_KINDS, drawByKind); };
 
+/** The title of a block. That of a fixed chart is a button, which opens the chart in a view of its own. */
+const titleNode = ({ kind: blockKind, sources: sourceList, isFixed, title: blockTitle }, { openCommand }) => openCommand && isFixed && blockKind === "chart" && sourceList
+	? el("button", { type: "button", class: "open-chart", onClick: ({ currentTarget: titleButton }) => { titleButton.closest("view-block").querySelector(":scope > chart-body").mltOpen(); } }, blockTitle)
+	: blockTitle;
+
 /** One block on screen: the drawing of the application for its `id`, then for its kind, then the one here. A kind nobody knows shows the text it carries, so a newer service stays readable. The bar of its `commands` stands below, and the button of its `help` beside the title. Null where there is neither content nor bar. */
 export function blockNode(blockData, blockPath, blockTools) {
 	const { byId = {}, byKind } = blockTools.drawings ?? {}, kindTable = { ...BLOCK_KINDS, ...byKind };
@@ -360,16 +365,20 @@ export function blockNode(blockData, blockPath, blockTools) {
 			helpNode.contains(document.activeElement) || helpNode.focus({ preventScroll: true });
 		});
 	}
-	return (commandBar || drawnContent) && el("view-block", { "data-kind": blockData.kind, "data-id": blockData.id }, blockData.title ? el("h2", null, blockData.title, helpButton) : helpButton, drawnContent, commandBar);
+	return (commandBar || drawnContent) && el("view-block", { "data-kind": blockData.kind, "data-id": blockData.id }, blockData.title ? el("h2", null, titleNode(blockData, blockTools), helpButton) : helpButton, drawnContent, commandBar);
 }
 
 /** The part of a block that takes newer data where it stands, by the kind of the block. */
 const MOVED_PARTS = { chart: "chart-body", figures: "dl", gauges: "gauge-list", parts: "parts-list", ranked: "ranked-list", states: "states-list" };
 
-/** Draws a block that stands with newer data. Under the same title the kinds of `MOVED_PARTS` change in their place, and any other content is built again. */
+/** Draws a block that stands with newer data. Under the same title the kinds of `MOVED_PARTS` change in their place, a chart under another title too, and any other content is built again. */
 export function updateBlock(drawnBlock, blockData, blockPath, blockTools) {
 	const movedNode = [...drawnBlock.children].find(({ localName }) => localName === MOVED_PARTS[blockData.kind]);
-	if (movedNode?.mltUpdate && (blockData.kind !== "chart" || blockData.sources) && (drawnBlock.querySelector(":scope > h2")?.textContent ?? "") === (blockData.title ?? "") && movedNode.mltUpdate(blockData) !== false) {
+	const headNode = drawnBlock.querySelector(":scope > h2"), isSameTitle = (headNode?.textContent ?? "") === (blockData.title ?? "");
+	if (movedNode?.mltUpdate && (blockData.kind !== "chart" || blockData.sources) && (isSameTitle || (blockData.kind === "chart" && headNode && blockData.title)) && movedNode.mltUpdate(blockData) !== false) {
+		if (!isSameTitle) {
+			(headNode.querySelector(".open-chart") ?? headNode).firstChild.data = blockData.title;
+		}
 		return;
 	}
 	const nextBlock = blockNode(blockData, blockPath, blockTools);

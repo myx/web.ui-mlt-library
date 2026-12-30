@@ -523,6 +523,84 @@
 	}
 
 	/* the ways to look at a chart, with its share at the far end */
+	chart-ask {
+		display: block;
+		margin-block: .2em .8em;
+	}
+
+	chart-ask:empty {
+		display: none;
+	}
+
+	chart-ask > div {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .8em 1.6em;
+		align-items: start;
+	}
+
+	chart-ask form-row {
+		margin: 0;
+	}
+
+	/* empty lines would push the switch below the values */
+	chart-ask form-hint:empty, chart-ask form-error:is(:not([class]), [class=""]):empty {
+		display: none;
+	}
+
+	chart-ask > div > form-row:has(> :is(select, input)) {
+		flex: 0 1 12em;
+	}
+
+	/* the switch stands with the values that it joins */
+	chart-dimension {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .2em 1.2em;
+		align-items: end;
+	}
+
+	chart-dimension > form-row[data-kind=flag] {
+		min-block-size: 2.4em;
+	}
+
+	h2 > .open-chart {
+		padding: 0;
+		font: inherit;
+		text-align: start;
+	}
+
+	/* a finger sees no other sign that the title can be pressed */
+	h2 > .open-chart::after {
+		content: " ›" / "";
+		opacity: .6;
+	}
+
+	h2 > .open-chart:hover {
+		text-decoration: underline;
+	}
+
+	chart-body[mlt-input] :is(chart-plot, chart-disc, chart-rows) {
+		cursor: pointer;
+	}
+
+	chart-ask form-options {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .2em 1em;
+	}
+
+	chart-span {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .4em 1em;
+		align-items: center;
+	}
+
+	chart-span > form-span[hidden] {
+		display: none;
+	}
+
 	chart-ways {
 		display: flex;
 		flex-wrap: wrap;
