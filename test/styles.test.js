@@ -83,6 +83,9 @@ function alikePairs(markNodes, eyeRows, leastDistance) {
 const readSheet = async (styleName) => new CSSStyleSheet().replace(await fetchText(`${libraryPath}/mlt-style-${styleName}.css`));
 
 /** Draws `stageMarkup` in every style and scheme with the layout and the words, and gives each to `checkLook`. */
+const hexOf = (shownColour) => `#${shownColour.match(/\d+/g).slice(0, 3).map((colourPart) => Number(colourPart).toString(16).padStart(2, "0")).join("")}`;
+const contrastOf = (frontColour, backColour) => { const [darkLight, brightLight] = [frontColour, backColour].map(luminanceOf).sort((oneLight, otherLight) => oneLight - otherLight); return (brightLight + .05) / (darkLight + .05); };
+
 async function eachLook(stageMarkup, checkLook) {
 	const lookStage = document.getElementById("testStage"), rootStyle = document.documentElement.style, sharedSheets = await Promise.all(["mlt.css", "mlt-lang-en.css"].map(async (sheetName) => new CSSStyleSheet().replace(await fetchText(`../src/mlt261/${sheetName}`))));
 	lookStage.innerHTML = stageMarkup;
@@ -156,6 +159,12 @@ const testCases = {
 	"in a step that failed the part that went well is not red, and a name that is left out is struck through, in every style": () => eachLook("<ol class='steps'><li class='failed'><b>Copy</b><ul class='steps step-parts'><li class='done'><b>north</b></li><li class='failed'><b>south</b></li><li class='skipped'><b>west</b></li></ul></li></ol>", (lookStage, styleName, lookName) => {
 		const [stepColour, northColour, southColour] = ["b", ".done > b", ".step-parts > .failed > b"].map((nameSelector) => getComputedStyle(lookStage.querySelector(nameSelector)).color);
 		assertEqual([southColour === stepColour, northColour === stepColour, ...["skipped", "done"].map((stateName) => getComputedStyle(lookStage.querySelector(`.${stateName} > b`)).textDecorationLine)], [true, false, "line-through", "none"], lookName);
+	}),
+
+	"how recently somebody was there has a colour: now, a while ago, long ago, and darker for one who is away, readable in every style": () => eachLook(["running", "online", "waiting", "recently", "odd", "long-ago", "away"].map((stateName) => `<i class='state' data-state='${stateName}'></i>`).join(""), (lookStage, styleName, lookName) => {
+		const [runningLook, onlineLook, waitingLook, recentLook, unknownLook, longLook, awayLook] = [...lookStage.children].map((stateNode) => { const { color: textColour, backgroundColor: groundColour } = getComputedStyle(stateNode); return [hexOf(textColour), hexOf(groundColour)]; });
+		assertEqual([onlineLook, recentLook, longLook], [runningLook, waitingLook, unknownLook], `${lookName}: as the states that are there`);
+		assertEqual([luminanceOf(awayLook[1]) < luminanceOf(longLook[1]), contrastOf(...awayLook) >= 4.5], [true, true], `${lookName}: away, ${awayLook}`);
 	}),
 
 	"a check with no result never looks like one that went well, by its word, picture, colour, ground or edge, in every style": () => eachLook(["well", "warning", "failed", "unknown"].map((stateWord) => `<i class='state' data-state='check-${stateWord}' data-i='${{ well: "check", warning: "warn", failed: "close", unknown: "question" }[stateWord]}'></i>`).join(""), (lookStage, styleName, lookName) => {
@@ -322,8 +331,7 @@ const testCases = {
 	},
 
 	async "each kind of a box has a ground, a text and a head of its own, readable in every style, whatever the brand is"() {
-		const rootStyle = document.documentElement.style, hexOf = (shownColour) => `#${shownColour.match(/\d+/g).slice(0, 3).map((colourPart) => Number(colourPart).toString(16).padStart(2, "0")).join("")}`;
-		const contrastOf = (frontColour, backColour) => { const [darkLight, brightLight] = [frontColour, backColour].map(luminanceOf).sort((oneLight, otherLight) => oneLight - otherLight); return (brightLight + .05) / (darkLight + .05); };
+		const rootStyle = document.documentElement.style;
 		rootStyle.setProperty("--ui-front", "#00f");
 		try {
 			for (const [styleName] of styleRows) {

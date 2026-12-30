@@ -38,7 +38,7 @@ Buttons and menus are in [commands.md](commands.md), fields in [fields.md](field
 - Its layout comes with `mlt.css`, and that of `index-list`, the list of tiles, too.
 - A command of the whole list is a button in its `index-header`, after the name: `buttonNode("add", "add-lamp")`. It stands at the end as a picture, faint until the pointer or the focus comes to the head. Where nothing hovers it is always whole.
 - `<index-list data-none>` says "Nothing here yet." while it is empty. Set it once the application knows the list. `data-none="lamps"` leaves the words to the application: `index-list[data-none="lamps"]:empty::after { content: "No lamps."; }`.
-- `state` is written by the stylesheet of the language, from `data-state`. One that the language has no words for stands by its own name. `count` is a number or an element.
+- `state` is written by the stylesheet of the language, from `data-state`. One that the language has no words for stands by its own name. How recently somebody was there has the states `online`, `recently`, `long-ago` and `away`: green, yellow, grey and a darker grey. Their words are the application's. `count` is a number or an element.
 - **A thing that is checked**, such as a host, is an item whose `state` is `check-well`, `check-warning`, `check-failed` or `check-unknown`. Each has a word, a picture and a colour of its own, and `check-unknown` an empty ground with a dashed edge. Give `check-unknown` where no check has come, never no state. Put the reason into `lines`, and the moment of the check into `checked`, which shows how long ago it was:
 
   ```js
