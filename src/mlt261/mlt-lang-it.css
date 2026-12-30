@@ -40,6 +40,7 @@
 	span.series-sum::before { content: "Totale"; }
 	.show-alone::after { content: "Solo"; }
 	.show-alone.all::after { content: "Tutti"; }
+	.whole-time::after { content: "Tutto il periodo"; }
 	summary.as-table::before { content: "Come tabella"; }
 	button.button-reset::after { content: "Ripristina predefinito"; }
 	span.secret-there::before { content: "Impostato"; }

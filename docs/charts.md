@@ -72,6 +72,22 @@ A person points at one bucket, and the top of the chart and the legend say its f
 - Lying bars that are not stacked say all their figures already, so they have no pointing.
 - A person who points at a part of a pie sees its line in the legend, and the other way round.
 
+## Choose a stretch of time
+
+A chart over time draws a part of its time alone, when a person chooses it.
+
+| With | How |
+|---|---|
+| A mouse | Press on the first bucket and pull to the last, in either direction. It may be let go outside the plot |
+| Two fingers | One on each end. The stretch is drawn when the first of them goes |
+| Keys | Shift with an arrow, Home or End, from the bucket that is pointed at. Enter draws the stretch, and Escape leaves it |
+
+- While it is chosen, the top of the chart and the legend say the figures of the stretch: the sum of an amount, the latest of a level or a ratio.
+- Then the stretch has a scale and marks of time of its own. The sources that are named, the rest and the colours stay. The table keeps the whole time.
+- "Whole time" brings the rest of the time back.
+- Every other chart over time on the page whose buckets are as long draws what it has of the same stretch. A chart that has nothing of it stays as it is.
+- The buckets stay as long as they were. Shorter ones are another question to the service.
+
 ## Hide a source
 
 - Each line of the legend is a button that hides its source, or its category in a pie by category, and shows it again.

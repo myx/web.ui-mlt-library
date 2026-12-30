@@ -118,8 +118,13 @@ function drawnNodes(blockData) {
 	const scaleField = isPart ? { kind: "percent" } : measureField, leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0, isMoney = scaleField.kind === "money" && scaleField.currency;
 	const stepNode = (scaleFigure) => isMoney || scaleField.kind === "number" ? el("span", null, scaleFigure.toLocaleString(pageLanguage(), { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2, ...isMoney && { style: "currency", currency: isMoney } })) : el("span", null, isPart ? valueNode(scaleFigure, scaleField) : figureNode(scaleFigure, { ...measureField, unit: undefined }));
 	const seriesKeys = rowColours(sourceRows), isByCategory = isPie && pieBy === "category", partRows = isByCategory ? bucketRows : sourceRows, partKeys = isByCategory ? rowColours(bucketRows) : seriesKeys;
-	const hiddenKeys = new Set();
-	let drawnChart, pointedIndex = -1;
+	const hiddenKeys = new Set(), canStretch = isTrend && !isPie, wholeEnd = bucketRows.length - 1;
+	// the stretch that is drawn counts in the whole time, what is pointed at or being chosen counts in the stretch
+	let drawnChart, firstShown = 0, lastShown = wholeEnd, pointedIndex = -1, chosenEnds = null;
+	/** The figure of one row over some buckets: the sum of an amount, the latest of any other. */
+	const stretchFigure = ({ figures }, firstIndex, lastIndex) => isLatest ? figures[lastIndex] : addFigures(figures.slice(firstIndex, lastIndex + 1));
+	/** The figure of all rows together over some buckets. A ratio has none. */
+	const stretchTotal = (someBuckets) => !isAdded ? null : isLatest ? someBuckets.at(-1).rowTotal : addFigures(someBuckets.map(({ rowTotal }) => rowTotal));
 
 	/** Puts all but one part aside, or none with null. */
 	const showPart = (partKey) => {
@@ -130,29 +135,31 @@ function drawnNodes(blockData) {
 		legendButtons.forEach((partButton, partIndex) => partButton.classList.toggle("aside", isAside(partKeys[partIndex])));
 	};
 
-	/** The figures of one bucket on top and in the legend, or of all with -1. */
-	const showBucket = (bucketIndex) => {
-		const { shownBuckets, extentRows, shownTotal, scalePlace } = drawnChart, shownBucket = shownBuckets[bucketIndex];
-		if ((bucketIndex === -1) !== (pointedIndex === -1)) {
+	/** The figures of one bucket on top and in the legend, of a stretch with a last one, or of all with -1. */
+	const showBucket = (bucketIndex, lastIndex = bucketIndex) => {
+		const { shownBuckets, extentRows, shownTotal, scalePlace } = drawnChart, isAll = bucketIndex === -1, isStretch = lastIndex !== bucketIndex, shownBucket = isStretch ? undefined : shownBuckets[bucketIndex];
+		const firstFigure = firstShown + Math.max(0, bucketIndex), lastFigure = isAll ? lastShown : firstShown + lastIndex;
+		if (isAll !== (pointedIndex === -1)) {
 			// shorter words and figures must not move what stands below and beside them
-			const heldSizes = [[headNode, "min-block-size", "height"], ...legendButtons.map((partButton) => [partButton.querySelector("b"), "min-inline-size", "width"])].map(([heldNode, styleName, boxSide]) => [heldNode, styleName, shownBucket ? `${heldNode.getBoundingClientRect()[boxSide]}px` : ""]);
+			const heldSizes = [[headNode, "min-block-size", "height"], ...legendButtons.map((partButton) => [partButton.querySelector("b"), "min-inline-size", "width"])].map(([heldNode, styleName, boxSide]) => [heldNode, styleName, isAll ? "" : `${heldNode.getBoundingClientRect()[boxSide]}px`]);
 			heldSizes.forEach(([heldNode, styleName, heldSize]) => heldNode.style.setProperty(styleName, heldSize));
 		}
+		placeNode.querySelector("chart-cursor, chart-chosen")?.remove();
+		isStretch && placeNode.append(el("chart-chosen", { style: { "inset-inline-start": `${roundPlace(bucketIndex / shownBuckets.length * 100)}%`, "inline-size": `${roundPlace((lastIndex - bucketIndex + 1) / shownBuckets.length * 100)}%` } }));
 		if (formName === "lines" || formName === "areas") {
-			placeNode.querySelector("chart-cursor")?.remove();
 			shownBucket && placeNode.append(el("chart-cursor", { style: { "inset-inline-start": `${roundPlace((bucketIndex + .5) / shownBuckets.length * 100)}%` } }, ...extentRows.map((sourceExtents, sourceIndex) => sourceExtents[bucketIndex]
 				&& el("i", { "data-series": drawnChart.seriesKeys[sourceIndex], style: { "inset-block-end": `${roundPlace(scalePlace(sourceExtents[bucketIndex][1]))}%` } }))));
 		} else if (canPoint) {
 			const bucketNodes = isLying ? placeNode.querySelector("tbody").children : placeNode.children;
 			bucketNodes[pointedIndex]?.classList.remove("pointed");
-			bucketNodes[bucketIndex]?.classList.add("pointed");
+			shownBucket && bucketNodes[bucketIndex].classList.add("pointed");
 		}
 		pointedIndex = bucketIndex;
-		const isOneFigure = shownBucket?.figures.length === 1, headFigure = shownBucket ? shownBucket.rowTotal ?? (isOneFigure ? shownBucket.figures[0] : null) : shownTotal;
-		headNode && replaceChildren(headNode, shownBucket ? el("span", null, bucketName(shownBucket)) : isTrend && el("span", null, spanText(startDates, isDateOnly, stretchLength)),
+		const isOneFigure = shownBucket?.figures.length === 1, headFigure = shownBucket ? shownBucket.rowTotal ?? (isOneFigure ? shownBucket.figures[0] : null) : isStretch ? stretchTotal(shownBuckets.slice(bucketIndex, lastIndex + 1)) : shownTotal;
+		headNode && replaceChildren(headNode, shownBucket ? el("span", null, bucketName(shownBucket)) : isTrend && el("span", null, spanText(startDates.slice(firstFigure, lastFigure + 1), isDateOnly, stretchLength)),
 			(headFigure !== null || isOneFigure || (shownBucket && isAdded)) && el("b", null, headFigure === null ? "–" : figureNode(headFigure)));
 		legendButtons.forEach((partButton, partIndex) => {
-			const { figures, rowTotal } = partRows[partIndex], legendFigure = shownBucket ? figures[bucketIndex] : isLatest ? figures.at(-1) : rowTotal, sumNode = partButton.querySelector("b");
+			const { figures, rowTotal } = partRows[partIndex], legendFigure = isTrend ? stretchFigure(partRows[partIndex], firstFigure, lastFigure) : shownBucket ? figures[bucketIndex] : rowTotal, sumNode = partButton.querySelector("b");
 			sumNode && replaceChildren(sumNode, legendFigure === null ? "–" : figureNode(legendFigure));
 			isPie && replaceChildren(partButton.lastElementChild, hiddenKeys.has(partKeys[partIndex]) ? "–" : valueNode(shownTotal > 0 ? Math.round((legendFigure ?? 0) / shownTotal * 1000) / 10 : 0, { kind: "percent" }));
 		});
@@ -161,13 +168,13 @@ function drawnNodes(blockData) {
 	/** Draws what is not hidden, on a scale of its own. */
 	const showParts = () => {
 		const isShown = (partRow, partIndex) => !hiddenKeys.has(partKeys[partIndex]), shownSources = isByCategory ? sourceRows : sourceRows.filter(isShown);
-		const namedBuckets = bucketRows.map((bucketRow, bucketIndex) => {
-			const figures = shownSources.map((sourceRow) => sourceRow.figures[bucketIndex]);
+		const stretchRows = bucketRows.slice(firstShown, lastShown + 1), namedBuckets = stretchRows.map((bucketRow, bucketIndex) => {
+			const figures = shownSources.map((sourceRow) => sourceRow.figures[firstShown + bucketIndex]);
 			return { ...bucketRow, figures, rowTotal: isAdded ? addFigures(figures) : hiddenKeys.size === 0 ? bucketRow.rowTotal : null };
 		});
-		const shownBuckets = isByCategory ? namedBuckets.filter(isShown) : namedBuckets, upSums = bucketRows.map(() => 0), downSums = bucketRows.map(() => 0);
+		const shownBuckets = isByCategory ? namedBuckets.filter(isShown) : namedBuckets, upSums = stretchRows.map(() => 0), downSums = stretchRows.map(() => 0);
 		/** Where each figure begins and ends on the scale. A stack grows away from zero both ways. */
-		const extentRows = shownSources.map(({ figures }) => figures.map((oneFigure, bucketIndex) => {
+		const extentRows = shownSources.map(({ figures }) => figures.slice(firstShown, lastShown + 1).map((oneFigure, bucketIndex) => {
 			const { rowTotal: bucketTotal } = namedBuckets[bucketIndex], shownFigure = oneFigure === null || !isPart ? oneFigure : bucketTotal > 0 ? oneFigure / bucketTotal * 100 : null;
 			if (shownFigure === null || !isStacked) {
 				return shownFigure === null ? null : [formName === "lines" ? shownFigure : 0, shownFigure];
@@ -183,56 +190,147 @@ function drawnNodes(blockData) {
 		const scalePlace = (scaleFigure) => (scaleFigure - scaleList[0]) / (scaleList.at(-1) - scaleList[0]) * 100;
 		drawnChart = {
 			shownBuckets, extentRows, scalePlace, seriesKeys: isByCategory ? seriesKeys : seriesKeys.filter((seriesKey) => !hiddenKeys.has(seriesKey)),
-			shownTotal: !isAdded ? null : isLatest ? shownBuckets.at(-1).rowTotal : addFigures(shownBuckets.map(({ rowTotal }) => rowTotal))
+			shownTotal: stretchTotal(shownBuckets)
 		};
 		replaceChildren(scaleNode, ...scaleList.map(stepNode).reverse());
 		replaceChildren(linesNode, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } })));
-		replaceChildren(placeNode, CHART_FORMS[formName]({ ...drawnChart, chartLabel, formName, isLastUnfinished, isStacked, rowName, figureNode, partRows: partRows.filter(isShown), partKeys: partKeys.filter((partKey) => !hiddenKeys.has(partKey)) }));
+		replaceChildren(marksNode, ...isTrend ? timeMarks(startDates.slice(firstShown, lastShown + 1), isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, rowName(bucketRow))] : []));
+		replaceChildren(placeNode, CHART_FORMS[formName]({ ...drawnChart, chartLabel, formName, isLastUnfinished: isLastUnfinished && lastShown === wholeEnd, isStacked, rowName, figureNode, partRows: partRows.filter(isShown), partKeys: partKeys.filter((partKey) => !hiddenKeys.has(partKey)) }));
 		showPart(null);
 		showBucket(pointedIndex);
 	};
 
-	/** Points here, and at the same moment in every other chart of the page whose buckets are as long. */
-	const pointBucket = (bucketIndex) => {
-		headNode.removeAttribute("aria-live");
-		showBucket(bucketIndex);
+	/** Tells every other chart of the page whose buckets are as long. */
+	const tellOthers = (eventName, eventDetail) => {
 		for (const otherPlace of isTrend ? placeNode.getRootNode().querySelectorAll("chart-plot") : []) {
-			otherPlace === placeNode || otherPlace.dispatchEvent(new CustomEvent("chart-moment", { detail: { stretchLength, sharedMoment: bucketRows[bucketIndex]?.rowId } }));
+			otherPlace === placeNode || otherPlace.dispatchEvent(new CustomEvent(eventName, { detail: { stretchLength, ...eventDetail } }));
 		}
 	};
+	/** Points here, and at the same moment in the other charts. */
+	const pointBucket = (bucketIndex) => {
+		chosenEnds = null;
+		headNode.removeAttribute("aria-live");
+		showBucket(bucketIndex);
+		tellOthers("chart-moment", { sharedMoment: drawnChart.shownBuckets[bucketIndex]?.rowId });
+	};
+	/** Marks the stretch from one end to the other, in any order. One bucket alone is only pointed at. */
+	const chooseStretch = (startIndex, endIndex) => {
+		if (startIndex === endIndex) {
+			pointBucket(startIndex);
+			return;
+		}
+		chosenEnds ?? pointBucket(-1);
+		chosenEnds = [startIndex, endIndex];
+		showBucket(Math.min(startIndex, endIndex), Math.max(startIndex, endIndex));
+	};
+	/** Draws the buckets from the first to the last alone. */
+	const drawStretch = (firstIndex, lastIndex) => {
+		showBucket(-1);
+		firstShown = firstIndex;
+		lastShown = lastIndex;
+		wholeButton.hidden = firstShown === 0 && lastShown === wholeEnd;
+		showParts();
+		restFills.forEach((fillRest) => fillRest());
+	};
+	/** Draws a stretch here and what the other charts have of it, or the whole time with no ends. */
+	const drawEverywhere = (stretchEnds) => {
+		pointBucket(-1);
+		const [firstIndex, lastIndex] = stretchEnds ? stretchEnds.map((endIndex) => firstShown + endIndex).sort((firstEnd, secondEnd) => firstEnd - secondEnd) : [0, wholeEnd];
+		drawStretch(firstIndex, lastIndex);
+		tellOthers("chart-stretch", { sharedMoments: stretchEnds && bucketRows.slice(firstIndex, lastIndex + 1).map(({ rowId }) => rowId) });
+	};
 	const stopPointing = () => isPie ? showPart(null) : pointBucket(-1);
+	const bucketAt = (pointerPlace) => {
+		const { left: placeLeft, width: placeWidth } = placeNode.getBoundingClientRect(), { length: shownCount } = drawnChart.shownBuckets;
+		return Math.max(0, Math.min(shownCount - 1, Math.floor((pointerPlace - placeLeft) / placeWidth * shownCount)));
+	};
 	const followPointer = ({ target: pointedNode, clientX: pointerPlace }) => {
 		if (isPie) {
 			showPart(pointedNode.dataset.series ?? null);
 			return;
 		}
-		const { left: placeLeft, width: placeWidth } = placeNode.getBoundingClientRect(), lastIndex = bucketRows.length - 1;
 		// between two rows the last one stays
-		const nextIndex = isLying ? pointedNode.closest("tr")?.rowIndex ?? pointedIndex : Math.max(0, Math.min(lastIndex, Math.floor((pointerPlace - placeLeft) / placeWidth * bucketRows.length)));
-		nextIndex === pointedIndex || pointBucket(nextIndex);
+		const nextIndex = isLying ? pointedNode.closest("tr")?.rowIndex ?? pointedIndex : bucketAt(pointerPlace);
+		chosenEnds || nextIndex === pointedIndex || pointBucket(nextIndex);
+	};
+	/** The ends that each pressed pointer holds: a mouse holds both, a finger holds one. */
+	const heldEnds = new Map();
+	let heldListeners;
+	const letGo = () => {
+		heldEnds.clear();
+		heldListeners?.abort();
+	};
+	const moveHeld = ({ pointerId, clientX: pointerPlace }) => {
+		const pointerEnds = heldEnds.get(pointerId);
+		if (pointerEnds) {
+			pointerEnds[pointerEnds.length - 1] = bucketAt(pointerPlace);
+			const [startIndex, endIndex] = [...heldEnds.values()].flat();
+			endIndex === undefined || (startIndex === endIndex && !chosenEnds) || chooseStretch(startIndex, endIndex);
+		}
+	};
+	const holdPointer = (pointerEvent) => {
+		const { pointerId, pointerType, button: pressedButton, clientX: pointerPlace } = pointerEvent;
+		if (!canStretch || pressedButton !== 0) {
+			return;
+		}
+		if (heldEnds.size === 0) {
+			// on the document, as a pointer that is held may leave the plot
+			heldListeners = new AbortController();
+			const { signal } = heldListeners;
+			document.addEventListener("pointermove", moveHeld, { signal });
+			document.addEventListener("pointercancel", letGo, { signal });
+			document.addEventListener("pointerup", ({ pointerId: endedId, pointerType: endedType, target: endedNode }) => {
+				if (chosenEnds) {
+					letGo();
+					drawEverywhere(chosenEnds);
+					return;
+				}
+				heldEnds.delete(endedId);
+				heldEnds.size === 0 && letGo();
+				endedType === "touch" || placeNode.contains(endedNode) || stopPointing();
+			}, { signal });
+		}
+		heldEnds.set(pointerId, pointerType === "touch" ? [bucketAt(pointerPlace)] : [bucketAt(pointerPlace), bucketAt(pointerPlace)]);
+		moveHeld(pointerEvent);
 	};
 	const pointerListeners = (isPie || canPoint) && {
-		onPointermove: followPointer, onPointerdown: followPointer, onPointercancel: stopPointing,
+		onPointermove: followPointer, onPointercancel: stopPointing,
+		onPointerdown(pointerEvent) {
+			followPointer(pointerEvent);
+			holdPointer(pointerEvent);
+		},
 		onPointerleave({ pointerType }) {
 			// a finger hides what it points at, so the figures stay when it goes, until it touches something else
-			pointerType === "touch" ? document.addEventListener("pointerdown", ({ target: touchedNode }) => placeNode.contains(touchedNode) || stopPointing(), { once: true }) : stopPointing();
+			pointerType === "touch" ? document.addEventListener("pointerdown", ({ target: touchedNode }) => placeNode.contains(touchedNode) || stopPointing(), { once: true }) : heldEnds.size > 0 || stopPointing();
 		}
 	};
 	const keyListeners = canPoint && {
 		tabindex: "0", role: "group", "aria-label": chartLabel, onBlur: stopPointing,
 		onKeydown(keyEvent) {
-			const lastIndex = bucketRows.length - 1, [backKey, nextKey] = isLying ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
-			const nextIndex = { [backKey]: pointedIndex === -1 ? lastIndex : Math.max(0, pointedIndex - 1), [nextKey]: Math.min(lastIndex, pointedIndex + 1), Home: 0, End: lastIndex, Escape: -1 }[keyEvent.key];
+			const lastIndex = drawnChart.shownBuckets.length - 1, hereIndex = chosenEnds?.[1] ?? pointedIndex, [backKey, nextKey] = isLying ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+			const nextIndex = { [backKey]: hereIndex === -1 ? lastIndex : Math.max(0, hereIndex - 1), [nextKey]: Math.min(lastIndex, hereIndex + 1), Enter: chosenEnds ? hereIndex : undefined, Home: 0, End: lastIndex, Escape: -1 }[keyEvent.key];
 			// with a modifier the key is of the browser, and Escape with nothing pointed at is of the box around
 			if (nextIndex === undefined || nextIndex === -1 && pointedIndex === -1 || keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) {
 				return;
 			}
 			keyEvent.preventDefault();
 			keyEvent.stopPropagation();
-			pointBucket(nextIndex);
+			if (keyEvent.key === "Enter") {
+				drawEverywhere(chosenEnds);
+			} else if (canStretch && keyEvent.shiftKey && hereIndex !== -1 && nextIndex !== -1) {
+				chooseStretch(chosenEnds?.[0] ?? hereIndex, nextIndex);
+			} else {
+				pointBucket(nextIndex);
+			}
 		}
 	};
-	const headNode = (isTrend || isAdded || canPoint) && el("chart-head", { role: "status" }), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" });
+	const headNode = (isTrend || isAdded || canPoint) && el("chart-head", { role: "status" }), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" }), marksNode = el("chart-marks", { "aria-hidden": "true" }), markStep = Math.ceil(bucketRows.length / MOST_MARKS);
+	const wholeButton = el("button", { type: "button", class: "whole-time", onClick() {
+		drawEverywhere(null);
+		// the button is gone now, and the focus must not go with it
+		placeNode.focus({ preventScroll: true });
+	} });
+	wholeButton.hidden = true;
 	const placeNode = el(isPie ? "chart-disc" : isLying ? "chart-rows" : "chart-plot", { class: formName, ...pointerListeners, ...keyListeners });
 	/** Draws anew after `hiddenKeys` has changed. */
 	const showHidden = () => {
@@ -252,7 +350,15 @@ function drawnNodes(blockData) {
 		}
 		// a chart that only follows is not read aloud
 		headNode.setAttribute("aria-live", "off");
-		showBucket(placeByMoment.get(sharedMoment) ?? -1);
+		const sharedIndex = (placeByMoment.get(sharedMoment) ?? -1) - firstShown;
+		showBucket(drawnChart.shownBuckets[sharedIndex] ? sharedIndex : -1);
+	});
+	canStretch && placeNode.addEventListener("chart-stretch", ({ detail: { stretchLength: otherLength, sharedMoments } }) => {
+		const knownIndexes = sharedMoments ? sharedMoments.map((sharedMoment) => placeByMoment.get(sharedMoment)).filter((knownIndex) => knownIndex !== undefined) : [0, wholeEnd];
+		if (otherLength === stretchLength && knownIndexes.length > 0) {
+			headNode.setAttribute("aria-live", "off");
+			drawStretch(knownIndexes[0], knownIndexes.at(-1));
+		}
 	});
 	const legendButtons = isPie || sourceRows.length > 1 ? partRows.map((partRow, partIndex) => {
 		const partKey = partKeys[partIndex], leavePart = () => showPart(null);
@@ -271,20 +377,25 @@ function drawnNodes(blockData) {
 		hiddenKeys.clear();
 		wasAlone || partKeys.forEach((partKey, keyIndex) => keyIndex === partIndex || hiddenKeys.add(partKey));
 		showHidden();
-	} }))))), markStep = Math.ceil(bucketRows.length / MOST_MARKS);
+	} })))));
+	const restFills = [];
 	/** What a rest is made of, built when a person opens it. */
-	const restNode = ({ isRest, memberRows, rowCount }) => isRest && memberRows.length > 0 && el("details", { class: "rest-members", onToggle({ currentTarget: openedNode }) {
-		openedNode.querySelector("ul") || openedNode.append(el("ul", null, ...[...memberRows.slice(0, MOST_MEMBERS), ...rowCount > MOST_MEMBERS || rowCount > memberRows.length ? [{ isRest, rowCount: rowCount - Math.min(memberRows.length, MOST_MEMBERS) }] : []].map((memberRow) => {
-			const memberFigure = memberRow.isRest ? null : isLatest ? memberRow.figures.at(-1) : memberRow.rowTotal;
+	const restNode = ({ isRest, memberRows, rowCount }) => {
+		if (!isRest || memberRows.length === 0) {
+			return null;
+		}
+		const listNode = el("ul"), fillList = () => replaceChildren(listNode, ...[...memberRows.slice(0, MOST_MEMBERS), ...rowCount > MOST_MEMBERS || rowCount > memberRows.length ? [{ isRest, rowCount: rowCount - Math.min(memberRows.length, MOST_MEMBERS) }] : []].map((memberRow) => {
+			const memberFigure = memberRow.isRest ? null : isTrend ? stretchFigure(memberRow, firstShown, lastShown) : memberRow.rowTotal;
 			return el("li", null, rowName(memberRow), memberFigure !== null && el("b", null, figureNode(memberFigure)));
-		})));
-	} }, el("summary", null, rowName({ isRest, rowCount })));
+		}));
+		restFills.push(() => listNode.firstChild && fillList());
+		return el("details", { class: "rest-members", onToggle: () => listNode.firstChild || fillList() }, el("summary", null, rowName({ isRest, rowCount })), listNode);
+	};
 	showParts();
 	return [
-		headNode,
+		canStretch ? el("chart-top", null, wholeButton, headNode) : headNode,
 		...isPie ? [el("chart-pie", null, placeNode, legendNode), restNode(partRows.at(-1))] : [
-			isLying ? placeNode : el("chart-frame", null, scaleNode, linesNode, placeNode,
-				el("chart-marks", { "aria-hidden": "true" }, ...isTrend ? timeMarks(startDates, isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, rowName(bucketRow))] : []))),
+			isLying ? placeNode : el("chart-frame", null, scaleNode, linesNode, placeNode, marksNode),
 			restNode(bucketRows.at(-1)), legendNode, restNode(sourceRows.at(-1))
 		],
 		(!isLying || canPoint) && el("details", null, el("summary", { class: "as-table" }), el("bars-table", null, el("table", { "aria-label": chartLabel },

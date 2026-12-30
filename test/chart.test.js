@@ -36,11 +36,13 @@ const stylesOf = (drawnNode, cssSelector, ...styleNames) => [...drawnNode.queryS
 const pathsOf = (drawnNode) => [...drawnNode.querySelectorAll("path")].map((pathNode) => pathNode.getAttribute("d"));
 /** So many days in a row from Friday, 1 May 2026. */
 /** Points at the middle of one bucket of so many, as a mouse or a finger does. */
-const pointAt = (placeNode, bucketIndex, bucketCount, eventName = "pointermove", pointerType = "mouse") => {
+const pointAt = (placeNode, bucketIndex, bucketCount, eventName = "pointermove", pointerType = "mouse", pointerId = 1) => {
 	const { left: leftEdge, width: placeWidth } = placeNode.getBoundingClientRect();
-	placeNode.dispatchEvent(new PointerEvent(eventName, { bubbles: true, pointerType, clientX: leftEdge + (bucketIndex + .5) / bucketCount * placeWidth }));
+	placeNode.dispatchEvent(new PointerEvent(eventName, { bubbles: true, pointerType, pointerId, clientX: leftEdge + (bucketIndex + .5) / bucketCount * placeWidth }));
 };
-const pressKey = (placeNode, keyName) => placeNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
+const pressKey = (placeNode, keyName, shiftKey = false) => placeNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, shiftKey, bubbles: true, cancelable: true }));
+/** What a chart over time says and how many buckets it draws. */
+const stretchOf = (drawnNode) => [textsOf(drawnNode, "chart-head > span").join(), textsOf(drawnNode, "chart-head > b").join(), drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelector(".whole-time").getClientRects().length];
 const manyDays = (dayCount) => ({ eachLasts: "day", moments: Array.from({ length: dayCount }, (emptySlot, dayIndex) => new Date(Date.UTC(2026, 4, 1 + dayIndex)).toISOString().slice(0, 10)) });
 const addAll = (figureList) => figureList.reduce((figureSum, oneFigure) => figureSum + (oneFigure ?? 0), 0);
 
@@ -417,6 +419,117 @@ const testCases = {
 		assertEqual([headsNow(), laterNode.querySelector("chart-head").getAttribute("aria-live")], [restingHeads, "off"], "it goes in both, and the other one stays silent");
 		pressKey(laterNode.querySelector("chart-plot"), "Home");
 		assertEqual([laterNode, firstNode].map((drawnNode) => drawnNode.querySelector("chart-head").getAttribute("aria-live")), [null, "off"], "until it is pointed at itself");
+	},
+
+	"a mouse chooses a stretch of time, the chart draws it alone, and a button brings the whole time back"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(6), isLastUnfinished: true, sources: [{ id: "one", values: [10, 2, 3, 4, 50, 60] }, { id: "two", values: [1, 1, 1, 1, 1, 1] }] }), plotNode = drawnNode.querySelector("chart-plot"), wholeView = ["May 1 – 6, 2026", "135", 6, 0];
+		assertEqual(stretchOf(drawnNode), wholeView, "at rest");
+		pointAt(plotNode, 1, 6, "pointerdown");
+		pointAt(plotNode, 3, 6);
+		assertEqual([stretchOf(drawnNode), stylesOf(drawnNode, "chart-chosen", "inset-inline-start", "inline-size"), textsOf(drawnNode, "chart-legend b")], [["May 2 – 4, 2026", "12", 6, 0], ["16.6667% 50%"], ["9", "3"]], "while it is chosen");
+		pointAt(plotNode, 3, 6, "pointerup");
+		assertEqual([stretchOf(drawnNode), textsOf(drawnNode, "chart-legend b"), drawnNode.querySelectorAll("chart-chosen").length], [["May 2 – 4, 2026", "12", 3, 1], ["9", "3"], 0], "the stretch alone");
+		assertEqual([textsOf(drawnNode, "chart-scale > span")[0], textsOf(drawnNode, "chart-marks > span").length, drawnNode.querySelectorAll("chart-bucket.unfinished").length, drawnNode.querySelectorAll("bars-table tbody tr").length], ["5", 3, 0, 6], "a scale and marks of its own, no unfinished bucket, and the whole table");
+		pointAt(plotNode, 0, 3);
+		assertEqual(stretchOf(drawnNode).slice(0, 2), ["May 2, 2026", "3"], "it is pointed at inside");
+		drawnNode.querySelectorAll("chart-legend .show-part")[1].click();
+		plotNode.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+		assertEqual(stretchOf(drawnNode), ["May 2 – 4, 2026", "9", 3, 1], "with a hidden source");
+		drawnNode.querySelectorAll("chart-legend .show-part")[1].click();
+		drawnNode.querySelector(".whole-time").click();
+		assertEqual([stretchOf(drawnNode), drawnNode.querySelectorAll("chart-bucket.unfinished").length], [wholeView, 1], "the whole time");
+	},
+
+	"a stretch is chosen backwards and let go outside the plot, and a click chooses nothing"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(6), sources: [{ id: "one", values: [1, 2, 3, 4, 5, 6] }] }), plotNode = drawnNode.querySelector("chart-plot");
+		pointAt(plotNode, 4, 6, "pointerdown");
+		pointAt(plotNode, 4, 6, "pointerup");
+		assertEqual(stretchOf(drawnNode)[2], 6, "a click");
+		pointAt(plotNode, 4, 6, "pointerdown");
+		plotNode.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+		document.dispatchEvent(new PointerEvent("pointermove", { pointerType: "mouse", pointerId: 1, clientX: -500 }));
+		document.dispatchEvent(new PointerEvent("pointerup", { pointerType: "mouse", pointerId: 1, clientX: -500 }));
+		assertEqual(stretchOf(drawnNode), ["May 1 – 5, 2026", "15", 5, 1], "to the first bucket");
+		pointAt(plotNode, 1, 5, "pointerdown");
+		pointAt(plotNode, 3, 5);
+		plotNode.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerType: "mouse", pointerId: 1 }));
+		pointAt(plotNode, 3, 5, "pointerup");
+		assertEqual(stretchOf(drawnNode), ["May 1 – 5, 2026", "15", 5, 1], "a cancelled one, and one stretch inside another");
+		plotNode.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", pointerId: 1, button: 2, clientX: plotNode.getBoundingClientRect().left }));
+		pointAt(plotNode, 3, 5);
+		pointAt(plotNode, 3, 5, "pointerup");
+		assertEqual(stretchOf(drawnNode)[2], 5, "the other button is of the browser");
+	},
+
+	"a level says its latest figure of the stretch, and a ratio has no sum"() {
+		const [levelNode, ratioNode] = [LEVEL, RATIO].map((oneMeasure) => drawChart({ ...oneMeasure, ...manyDays(4), sources: [{ id: "one", values: [10, 20, 30, 40] }, { id: "two", values: [1, 2, 3, 4] }] }));
+		for (const drawnNode of [levelNode, ratioNode]) {
+			pressKey(drawnNode.querySelector("chart-plot"), "Home");
+			pressKey(drawnNode.querySelector("chart-plot"), "ArrowRight", true);
+			pressKey(drawnNode.querySelector("chart-plot"), "Enter");
+			drawnNode.querySelector("chart-plot").dispatchEvent(new FocusEvent("blur"));
+		}
+		assertEqual([levelNode, ratioNode].map((drawnNode) => [textsOf(drawnNode, "chart-head > b").join(), textsOf(drawnNode, "chart-legend b")]), [["22", ["20", "2"]], ["", ["20", "2"]]], "the second day");
+	},
+
+	"two fingers choose what is between them, and one finger only points"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(6), sources: [{ id: "one", values: [1, 2, 3, 4, 5, 6] }] }), plotNode = drawnNode.querySelector("chart-plot");
+		pointAt(plotNode, 1, 6, "pointerdown", "touch", 7);
+		pointAt(plotNode, 3, 6, "pointermove", "touch", 7);
+		assertEqual([stretchOf(drawnNode)[1], drawnNode.querySelectorAll("chart-chosen").length], ["4", 0], "one finger");
+		pointAt(plotNode, 5, 6, "pointerdown", "touch", 8);
+		pointAt(plotNode, 2, 6, "pointermove", "touch", 7);
+		assertEqual([stretchOf(drawnNode)[1], drawnNode.querySelectorAll("chart-chosen").length], ["18", 1], "two fingers");
+		pointAt(plotNode, 2, 6, "pointerup", "touch", 7);
+		pointAt(plotNode, 5, 6, "pointerup", "touch", 8);
+		assertEqual(stretchOf(drawnNode), ["May 3 – 6, 2026", "18", 4, 1], "the stretch");
+	},
+
+	"the keys choose a stretch too"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(6), sources: [{ id: "one", values: [1, 2, 3, 4, 5, 6] }] }), plotNode = drawnNode.querySelector("chart-plot");
+		pressKey(plotNode, "Home");
+		pressKey(plotNode, "ArrowRight");
+		pressKey(plotNode, "ArrowRight", true);
+		pressKey(plotNode, "ArrowRight", true);
+		assertEqual(stretchOf(drawnNode).slice(0, 3), ["May 2 – 4, 2026", "9", 6], "chosen");
+		pressKey(plotNode, "ArrowLeft", true);
+		pressKey(plotNode, "ArrowLeft", true);
+		assertEqual([stretchOf(drawnNode).slice(0, 2), drawnNode.querySelectorAll("chart-chosen").length], [["May 2, 2026", "2"], 0], "back to one");
+		pressKey(plotNode, "End", true);
+		pressKey(plotNode, "Escape");
+		assertEqual(stretchOf(drawnNode), ["May 1 – 6, 2026", "21", 6, 0], "left alone");
+		pressKey(plotNode, "End");
+		pressKey(plotNode, "ArrowLeft", true);
+		pressKey(plotNode, "Enter");
+		assertEqual(stretchOf(drawnNode), ["May 5 – 6, 2026", "11", 2, 1], "drawn");
+		drawnNode.querySelector(".whole-time").focus();
+		drawnNode.querySelector(".whole-time").click();
+		assertEqual(document.activeElement === plotNode, true, "the button goes, and the focus is on the plot");
+	},
+
+	"a stretch is shown in the other charts of the same time too"() {
+		testStage.replaceChildren();
+		const [firstNode, laterNode, apartNode, hourNode] = [[manyDays(5), 5], [{ eachLasts: "day", moments: ["2026-05-03", "2026-05-04", "2026-05-05", "2026-05-06"] }, 4], [{ eachLasts: "day", moments: ["2026-07-01", "2026-07-02"] }, 2], [THREE_HOURS, 3]].map(([timeData, bucketCount]) => drawChart({ ...AMOUNT, ...timeData, sources: [{ id: "one", values: Array(bucketCount).fill(1) }] }));
+		const countsNow = () => [firstNode, laterNode, apartNode, hourNode].map((drawnNode) => drawnNode.querySelectorAll("chart-bucket").length);
+		const plotNode = firstNode.querySelector("chart-plot");
+		pointAt(plotNode, 1, 5, "pointerdown");
+		pointAt(plotNode, 4, 5);
+		pointAt(plotNode, 4, 5, "pointerup");
+		assertEqual([countsNow(), textsOf(laterNode, "chart-head > span").join()], [[4, 3, 2, 3], "May 3 – 5, 2026"], "each shows what it has of that time");
+		pressKey(laterNode.querySelector("chart-plot"), "Home");
+		assertEqual(textsOf(firstNode, "chart-head > span").join(), "May 3, 2026", "a moment is still the same moment");
+		laterNode.querySelector(".whole-time").click();
+		assertEqual(countsNow(), [5, 4, 2, 3], "the whole time in all");
+	},
+
+	"an opened rest has the figures of the stretch"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), maxNamed: 1, sources: [{ id: "one", values: [90, 90, 90] }, { id: "two", values: [1, 2, 3] }] }), restNode = drawnNode.querySelector("details.rest-members"), plotNode = drawnNode.querySelector("chart-plot");
+		restNode.open = true;
+		restNode.dispatchEvent(new Event("toggle"));
+		pressKey(plotNode, "End");
+		pressKey(plotNode, "ArrowLeft", true);
+		pressKey(plotNode, "Enter");
+		assertEqual(textsOf(restNode, "li b"), ["5"], "of the last two days");
 	},
 
 	"what a finger points at stays until the next touch elsewhere, and a scroll ends it"() {

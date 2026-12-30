@@ -454,6 +454,36 @@
 		margin-block-end: .4em;
 	}
 
+	/* the way back to the whole time stands before what is shown */
+	chart-top {
+		display: flex;
+		gap: .8em;
+		align-items: baseline;
+	}
+
+	chart-top > chart-head {
+		flex: 1;
+	}
+
+	.whole-time {
+		flex: none;
+		padding: .15em .4em;
+		margin-inline-start: -.4em;
+		font-size: .85em;
+		text-decoration: underline;
+	}
+
+	.whole-time[hidden] {
+		display: none;
+	}
+
+	@media (pointer: coarse) {
+		.whole-time {
+			padding-block: .7em;
+			margin-block: -.55em;
+		}
+	}
+
 	chart-head > b {
 		margin-inline-start: auto;
 		font-size: 1.3em;
@@ -550,6 +580,13 @@
 	/* a finger moves along the time, and still scrolls the page */
 	chart-plot {
 		touch-action: pan-y;
+		user-select: none;
+	}
+
+	chart-chosen {
+		position: absolute;
+		inset-block: 0;
+		pointer-events: none;
 	}
 
 	chart-plot:has(> .pointed) > chart-bucket:not(.pointed, .unknown),

@@ -40,6 +40,7 @@
 	span.series-sum::before { content: "Total"; }
 	.show-alone::after { content: "Only"; }
 	.show-alone.all::after { content: "All"; }
+	.whole-time::after { content: "Whole time"; }
 	summary.as-table::before { content: "As a table"; }
 	button.button-reset::after { content: "Back to default"; }
 	span.secret-there::before { content: "Set"; }
