@@ -1380,6 +1380,17 @@
 		white-space: nowrap;
 	}
 
+	/* what the steps of the scale are, under them, where they are powers of ten */
+	chart-base {
+		grid-area: 2 / 1;
+		justify-self: end;
+		inline-size: min-content;
+		overflow-wrap: normal;
+		font-size: .7em;
+		line-height: 1.2;
+		text-align: end;
+	}
+
 	/* in the middle of its bucket, and never past either end of the plot */
 	chart-marks > * {
 		position: absolute;

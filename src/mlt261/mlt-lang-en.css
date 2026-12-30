@@ -91,6 +91,7 @@
 	panel-state.panel-refused::before { content: "Not allowed"; }
 	.counted-at::before { content: "Counted"; }
 	.limited-by-role::before { content: "Your role sees less than the whole"; }
+	chart-base::before { content: "Steps "; }
 	.all-changes > summary::after { content: "All changes"; }
 	.strip-earlier > summary::after { content: "Earlier"; }
 	.strip-later > summary::after { content: "Later"; }

@@ -91,6 +91,7 @@
 	panel-state.panel-refused::before { content: "Nicht erlaubt"; }
 	.counted-at::before { content: "Gezählt"; }
 	.limited-by-role::before { content: "Ihre Rolle sieht nicht alles"; }
+	chart-base::before { content: "Schritte "; }
 	.all-changes > summary::after { content: "Alle Änderungen"; }
 	.strip-earlier > summary::after { content: "Früher"; }
 	.strip-later > summary::after { content: "Später"; }

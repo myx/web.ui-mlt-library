@@ -55,6 +55,12 @@ function scaleSteps(leastFigure, greatestFigure, leastStep, isPeriod) {
 	return Array.from({ length: Math.max(1, lastStep - firstStep) + 1 }, (emptySlot, stepIndex) => Number(((firstStep + stepIndex) * scaleStep).toPrecision(12)));
 }
 
+/** Powers of ten around two figures above zero, with powers left out where more than five spaces would come. */
+function tensSteps(leastFigure, greatestFigure) {
+	const [firstPower, lastPower] = [Math.floor(Math.log10(leastFigure)), Math.ceil(Math.log10(greatestFigure))], powerStep = Math.max(1, Math.ceil((lastPower - firstPower) / 5));
+	return Array.from({ length: Math.max(1, Math.ceil((lastPower - firstPower) / powerStep)) + 1 }, (emptySlot, stepIndex) => Number((10 ** (firstPower + stepIndex * powerStep)).toPrecision(12)));
+}
+
 /** The name of a bucket of time, by its moment as sent. */
 export const momentName = (rowId, stretchLength) => stretchLength === "month" ? valueNode(rowId.slice(0, 7), { kind: "month" }) : valueNode(rowId, { kind: ["day", "week"].includes(stretchLength) ? "day" : "moment" });
 
@@ -255,7 +261,7 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 		return { offeredWays, sentWay: sentForm, shownWay: "table", shownNodes: [copyNode(csvText, el("bars-table", null, tableNode), "copy-table")] };
 	}
 	const scaleField = isPart ? { kind: "percent" } : measureField, leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0, isMoney = scaleField.kind === "money" && scaleField.currency;
-	const stepNode = (scaleFigure) => isMoney || scaleField.kind === "number" ? el("span", null, scaleFigure.toLocaleString(pageLanguage(), { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2, ...isMoney && { style: "currency", currency: isMoney } })) : el("span", null, isPart ? valueNode(scaleFigure, scaleField) : figureNode(scaleFigure, { ...measureField, unit: undefined }));
+	const stepNode = (scaleFigure) => isMoney || scaleField.kind === "number" ? el("span", null, scaleFigure.toLocaleString(pageLanguage(), { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: scaleFigure > 0 && scaleFigure < .01 ? 9 : 2, ...isMoney && { style: "currency", currency: isMoney } })) : el("span", null, isPart ? valueNode(scaleFigure, scaleField) : figureNode(scaleFigure, { ...measureField, unit: undefined }));
 	const seriesKeys = rowColours(sourceRows, blockData.palette), isByCategory = isPie && pieBy === "category", partRows = isByCategory ? bucketRows : sourceRows, partKeys = isByCategory ? rowColours(bucketRows, blockData.palette === "states" ? "states" : undefined) : seriesKeys;
 	const hiddenIds = isByCategory ? chartChoice.hiddenCategories : chartChoice.hiddenSources, hiddenKeys = new Set(partKeys.filter((partKey, partIndex) => hiddenIds.has(partRows[partIndex].rowId))), canStretch = !isPie && (isTrend || (isOrdered && formName === "standing"));
 	const shownLimits = isPie || isLying || isPart ? [] : limitLines, placedEvents = isTrend && !isPie ? eventPlaces(eventList, startDates, isDateOnly, stretchLength) : [];
@@ -357,13 +363,16 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 		// not by spreading, as a long time has more figures than a call takes
 		const [leastFigure, greatestFigure] = [...extentRows.flat(2), ...beforeExtents.flat(2), ...shownLimits.map(({ value: limitFigure }) => limitFigure)].reduce(([leastSoFar, greatestSoFar], oneFigure) => oneFigure === null ? [leastSoFar, greatestSoFar] : [Math.min(leastSoFar ?? oneFigure, oneFigure), Math.max(greatestSoFar ?? oneFigure, oneFigure)], formName === "lines" ? [null, null] : [0, isPart ? 100 : 0]);
 		// a lying bar says its figure beside it, so it has no steps and takes the whole width
-		const scaleList = isLying ? [leastFigure, greatestFigure === leastFigure ? 1 : greatestFigure] : isPart && isStacked ? [0, 25, 50, 75, 100] : scaleSteps(leastFigure ?? 0, greatestFigure ?? 0, isPart ? 0 : leastStep, scaleField.kind === "period");
-		const scalePlace = (scaleFigure) => (scaleFigure - scaleList[0]) / (scaleList.at(-1) - scaleList[0]) * 100;
+		const isByTens = blockData.scaleBy === "tens" && formName === "lines" && !isPart && leastFigure > 0;
+		const scaleList = isByTens ? tensSteps(leastFigure, greatestFigure) : isLying ? [leastFigure, greatestFigure === leastFigure ? 1 : greatestFigure] : isPart && isStacked ? [0, 25, 50, 75, 100] : scaleSteps(leastFigure ?? 0, greatestFigure ?? 0, isPart ? 0 : leastStep, scaleField.kind === "period");
+		const scalePlace = isByTens ? (scaleFigure) => Math.log10(scaleFigure / scaleList[0]) / Math.log10(scaleList.at(-1) / scaleList[0]) * 100 : (scaleFigure) => (scaleFigure - scaleList[0]) / (scaleList.at(-1) - scaleList[0]) * 100;
 		drawnChart = {
 			shownBuckets, extentRows, scalePlace, seriesKeys: isByCategory ? seriesKeys : seriesKeys.filter((seriesKey) => !hiddenKeys.has(seriesKey)),
 			shownTotal: stretchTotal(shownBuckets), beforeTotals: beforeTotals || undefined, beforeCounts: pastRow?.counts?.slice(firstShown, lastShown + 1), pastWhole: pastRow?.rowTotal
 		};
 		replaceChildren(scaleNode, ...scaleList.map(stepNode).reverse());
+		tensNode.hidden = !isByTens;
+		isByTens && replaceChildren(tensNode, `×${Math.round(scaleList[1] / scaleList[0]).toLocaleString(pageLanguage(), { notation: "compact" })}`);
 		replaceChildren(linesNode, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } })));
 		replaceChildren(marksNode, ...isTrend ? timeMarks(startDates.slice(firstShown, lastShown + 1), isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, bucketRow.shortName ?? rowName(bucketRow))] : []));
 		replaceChildren(placeNode, CHART_FORMS[formName].draw({ ...drawnChart, chartLabel, formName, isLastUnfinished: isLastUnfinished && lastShown === wholeEnd, isStacked, rowName: openMark && !canPoint ? markName : rowName, figureNode, partRows: partRows.filter(isShown).map((partRow) => isTrend ? { ...partRow, rowTotal: stretchFigure(partRow, firstShown, lastShown) } : partRow), partKeys: partKeys.filter((partKey) => !hiddenKeys.has(partKey)) }));
@@ -550,7 +559,7 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 			}
 		}
 	};
-	const headNode = (isTrend || hasWhole || canPoint) && el("chart-head", { role: "status" }), sentenceNode = el("chart-sentence"), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" });
+	const headNode = (isTrend || hasWhole || canPoint) && el("chart-head", { role: "status" }), sentenceNode = el("chart-sentence"), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" }), tensNode = el("chart-base");
 	// a step that divides the groups reads best, such as 0, 6, 12 and 18 hours
 	const closeStep = Math.ceil(bucketRows.length / MOST_MARKS), markStep = Array.from({ length: closeStep }, (emptySlot, stepIndex) => closeStep + stepIndex).find((triedStep) => bucketRows.length % triedStep === 0) ?? closeStep;
 	const marksNode = el("chart-marks", { "aria-hidden": "true", style: isTrend ? {} : { "--lt-room": roundPlace(markStep / bucketRows.length * 100) } });
@@ -668,7 +677,7 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 		// lying bars say their figures as a table does
 		!isLying && sentenceNode,
 		...isPie ? [el("chart-pie", null, placeNode, legendNode), isByCategory ? restBuckets : restSources] : [
-			isLying ? placeNode : el("chart-frame", null, scaleNode, linesNode, placeNode, endsNode, marksNode),
+			isLying ? placeNode : el("chart-frame", null, scaleNode, linesNode, placeNode, endsNode, marksNode, tensNode),
 			restBuckets, legendNode, restSources
 		]
 	] };

@@ -22,12 +22,14 @@ blockNode({
 |---|---|
 | `drawAs` | `bars`, `lines`, `areas` or `pie`. With nothing said, a measure that always adds up is drawn as bars, and any other as lines |
 | `isPartOfWhole` | The bars or areas of each bucket fill the height, and the scale is in percent |
+| `scaleBy` | `tens`: lines stand on a scale by powers of ten, for figures of very different size |
 | `isLastUnfinished` | The last stretch of time is not over: its bar and its area are pale, and its line is dotted |
 
 - Bars and areas are stacked from zero. What is below zero goes down from the line of zero.
 - A measure that never adds up is always drawn as lines, whatever `drawAs` says. Areas with a figure below zero are drawn as bars, and `isPartOfWhole` is then left out.
 - A bucket where nothing is known is hatched among bars, and breaks a line or an area.
 - The scale has round steps, those of a clock for a `period`. A scale of lines need not begin at zero.
+- With `scaleBy: "tens"` each step of the scale is ten times the one before, or a hundred or a thousand times where that would be too many steps. The axis says which. That scale cannot show zero, so lines with a figure of zero or below keep the ordinary one. Bars and areas always do, because their length is read.
 - The span of time and the total stand on top. Below the plot stand up to five marks, at round places of the calendar where the time has them.
 - A date with no time is the same day everywhere. Any other moment is shown in the time of the browser.
 

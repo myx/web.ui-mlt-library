@@ -189,6 +189,23 @@ const testCases = {
 		assertEqual(scaleOf({ kind: "money", currency: "EUR" }, 1800), ["€0", "€500", "€1K", "€1.5K", "€2K"], "money has no cents where the steps have none");
 	},
 
+	"lines take a scale by powers of ten, and the axis says so"() {
+		const byTens = (figureList, moreData) => drawChart({ measure: { kind: "number", addsUp: "never" }, scaleBy: "tens", ...manyDays(figureList.length), sources: [{ id: "hall", values: figureList }], ...moreData });
+		const scaleOf = (drawnNode) => [textsOf(drawnNode, "chart-scale > *"), drawnNode.querySelectorAll("chart-base:not([hidden])").length], drawnNode = byTens([1, 100, 10000]);
+		assertEqual([scaleOf(drawnNode), stylesOf(drawnNode, "chart-lines > i", "inset-block-end"), pathsOf(drawnNode)[0]], [[["10K", "1K", "100", "10", "1"], 1], ["0%", "25%", "50%", "75%", "100%"], "M16.6667 100L50 50L83.3333 0"], "each step is ten times the one before");
+		assertEqual([scaleOf(byTens([.02, 5])), scaleOf(byTens([.001, .01]))], [[["10", "1", "0.1", "0.01"], 1], [["0.01", "0.001"], 1]], "less than one");
+		assertEqual(scaleOf(byTens([100, 100])), [["1K", "100"], 1], "one figure alone has a step above it");
+		const wideNode = byTens([1, 1e12]), wordNode = wideNode.querySelector("chart-base");
+		assertEqual([textsOf(wideNode, "chart-scale > *").length <= 6, textsOf(wideNode, "chart-base"), textsOf(drawnNode, "chart-base")], [true, ["×1K"], ["×10"]], "a wide one leaves steps out, and says how large they are");
+		assertEqual(wordNode.getBoundingClientRect().height < 4 * Number.parseFloat(getComputedStyle(wordNode).fontSize), true, "its words are whole");
+		assertEqual([{ kind: "money", currency: "EUR" }, { kind: "period" }].map((measureData) => textsOf(byTens([1, 1000], { measure: { ...measureData, addsUp: "never" } }), "chart-base")[0]), ["×10", "×10"], "a factor has no unit");
+	},
+
+	"a scale by powers of ten gives way where it cannot be"() {
+		const isByTens = (figureList, moreData) => drawChart({ measure: { kind: "number", addsUp: "always" }, scaleBy: "tens", drawAs: "lines", ...manyDays(figureList.length), sources: [{ id: "hall", values: figureList }], ...moreData }).querySelectorAll("chart-base:not([hidden])").length;
+		assertEqual([isByTens([1, 1000]), isByTens([1, null, 1000]), isByTens([0, 1000]), isByTens([-1, 1000]), isByTens([1, 1000], { drawAs: "bars" }), isByTens([1, 1000], { drawAs: "areas" }), isByTens([1, 1000], { scaleBy: undefined }), isByTens([null, null])], [1, 1, 0, 0, 0, 0, 0, 0], "zero, a figure below it, bars, areas, not asked for, and nothing known");
+	},
+
 	"a level and a ratio are lines, a gap breaks them, and the scale need not begin at zero"() {
 		const levelNode = drawChart({ ...LEVEL, ...manyDays(4), sources: [{ id: "disk", name: "Disk", values: [90, 95, null, 92] }] });
 		assertEqual([levelNode.querySelectorAll("chart-bucket > i").length, textsOf(levelNode, "chart-scale > *")], [0, ["95", "94", "93", "92", "91", "90"]], "the scale");
