@@ -290,6 +290,14 @@ const testCases = {
 		assertEqual(coloursOf({ ash: 9, birch: 5 }), { ash: "1", birch: "2" }, "and a source that had to give way has its own again elsewhere");
 	},
 
+	"a table wider than its chart scrolls, and does not stand over the edge"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: Array.from({ length: 6 }, (emptySlot, sourceIndex) => ({ id: `s${sourceIndex}`, name: `A rather long name ${sourceIndex}`, values: [1, 2, 3] })) });
+		drawnNode.style.inlineSize = "20em";
+		showWay(drawnNode, "table");
+		const tableNode = drawnNode.querySelector("bars-table");
+		assertEqual([tableNode.getBoundingClientRect().right <= drawnNode.getBoundingClientRect().right + 1, tableNode.scrollWidth > tableNode.clientWidth], [true, true], "inside, and scrolling");
+	},
+
 	"a palette for a scale or for two directions keeps the order as given, and the colour follows the place"() {
 		const orderedSources = (sourceCount) => Array.from({ length: sourceCount }, (emptySlot, sourceIndex) => ({ id: `step${sourceIndex}`, name: `Step ${sourceIndex}`, values: [sourceIndex === 1 ? 0 : sourceIndex + 1] }));
 		const partsOf = (chartData) => [...drawChart({ ...AMOUNT, ...manyDays(1), ...chartData }).querySelectorAll("chart-legend li")].filter((itemNode) => itemNode.querySelector("i[data-series]")).map((itemNode) => `${itemNode.querySelector(".show-part > span").textContent.trim()} ${itemNode.querySelector("i").dataset.series}`);

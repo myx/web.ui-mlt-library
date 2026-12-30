@@ -479,8 +479,9 @@
 		opacity: .6;
 	}
 
+	/* a column that may wrap is as wide as the table, and not as the chart */
 	value-copy:has(> bars-table) {
-		flex-direction: column;
+		flex-flow: column nowrap;
 		align-items: stretch;
 	}
 
