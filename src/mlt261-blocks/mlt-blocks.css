@@ -1246,6 +1246,70 @@
 		stroke-width: 6;
 	}
 
+	/* the greatest few, each with a bar behind its words */
+	ranked-list {
+		display: grid;
+		gap: 3px;
+	}
+
+	ranked-row {
+		position: relative;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0 .8em;
+		align-items: center;
+	}
+
+	/* behind the first line alone, and not behind what opens under it */
+	ranked-row > i {
+		position: absolute;
+		grid-area: 1 / 1 / 2 / -1;
+		inset-block: 0;
+		inset-inline-start: 0;
+		border-start-end-radius: 4px;
+		border-end-end-radius: 4px;
+		forced-color-adjust: none;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	/* the words stand over the bar */
+	ranked-row > :not(i) {
+		position: relative;
+	}
+
+	ranked-row > span {
+		grid-area: 1 / 1;
+		padding-block: .3em;
+		padding-inline-start: .5em;
+		overflow-wrap: anywhere;
+	}
+
+	ranked-row b {
+		font-variant-numeric: tabular-nums;
+	}
+
+	ranked-row > b {
+		grid-area: 1 / 2;
+		padding-block: .3em;
+		padding-inline-end: .5em;
+	}
+
+	ranked-row > :is(details, block-items, view-commands) {
+		grid-column: 1 / -1;
+		padding: .2em .5em .3em;
+	}
+
+	ranked-row.has-press {
+		cursor: pointer;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		ranked-row > i {
+			transition: inline-size .3s ease-out;
+		}
+	}
+
 	/* a small tile for each thing with a state */
 	states-list {
 		display: grid;
@@ -1412,6 +1476,10 @@
 		max-block-size: 16em;
 		padding-inline-end: 4.6em;
 		overflow-y: auto;
+	}
+
+	ranked-row rest-parts {
+		padding-inline-end: 0;
 	}
 
 	rest-parts > div {

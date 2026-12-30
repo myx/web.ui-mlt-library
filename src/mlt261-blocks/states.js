@@ -29,29 +29,26 @@ export function statesNode(givenData, menuNodeOf) {
 		menuNode && !menuNode.isConnected && tileNode.append(menuNode);
 		return tileNode;
 	};
-	const fillList = ({ items: itemList, maxShown = MOST_TILES }) => {
-		if (!(Number.isInteger(maxShown) && maxShown > 0)) {
-			throw new TypeError(`The maxShown of states is a whole number above zero, not ${maxShown}`);
-		}
-		const itemsByState = new Map();
-		for (const itemData of itemList) {
-			const { state: stateName = "check-unknown" } = itemData;
-			itemsByState.has(stateName) ? itemsByState.get(stateName).push(itemData) : itemsByState.set(stateName, [itemData]);
-		}
-		const stateGroups = [...itemsByState].sort(([oneState], [otherState]) => orderPlace(oneState) - orderPlace(otherState));
-		const openStates = new Set([...listNode.querySelectorAll("details[open]")].map((foldNode) => foldNode.dataset.fold)), focusedNode = listNode.contains(document.activeElement) && document.activeElement;
-		const keptIds = new Set(itemList.map(({ id: itemId }) => itemId));
-		[...tileById.keys()].forEach((itemId) => { keptIds.has(itemId) || tileById.delete(itemId); });
-		listNode.replaceChildren(
-			el("states-counts", { role: "list" }, ...stateGroups.map(([stateName, { length: tileCount }]) => el("span", { role: "listitem" }, ...countNodes(stateName, tileCount)))),
-			el("states-grid", { role: "list" }, ...stateGroups.flatMap(([stateName, groupItems]) => groupItems.length <= maxShown ? groupItems.map(filledTile)
-				: [el("details", { role: "listitem", "data-fold": stateName, open: openStates.has(stateName) }, el("summary", null, ...countNodes(stateName, groupItems.length)), el("states-grid", { role: "list" }, ...groupItems.map(filledTile)))])));
-		// a tile that moves loses the focus for a moment
-		focusedNode && focusedNode !== document.activeElement && focusedNode.isConnected && focusedNode.focus({ preventScroll: true });
-	};
-	listNode.mltUpdate = (nextData) => {
+	listNode.mltUpdate = ({ items: itemList, maxShown = MOST_TILES }) => {
 		try {
-			fillList(nextData);
+			if (!(Number.isInteger(maxShown) && maxShown > 0)) {
+				throw new TypeError(`The maxShown of states is a whole number above zero, not ${maxShown}`);
+			}
+			const itemsByState = new Map();
+			for (const itemData of itemList) {
+				const { state: stateName = "check-unknown" } = itemData;
+				itemsByState.has(stateName) ? itemsByState.get(stateName).push(itemData) : itemsByState.set(stateName, [itemData]);
+			}
+			const stateGroups = [...itemsByState].sort(([oneState], [otherState]) => orderPlace(oneState) - orderPlace(otherState));
+			const openStates = new Set([...listNode.querySelectorAll("details[open]")].map((foldNode) => foldNode.dataset.fold)), focusedNode = listNode.contains(document.activeElement) && document.activeElement;
+			const keptIds = new Set(itemList.map(({ id: itemId }) => itemId));
+			[...tileById.keys()].forEach((itemId) => { keptIds.has(itemId) || tileById.delete(itemId); });
+			listNode.replaceChildren(
+				el("states-counts", { role: "list" }, ...stateGroups.map(([stateName, { length: tileCount }]) => el("span", { role: "listitem" }, ...countNodes(stateName, tileCount)))),
+				el("states-grid", { role: "list" }, ...stateGroups.flatMap(([stateName, groupItems]) => groupItems.length <= maxShown ? groupItems.map(filledTile)
+					: [el("details", { role: "listitem", "data-fold": stateName, open: openStates.has(stateName) }, el("summary", null, ...countNodes(stateName, groupItems.length)), el("states-grid", { role: "list" }, ...groupItems.map(filledTile)))])));
+			// a tile that moves loses the focus for a moment
+			focusedNode && focusedNode !== document.activeElement && focusedNode.isConnected && focusedNode.focus({ preventScroll: true });
 		} catch (statesError) {
 			listNode.replaceChildren(el("p", { role: "alert" }, statesError.message));
 		}

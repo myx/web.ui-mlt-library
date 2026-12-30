@@ -491,6 +491,32 @@ const testCases = {
 		assertEqual(partsNow(), [1, 0, 1], "and a good value again");
 	},
 
+	"a ranked list has the greatest first, a bar behind each, and the Rest"() {
+		const rowsOf = (drawnNode) => [...drawnNode.querySelectorAll("ranked-row")].map((rowNode) => [rowNode.querySelector(":scope > span").textContent, rowNode.querySelector(":scope > b").textContent, rowNode.querySelector(":scope > i").style.inlineSize].join("|"));
+		const drawnNode = drawBlock({ kind: "ranked", maxNamed: 2, items: [{ id: "a", value: 10 }, { id: "b", name: "Host b", value: 40 }, { id: "c", value: 5 }, { id: "d", value: 3 }], leftOut: { count: 3, value: 2 } });
+		assertEqual(rowsOf(drawnNode), ["Host b|40|100%", "a|10|25%", "5|10|25%"], "by their figure, and the Rest last with its count");
+		assertEqual([textsOf(drawnNode, "details [role=listitem] > span"), textsOf(drawnNode, "details b")], [["c", "d"], ["5", "3"]], "the Rest opens into its members");
+		drawnNode.querySelector("details").open = true;
+		const [barBox, listBox] = [drawnNode.querySelector("ranked-row:has(details) > i"), drawnNode.querySelector("details")].map((partNode) => partNode.getBoundingClientRect());
+		assertEqual([barBox.height > 0, barBox.bottom <= listBox.top + 1], [true, true], "its bar stands behind its own line alone");
+		assertEqual(rowsOf(drawBlock({ kind: "ranked", items: [{ id: "a", value: null }, { id: "b", value: 7 }] })), ["b|7|100%", "a|–|"], "one that is not known stands last and has no bar");
+		assertEqual(rowsOf(drawBlock({ kind: "ranked", maxNamed: 1, measure: { addsUp: "never" }, items: [{ id: "a", value: 7 }, { id: "b", value: 6 }, { id: "c", value: 5 }] })), ["a|7|100%", "2|–|"], "figures that never add up give the Rest none");
+		assertEqual(textsOf(drawBlock({ kind: "ranked", items: [{ id: "a", value: -1 }] }), "[role=alert]"), ["The value of a is a number from zero up, or null"], "less than nothing");
+	},
+
+	async "newer figures move the rows of a ranked list, and keep the focus and what is open"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js"), blockOf = (firstValue) => ({ kind: "ranked", maxNamed: 2, items: [{ id: "a", value: firstValue, menu: [{ name: "Open" }] }, { id: "b", value: 20 }, { id: "c", value: 5 }, { id: "d", value: 5 }] });
+		const drawnNode = drawBlock(blockOf(10)), menuButton = drawnNode.querySelector("ranked-row button"), rowNode = menuButton.closest("ranked-row"), barNode = rowNode.querySelector("i"), pressedPaths = [];
+		menuButton.addEventListener("click", () => { pressedPaths.push(menuButton.dataset.path); });
+		rowNode.querySelector("b").click();
+		menuButton.click();
+		assertEqual(pressedPaths, ["4/a/0", "4/a/0"], "a press on the row runs its first command, and one on the command runs it once");
+		drawnNode.querySelector("details").open = true;
+		menuButton.focus();
+		updateBlock(drawnNode, blockOf(40), 4, testTools);
+		assertEqual([drawnNode.querySelector("ranked-row") === rowNode, rowNode.querySelector("i") === barNode, barNode.style.inlineSize, document.activeElement === menuButton, drawnNode.querySelector("details").open], [true, true, "100%", true, true], "it moved to the front");
+	},
+
 	"a grid of states has the worst first, and a count for each state"() {
 		const drawnNode = drawBlock({ kind: "states", items: [{ id: "a", state: "done" }, { id: "b", name: "Host b", state: "failed", note: "since noon" }, { id: "c", state: "running" }, { id: "d", state: "paused" }, { id: "e" }, { id: "f", state: "done" }, { id: "g", state: "check-warning" }] });
 		assertEqual([...drawnNode.querySelectorAll("state-tile")].map((tileNode) => [tileNode.querySelector("b").textContent, tileNode.querySelector(".state").dataset.state].join("|")), ["Host b|failed", "g|check-warning", "e|check-unknown", "d|paused", "c|running", "a|done", "f|done"], "the worst first, and as given within one state");
