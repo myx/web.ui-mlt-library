@@ -121,7 +121,11 @@ model.addEventListener("change", () => menu.draw());
 | `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
 | `isHeading` | A line of text over the entries after it, such as the name over the choices of one block. `icon` is its picture |
 
-- A head folds its menu. `keepOpen` gets the keys that differ from the start, and `openKeys` brings them back.
+- **Give every menu that fits what is chosen, the most relevant first**: the chosen item, its group, the view itself, then the rest. One that does not fit is `null`.
+- **The place of a menu says whether it starts folded.** The first three stand open, as far as they begin on the screen. A later one stands open only where it fits whole. A menu with `hasNoHead`, and one that is not shown, have no place.
+- A press on a head folds or unfolds its menu. That is kept until the place of the menu gives the same by itself: then the choice is forgotten.
+- `keepOpen` gets the keys that differ from the start, and `openKeys` brings them back: an entry that is open, a menu that the person folded, and `+<id>` for one that the person unfolded. Keep them for the session of the browser.
+- **Settings of the interface that belong to this client stand in a menu of their own, near the end**: the language, the look, the side of the menu. Give the choices as entries in `blocks`, a heading over each kind, so that nothing in it is to be opened first.
 - `openCard` puts one menu over the whole pane, with a way back. A card whose function returns `null` is gone.
 - `draw` touches nothing where nothing changed, and keeps the focus where something did. The scroll stays too, but for a new `subject`.
 - Up and down go through the entries, right opens one, and left closes it or goes to the one above.
@@ -131,7 +135,7 @@ model.addEventListener("change", () => menu.draw());
 | `new MenuStack(host, { openKeys, keepOpen })` | Makes the stack in an element, such as `plane.contextBody` |
 | `show(readMenus)` | Takes the function that gives the menus, and draws them |
 | `draw()` | Asks that function again, and draws what changed |
-| `open(entryKey)` | Opens an entry by its key, such as `account/language` |
+| `open(entryKey)` | Opens an entry by its key, such as `account/language`, and unfolds its menu |
 | `openCard(readCard)`, `back()` | Puts one menu over the pane, and takes it off |
 | `depth` | How many menus lie over the pane |
 

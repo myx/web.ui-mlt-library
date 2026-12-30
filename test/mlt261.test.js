@@ -1931,6 +1931,48 @@ const testCases = {
 		assertEqual(first.key("account/language").getAttribute("aria-expanded"), "true", "opening what is open");
 	},
 
+	"menu: the first three start unfolded, and more or fewer by the room of the screen"() {
+		const menusOf = (menuIds, entryCount = 1) => [...menuIds].map((menuId) => ({ id: menuId, blocks: [Array.from({ length: entryCount }, (noEntry, entryIndex) => ({ id: `entry-${entryIndex}` }))] }));
+		const foldedAt = (menuList, rowCount) => {
+			const { menu, hostNode } = createMenu(menuList);
+			// a row is 2.75 letters high, so the size of the letters gives the rows of the screen
+			hostNode.style.fontSize = `${innerHeight / 2.75 / (rowCount + .5)}px`;
+			menu.draw();
+			return [...hostNode.querySelectorAll("[aria-expanded=false]")].map((headNode) => headNode.dataset.menuKey).join("");
+		};
+		assertEqual(foldedAt(menusOf("abcde", 5), 20), "de", "the fourth and those after it");
+		assertEqual(foldedAt(menusOf("abcde"), 20), "", "all, where all fit whole");
+		assertEqual(foldedAt(menusOf("abcde"), 9), "e", "the fourth fits, and the fifth does not");
+		assertEqual(foldedAt(menusOf("abcde", 5), 10), "cde", "the third would begin below the screen");
+		assertEqual(foldedAt(menusOf("abc", 5), 2), "bc", "the first is always unfolded");
+		assertEqual(foldedAt([{ id: "top", hasNoHead: true, blocks: [[{ id: "close" }]] }, null, ...menusOf("abcd", 5)], 20), "d", "one with no head, and one that is not shown, have no place");
+	},
+
+	"menu: what a person folds is kept, until the place of the menu gives the same"() {
+		const menuList = [..."abcd"].map((menuId) => ({ id: menuId, blocks: [Array.from({ length: 9 }, (noEntry, entryIndex) => ({ id: `entry-${entryIndex}` }))] }));
+		const created = createMenu(menuList), { menu, hostNode, key } = created, foldedNow = () => [...hostNode.querySelectorAll("[aria-expanded=false]")].map((headNode) => headNode.dataset.menuKey).join("");
+		hostNode.style.fontSize = `${innerHeight / 2.75 / 32}px`;
+		menu.draw();
+		assertEqual(foldedNow(), "d", "by the places");
+		key("a").click();
+		key("d").click();
+		assertEqual([foldedNow(), created.kept.join()].join("|"), "a|a,+d", "folded and unfolded by the person");
+		assertEqual([...createMenu(menuList, { openKeys: created.kept }).hostNode.querySelectorAll("[data-menu=a] menu-block, [data-menu=d] menu-block")].map((blockNode) => blockNode.parentNode.dataset.menu).join(), "d", "restored");
+		const menuFirst = menuList.shift();
+		menu.draw();
+		assertEqual([foldedNow(), created.kept.join()].join("|"), "|a", "the last one is third now, so its choice is forgotten, and the choice of one not shown stays");
+		menuList.push(menuFirst);
+		menu.draw();
+		assertEqual([foldedNow(), created.kept.join()].join("|"), "a|", "the first one is fourth now");
+		menuList.unshift(menuList.pop());
+		menu.draw();
+		assertEqual(foldedNow(), "d", "both stand by their places again");
+		menu.open("d/entry-0");
+		assertEqual(foldedNow(), "", "an entry that is opened by its key unfolds its menu");
+		key("d").click();
+		assertEqual([foldedNow(), created.kept.includes("+d")].join(), "d,false", "what was unfolded is folded again");
+	},
+
 	"menu: an entry raises its command through the plane, and opening one raises none"() {
 		const plane = createPlane();
 		const raisedCommands = [];
