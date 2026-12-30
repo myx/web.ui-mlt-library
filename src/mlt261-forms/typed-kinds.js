@@ -1,8 +1,12 @@
 // The kinds of field that write while a person types, or are typed in several parts. See docs/fields.md.
 
-import { el } from "../mlt261/markup.js";
-import { MONTH_SHAPE, PERIOD_UNITS, dayNames, formatText, isNetwork, plainOfFormat, unitName } from "../mlt261/values.js";
+import { followPointer } from "../mlt261/drag.js";
+import { el, replaceChildren } from "../mlt261/markup.js";
+import { MONTH_SHAPE, PERIOD_UNITS, barNodes, clockMinutes, dayNames, formatText, isNetwork, plainOfFormat, unitName, valueNode, weekBars } from "../mlt261/values.js";
 import { FIELD_KINDS, createShapedControl, createShownControl, textFault } from "./field-kinds.js";
+
+/** Hours are drawn by quarters of an hour. */
+const DRAWN_MINUTES = 15;
 
 /** Keeps the text of an input as `writeText` gives it, with the caret behind the character it stood behind. `readPlain` gives the text that is sent. */
 function keepWritten(inputNode, readPlain, writeText) {
@@ -64,15 +68,66 @@ export const TYPED_KINDS = {
 		};
 	},
 
-	/** The value is a list of `{ day, from, to }`, the days from 1 for Monday. Each day is typed as rows. */
+	/** The value is a list of `{ day, from, to }`, the days from 1 for Monday. Each day is typed as rows, and drawn along its bar. */
 	week(fieldData, formTools) {
 		// the names of the two fields are the week's own, so the words of their labels reach no field of a service
-		const dayControls = dayNames().map((shownName) => ({ shownName, rowsControl: FIELD_KINDS.rows({ fields: ["weekFrom", "weekTo"].map((fieldName) => ({ name: fieldName, kind: "clock", required: true })) }, formTools) }));
+		const dayControls = dayNames().map((shownName) => ({ shownName, barNode: el("week-bar", { "aria-hidden": "true" }), hoursNode: el("week-hours"), rowsControl: FIELD_KINDS.rows({ fields: ["weekFrom", "weekTo"].map((fieldName) => ({ name: fieldName, kind: "clock", required: true })) }, formTools) }));
+		const readWeek = () => dayControls.flatMap(({ rowsControl }, dayIndex) => rowsControl.read().map(({ weekFrom, weekTo }) => ({ day: dayIndex + 1, from: weekFrom, to: weekTo })));
+		const drawBars = () => {
+			const dayBars = weekBars(readWeek().filter(({ from: startClock, to: endClock }) => startClock && endClock));
+			dayControls.forEach(({ barNode }, dayIndex) => replaceChildren(barNode, ...barNodes(dayBars[dayIndex])));
+		};
+		const clockOf = (dayMinutes) => [Math.floor(dayMinutes / 60) % 24, dayMinutes % 60].map((clockPart) => String(clockPart).padStart(2, "0")).join(":");
+		for (const { barNode, hoursNode, rowsControl } of dayControls) {
+			barNode.addEventListener("pointerdown", (pressEvent) => {
+				if (pressEvent.button !== 0 || rowsControl.node.querySelector(":scope > button").disabled) {
+					return;
+				}
+				const minuteAt = ({ clientX: pointerAcross }) => {
+					const { left: barLeft, right: barRight, width: barWidth } = barNode.getBoundingClientRect(), barPart = (barNode.matches(":dir(rtl)") ? barRight - pointerAcross : pointerAcross - barLeft) / barWidth;
+					return Math.max(0, Math.min(1440, Math.round(barPart * 1440 / DRAWN_MINUTES) * DRAWN_MINUTES));
+				};
+				const pressMinute = minuteAt(pressEvent), drawnBar = el("i", { class: "drawn" });
+				let startMinute = pressMinute, endMinute = pressMinute;
+				barNode.append(drawnBar);
+				followPointer(pressEvent, {
+					movePointer(moveEvent) {
+						const pointedMinute = minuteAt(moveEvent);
+						startMinute = Math.min(pressMinute, pointedMinute);
+						endMinute = Math.max(pressMinute, pointedMinute);
+						Object.assign(drawnBar.style, { insetInlineStart: `${startMinute / 14.4}%`, inlineSize: `${(endMinute - startMinute) / 14.4}%` });
+						replaceChildren(hoursNode, el("span", null, valueNode(clockOf(startMinute), { kind: "clock" }), " – ", valueNode(clockOf(endMinute), { kind: "clock" })));
+					},
+					endPointer(isDone) {
+						drawnBar.remove();
+						hoursNode.replaceChildren();
+						if (!isDone || startMinute === endMinute) {
+							return;
+						}
+						// hours that meet the drawn ones become one with them, in one pass from the earliest
+						const keptRows = [], dayRows = rowsControl.read().map((rowData) => ({ rowData, rowStart: rowData.weekFrom ? clockMinutes(rowData.weekFrom) : 1440 })).sort((oneRow, otherRow) => oneRow.rowStart - otherRow.rowStart);
+						for (const { rowData, rowStart } of dayRows) {
+							const { weekFrom, weekTo } = rowData, typedEnd = weekFrom && weekTo && clockMinutes(weekTo), rowEnd = typedEnd <= rowStart ? typedEnd + 1440 : typedEnd;
+							if (weekFrom && weekTo && rowStart <= endMinute && rowEnd >= startMinute) {
+								startMinute = Math.min(startMinute, rowStart);
+								endMinute = Math.min(Math.max(endMinute, rowEnd), startMinute + 1440);
+							} else {
+								keptRows.push({ rowData, rowStart });
+							}
+						}
+						const drawnRow = { rowData: { weekFrom: clockOf(startMinute), weekTo: clockOf(endMinute) }, rowStart: startMinute };
+						rowsControl.write([...keptRows, drawnRow].sort((oneRow, otherRow) => oneRow.rowStart - otherRow.rowStart).map(({ rowData }) => rowData));
+						rowsControl.node.dispatchEvent(new Event("input", { bubbles: true }));
+					}
+				});
+			});
+		}
 		return {
-			node: el("form-week", null, ...dayControls.map(({ shownName, rowsControl }) => el("week-day", null, el("b", null, shownName), rowsControl.node))),
-			read: () => dayControls.flatMap(({ rowsControl }, dayIndex) => rowsControl.read().map(({ weekFrom, weekTo }) => ({ day: dayIndex + 1, from: weekFrom, to: weekTo }))),
+			node: el("form-week", { onInput: drawBars }, ...dayControls.map(({ shownName, barNode, hoursNode, rowsControl }) => el("week-day", null, el("b", null, shownName), barNode, hoursNode, rowsControl.node))),
+			read: readWeek,
 			write(newValue) {
 				dayControls.forEach(({ rowsControl }, dayIndex) => rowsControl.write((newValue ?? []).filter(({ day: dayNumber }) => dayNumber === dayIndex + 1).map(({ from: weekFrom, to: weekTo }) => ({ weekFrom, weekTo }))));
+				drawBars();
 			},
 			// every day is checked, so each wrong field is marked at once
 			fault: () => (dayControls.filter(({ rowsControl }) => rowsControl.fault() !== "").length > 0 ? "inside" : "")

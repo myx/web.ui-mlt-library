@@ -4,7 +4,7 @@
 	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { font-weight: 500; }
 	problem-next { font-weight: 600; }
 	.tile::before { opacity: .55; }
-	board-panel:is([data-state=loading], [data-state=old]) > panel-body, .hidden-panel > :not(panel-bar) { opacity: .6; } board-panel.dragged { opacity: .5; }
+	board-panel:is([data-state=loading], [data-state=old]) > panel-body, .hidden-panel > :not(panel-bar) { opacity: .6; } :is(board-panel, stage-card).dragged, stage-card[aria-busy=true] { opacity: .5; }
 	:is(.tile, pane-block) > b:empty::after { opacity: .55; }
 	/* a font set too wide or too tight for an interface is put right by its brand */
 	body { letter-spacing: var(--ui-font-space, normal); }

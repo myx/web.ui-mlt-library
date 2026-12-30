@@ -623,6 +623,8 @@ const testCases = {
 		assertEqual(shownNow()[0], "May 5, 2026", "one step on from the first");
 		plotNode.dispatchEvent(new FocusEvent("blur"));
 		assertEqual(shownNow()[0], "May 8, 2026", "left by keys");
+		const tableNode = drawnNode.querySelector("line-table > table");
+		assertEqual([tableNode.getAttribute("aria-label"), [...tableNode.rows].map((rowNode) => [...rowNode.cells].map((cellNode) => cellNode.textContent)), tableNode.getBoundingClientRect().height > 20, tableNode.parentNode.getBoundingClientRect().height <= 1], ["Lamp hours", [["May 4, 2026", "2 h"], ["May 5, 2026", "4 h"], ["May 8, 2026", "6 h"]], true, true], "the same for a screen reader");
 	},
 
 	"a line is broken where nothing was measured, and stands in the middle where nothing changes"() {

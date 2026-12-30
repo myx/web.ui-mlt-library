@@ -215,6 +215,61 @@ arrangeButton.addEventListener("click", () => { panelBoard.isArranging = !panelB
 - A panel is drawn anew where its record is another object, as a row of `syncList`.
 - `panelNode(panel, ...content)` makes one panel with no board.
 
+## A table of records
+
+`RecordTable` is for work over many records. A table inside an answer, only to be read, is the block `table` in [blocks.md](blocks.md).
+
+```js
+const lampTable = new RecordTable(document.querySelector("screen-body"), {
+	label: "Lamp log", order: { by: "at", isDown: true },
+	columns: [
+		{ name: "at", kind: "day", label: "Day", canSort: true },
+		{ name: "who", label: "Who", canSort: true, canFilter: true },
+		{ name: "state", kind: "choice", label: "State", options: [{ id: "on", name: "Lit" }, { id: "off", name: "Dark" }], canFilter: true }
+	],
+	readPage: ({ order, filters, from, count }) => readLamps({ order, filters, from, count }),
+	menuNode: (row) => menuButton("menu", () => [commandEntries({ kind: "lamp", argument: row.id })]),
+	actNodes: (rows) => commandButtons({ kind: "lamps", argument: rows.map(({ id }) => id).join() })
+});
+lampTable.show(lampPage.rows, { hasMore: lampPage.hasMore, total: lampPage.total });
+```
+
+A row is `{ id, cells, isMarked, command, argument }`. `id` is a text, and `cells` has the values by the names of the columns. With a `command` its first cell opens it.
+
+| Given | Meaning |
+|---|---|
+| `columns` | Declared as fields. `canSort` makes the head a button, and `canFilter` gives a filter: a choice where the column has `options`, else a text to find |
+| `order` | `{ by, isDown }`, the order it starts with |
+| `readPage` | Reads rows from the service. It answers `{ rows, hasMore, total }`, and `total` may be left out |
+| `menuNode(row)` | The menu of a row, or nothing |
+| `actNodes(rows)` | What can be done with the picked rows. With it each row has a box to pick it |
+
+- **With every row at hand the table orders and filters by itself.** Where the service said `hasMore`, it asks the service for each order, filter and next page. The rows stand until the answer, and only the newest answer counts. A text is asked for once the typing rests.
+- A row with no value in the ordered column stands last, in both directions.
+- `filters` has the ID of an option or the typed text, by the name of the column.
+- A refused read shows its reason over the rows, with a button to try again.
+- An act gets only rows that are seen: one that a filter takes away is picked no more. `pickedRows` gives them, and `unpick()` clears them.
+- `refresh()` reads as many rows again as there are. A row is drawn anew only where it changed.
+- On a narrow plane a row is a small card, and a choice over the rows orders them. For this the table stands inside a plane.
+
+## A planning board
+
+```js
+const lampBoard = new StageBoard(document.querySelector("screen-body"), {
+	label: "Lamps", stages: [{ id: "new", name: "New" }, { id: "wired", name: "Wired" }, { id: "lit", name: "Lit" }],
+	movesOf: ({ stage }) => stage === "new" ? ["wired"] : ["new", "lit"],
+	moveCard: async ({ id }, stageId) => stageId === "lit" && !await askLight(id) ? false : moveLamp(id, stageId)
+});
+lampBoard.show([{ id: "a", stage: "new", name: "Hall lamp", lines: ["Ada, until Friday"], command: "open", argument: "a" }]);
+```
+
+- A column stands for each stage, with the count of its cards. A card is `{ id, stage }` with the fields of [an item](#an-item). `id` is a text. A card whose stage is not among `stages` is not shown.
+- A card moves by its button `move-to`, by `Shift` with an arrow key, and by its handle, with the mouse or a finger. All three offer only what `movesOf(card)` gives. Without `movesOf` every other stage is allowed, and a card with no move has no handle.
+- `moveCard(card, stageId)` does the move, and may ask the person first. **The card goes to its new column at once.** Where the call throws, it goes back and shows the message of the error. With the answer `false` it goes back with no reason.
+- A card whose move is not answered takes no other one. `show()` leaves it where it goes.
+- `menuNode(card)` gives a card its own menu.
+- On a narrow plane one column is shown, and the names of all with their counts choose it. A card can be dragged onto a name.
+
 ## Steps
 
 ```js

@@ -425,6 +425,17 @@
 		align-items: start;
 	}
 
+	/* tall enough for a finger, which draws along it and scrolls the page across it */
+	form-week week-bar {
+		block-size: 2em;
+		cursor: crosshair;
+		touch-action: pan-y;
+	}
+
+	form-week > week-day > form-rows {
+		grid-column: 2;
+	}
+
 	/* the two ends of one span of hours side by side, and their button after them */
 	form-week form-item {
 		display: flex;

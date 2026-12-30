@@ -365,6 +365,14 @@
 		font-size: .85em;
 	}
 
+	line-table {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+
 	setting-list {
 		display: grid;
 		gap: var(--lt-gap);

@@ -14,13 +14,13 @@ Audience: developers who build an application with MLT, or MLT itself.
 
 ## Lists and tables
 
-- Rows chosen in any list, with a bar of commands for them. Rows put in order by dragging and by keys.
-- Row numbers, a marked row, and one command of a row as a column. Order, pages and filters.
+- Rows chosen in a list that is no table. Rows put in order by dragging and by keys.
+- Row numbers, and one command of a row as a column.
 
 ## Things and places
 
 - A line of steps back through nested things. A side at any edge of a screen, with an edge to pull.
-- The hours of a week drawn with the pointer, beside typing them. The hours of one day taken for others.
+- The hours of one day of a week taken for others.
 
 ## Fields
 

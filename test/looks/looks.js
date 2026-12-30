@@ -2,7 +2,7 @@
 
 import { blockNode } from "../../src/mlt261-blocks/index.js";
 import { Form } from "../../src/mlt261-forms/index.js";
-import { FindBox, MenuStack, OutputView, PanelBoard, problemNode, SectionList, stepNode, TalkView, TreeList, buttonNode, el, itemNode, panelNode, showWays, valueNode } from "../../src/mlt261/index.js";
+import { FindBox, MenuStack, OutputView, PanelBoard, RecordTable, StageBoard, problemNode, SectionList, stepNode, TalkView, TreeList, buttonNode, el, itemNode, panelNode, showWays, valueNode } from "../../src/mlt261/index.js";
 
 const headNode = (titleText) => el("screen-head", null, el("header-logo"), el("header-body", null, titleText), el("header-side", null, buttonNode("refresh"), buttonNode("menu")));
 const screenNode = (screenClass, ...bodyNodes) => el("screen", { class: screenClass }, headNode(screenClass || "Lamps"), el("screen-body", null, bodyNodes));
@@ -109,6 +109,23 @@ const SAMPLES = [
 		]);
 		panelBoard.isArranging = true;
 		return screenNode("", boardNode);
+	}],
+	["A table of records, with two picked and one marked", () => {
+		const hostNode = el("div", { style: { padding: "1em" } }), recordTable = new RecordTable(hostNode, {
+			label: "Lamp log", order: { by: "at", isDown: true }, readPage: () => new Promise(() => {}), menuNode: () => buttonNode("menu"), actNodes: () => [buttonNode("remove", "remove", { look: "command" })],
+			columns: [{ name: "at", kind: "day", label: "Day", canSort: true }, { name: "who", label: "Who", canSort: true, canFilter: true }, { name: "state", kind: "choice", label: "State", options: [{ id: "on", name: "Lit" }, { id: "off", name: "Dark" }], canFilter: true }, { name: "hours", kind: "number", label: "Hours", canSort: true }]
+		});
+		recordTable.show([["a", "2026-05-06", "Bert", "on", 4], ["b", "2026-05-05", "Ada", "off", 12.5], ["c", "2026-05-04", "Zoe", "on", 9], ["d", "2026-05-03", "Eve", "off", 7]].map(([rowId, dayText, personName, stateId, hourCount]) => ({ id: rowId, cells: { at: dayText, who: personName, state: stateId, hours: hourCount }, isMarked: rowId === "c", command: "open" })), { hasMore: true, total: 340 });
+		[...hostNode.querySelectorAll(".row-pick > input")].slice(0, 2).forEach((pickBox) => { pickBox.checked = true; pickBox.dispatchEvent(new Event("change")); });
+		return screenNode("", hostNode);
+	}],
+	["A planning board, with one move refused", () => {
+		const hostNode = el("div", { style: { padding: "1em" } }), stageBoard = new StageBoard(hostNode, {
+			label: "Lamps", stages: [{ id: "new", name: "New" }, { id: "wired", name: "Wired" }, { id: "lit", name: "Lit" }], moveCard: () => Promise.reject(new Error("No wire is left")), menuNode: () => buttonNode("menu")
+		});
+		stageBoard.show([{ id: "a", stage: "new", name: "Hall lamp", lines: ["Ada, until Friday"], command: "open" }, { id: "b", stage: "new", name: "Gate lamp", state: "ask", command: "open" }, { id: "c", stage: "wired", name: "Yard lamp", command: "open" }]);
+		hostNode.querySelector("stage-card").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true }));
+		return screenNode("", hostNode);
 	}],
 	["Before the script runs", () => stateNode("loading", "connect")],
 	["Connecting", () => stateNode("connecting", "connect")],

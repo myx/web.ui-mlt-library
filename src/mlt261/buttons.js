@@ -13,7 +13,7 @@ export function addButtons(namesByIcon) {
 
 addButtons({
 	add: ["add"], back: ["back", "move-earlier"], check: ["confirm", "ok"], close: ["cancel", "clear", "close", "hide"], copy: ["copy"], install: ["install"], key: ["sign-in"], link: ["open-address"],
-	logout: ["leave"], menu: ["menu"], more: ["show-more"], newest: ["newest"], next: ["move-later"], open: ["open"], "open-tab": ["open-tab"], remove: ["remove"], retry: ["new-version", "refresh", "reset", "retry"], send: ["send"], stop: ["stop"]
+	logout: ["leave"], menu: ["menu"], more: ["show-more"], newest: ["newest"], next: ["move-later", "move-to"], open: ["open"], "open-tab": ["open-tab"], remove: ["remove"], retry: ["new-version", "refresh", "reset", "retry"], send: ["send"], stop: ["stop"], turn: ["turn-order"]
 });
 
 export const buttonIcon = (buttonName) => iconOfButton.get(buttonName);

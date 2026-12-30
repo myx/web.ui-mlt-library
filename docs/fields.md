@@ -26,7 +26,7 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `period` | With `isTyped`, seconds or `null`, typed in its `units`. Without it, see `link` |
 | `passcode` | A code for one use, as a text of figures, or `null` |
 | `network` | An address of the net with its mask, such as `192.0.2.0/24` or `2001:db8::/32`, or `null` |
-| `week` | A list of `{ day, from, to }`, the days from 1 for Monday, and `[]` where empty. Hours that end at or before their beginning go on in the next day, and `00:00` to `00:00` is a whole day |
+| `week` | A list of `{ day, from, to }`, the days from 1 for Monday, and `[]` where empty. Hours that end at or before their beginning go on in the next day, and `00:00` to `00:00` is a whole day. They are typed as rows, or drawn along the bar of a day by quarters of an hour. Drawn hours that meet others become one with them |
 | `month` | A month alone as `YYYY-MM`, or `null` |
 | `span` | `{ from, to }`, or `null` with neither. Both ends are values of the kind `of`, and the second is never before the first |
 | `day` | A date alone as `YYYY-MM-DD`, or `null`. No time zone shifts it |

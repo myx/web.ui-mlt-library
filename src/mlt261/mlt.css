@@ -275,6 +275,7 @@
 	:is([data-i="next"], [data-icon="next"])::before { mask-image: url(i/next.svg); }
 	:is([data-i="stop"], [data-icon="stop"])::before { mask-image: url(i/stop.svg); }
 	:is([data-i="drag"], [data-icon="drag"])::before { mask-image: url(i/drag.svg); }
+	:is([data-i="turn"], [data-icon="turn"])::before { mask-image: url(i/turn.svg); }
 	:is([data-i="run"], [data-icon="run"])::before { mask-image: url(i/run.svg); }
 	:is([data-i="to-do"], [data-icon="to-do"])::before { mask-image: url(i/to-do.svg); }
 	:is([data-i="send"], [data-icon="send"])::before { mask-image: url(i/send.svg); }
@@ -575,6 +576,248 @@
 	/* the browser's own mark to clear would be a second one */
 	search-field > input::-webkit-search-cancel-button {
 		display: none;
+	}
+
+	/* A table of records: its filters, what is done with the picked rows, the rows, and the way to more. */
+	record-table {
+		display: grid;
+		gap: var(--lt-gap);
+		min-inline-size: 0;
+	}
+
+	record-table > button {
+		justify-self: center;
+	}
+
+	:is(record-bar, picked-bar, picked-acts, record-fault, record-order) {
+		display: flex;
+		flex-wrap: wrap;
+		gap: calc(var(--lt-gap) / 2) var(--lt-gap);
+		align-items: center;
+	}
+
+	record-bar > search-field {
+		flex: 1 1 10em;
+		max-inline-size: 20em;
+	}
+
+	record-table :is(select, input[type="checkbox"]) {
+		appearance: auto;
+	}
+
+	record-bar select {
+		min-block-size: 2em;
+	}
+
+	record-table button[data-i] {
+		display: inline-flex;
+		gap: .4em;
+		align-items: center;
+	}
+
+	record-count {
+		margin-inline-start: auto;
+	}
+
+	record-order {
+		display: none;
+	}
+
+	/* the words are to hear */
+	:is(label.pick-all, .button-turn-order, .row-menu > button[data-i])::after {
+		font-size: 0;
+	}
+
+	:is(label.pick-all, .row-pick) > input {
+		min-inline-size: 1.3em;
+		min-block-size: 1.3em;
+	}
+
+	/* a table wider than its place scrolls there */
+	record-rows {
+		display: block;
+		min-inline-size: 0;
+		overflow-x: auto;
+	}
+
+	record-rows > table {
+		inline-size: 100%;
+		border-collapse: collapse;
+	}
+
+	record-rows :is(th, td) {
+		padding: calc(var(--lt-gap) / 2) var(--lt-gap);
+		text-align: start;
+		vertical-align: top;
+		border-block-end: 1px solid;
+	}
+
+	record-rows td {
+		white-space: pre-line;
+	}
+
+	record-rows :is(th, td):is([data-kind="number"], [data-kind="bytes"], [data-kind="period"], [data-kind="money"], [data-kind="percent"]) {
+		font-variant-numeric: tabular-nums;
+		text-align: end;
+	}
+
+	record-rows :is(th, td:not(.row-menu)) > button {
+		padding: 0;
+		font: inherit;
+		color: inherit;
+		text-align: inherit;
+		background: none;
+		border: 0;
+		box-shadow: none;
+	}
+
+	:is(record-order, .row-menu) > button[data-i] {
+		justify-content: center;
+		min-inline-size: 2em;
+		min-block-size: 2em;
+	}
+
+	record-rows td:not(.row-menu) > button {
+		text-decoration: underline;
+	}
+
+	/* room for the arrow stands there in every head that orders, so no column moves at a press */
+	record-rows th > button::after {
+		content: "↑";
+		content: "↑" / "";
+		margin-inline-start: .3em;
+		opacity: 0;
+	}
+
+	record-rows th[aria-sort] > button::after {
+		opacity: 1;
+	}
+
+	record-rows th[aria-sort="descending"] > button::after {
+		content: "↓";
+		content: "↓" / "";
+	}
+
+	/* on a narrow plane a row is a small card, each value beside the name of its column */
+	@container plane (inline-size < 480px) {
+		record-order {
+			display: flex;
+		}
+
+		record-rows thead {
+			display: none;
+		}
+
+		record-rows > table, record-rows tbody {
+			display: block;
+		}
+
+		record-rows tbody > tr {
+			display: block;
+			padding: calc(var(--lt-gap) / 2);
+			border-block-end: 1px solid;
+		}
+
+		record-rows tbody > tr > td {
+			display: flex;
+			gap: var(--lt-gap);
+			justify-content: space-between;
+			padding: calc(var(--lt-gap) / 4) 0;
+			overflow-wrap: anywhere;
+			border: 0;
+		}
+
+		record-rows td[data-column]::before {
+			content: attr(data-column);
+			flex: none;
+			max-inline-size: 45%;
+			opacity: .75;
+		}
+
+		record-rows td.row-menu:empty {
+			display: none;
+		}
+	}
+
+	/* A planning board: columns side by side, which scroll in their own place where they are too many */
+	stage-board, stage-column, stage-card {
+		display: block;
+		min-inline-size: 0;
+	}
+
+	stage-columns {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(14em, 1fr);
+		gap: var(--lt-gap);
+		overflow-x: auto;
+	}
+
+	stage-column {
+		padding: calc(var(--lt-gap) / 2);
+	}
+
+	stage-head {
+		display: flex;
+		justify-content: space-between;
+		padding: calc(var(--lt-gap) / 2);
+	}
+
+	stage-cards {
+		display: grid;
+		gap: calc(var(--lt-gap) / 2);
+	}
+
+	stage-card > .tile {
+		inline-size: 100%;
+	}
+
+	stage-refusal {
+		display: block;
+		padding: 0 var(--lt-gap);
+	}
+
+	stage-bar {
+		display: flex;
+		align-items: center;
+	}
+
+	stage-bar > button {
+		display: inline-flex;
+		gap: .4em;
+		align-items: center;
+		min-block-size: 2.5em;
+		padding-inline: .6em;
+		white-space: nowrap;
+	}
+
+	stage-tabs {
+		display: none;
+	}
+
+	/* on a narrow plane one column is shown, and the names of all choose it */
+	@container plane (inline-size < 480px) {
+		stage-tabs {
+			display: flex;
+			overflow-x: auto;
+		}
+
+		stage-tabs > button {
+			display: flex;
+			flex: 1 0 auto;
+			gap: .4em;
+			justify-content: center;
+			min-block-size: 2.5em;
+			padding-inline: .6em;
+		}
+
+		stage-columns {
+			display: block;
+		}
+
+		stage-column:not(.chosen), stage-head {
+			display: none;
+		}
 	}
 
 	/* An output: its lines scroll, and the search stays above them. */

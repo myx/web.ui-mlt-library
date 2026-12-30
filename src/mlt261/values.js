@@ -31,7 +31,20 @@ export function formatText(plainText, { groups: groupSizes, separator: groupSepa
 /** The names of the days from Monday to Sunday, in the language of the page. */
 export const dayNames = () => Array.from({ length: 7 }, (emptySlot, dayIndex) => new Date(Date.UTC(2024, 0, 1 + dayIndex)).toLocaleDateString(pageLanguage(), { weekday: "long", timeZone: "UTC" }));
 
-const dayPart = (clockText) => (Number(clockText.slice(0, 2)) * 60 + Number(clockText.slice(3))) / 14.4;
+export const clockMinutes = (clockText) => Number(clockText.slice(0, 2)) * 60 + Number(clockText.slice(3));
+
+/** The bars of the seven days of a `week`, each `[start, size]` in hundredths of a day. Hours that end at or before their beginning go on in the next day. */
+export function weekBars(hourList) {
+	const dayBars = Array.from({ length: 7 }, () => []);
+	for (const { day: dayNumber, from: startClock, to: endClock } of hourList) {
+		const startPart = clockMinutes(startClock) / 14.4, endPart = clockMinutes(endClock) / 14.4, isOverNight = endPart <= startPart;
+		dayBars[dayNumber - 1].push([startPart, (isOverNight ? 100 : endPart) - startPart]);
+		isOverNight && endPart > 0 && dayBars[dayNumber % 7].push([0, endPart]);
+	}
+	return dayBars;
+}
+
+export const barNodes = (dayBars) => dayBars.map(([barStart, barSize]) => el("i", { style: { "inset-inline-start": `${barStart}%`, "inline-size": `${barSize}%` } }));
 
 /** An address of the net with its mask, such as `192.0.2.0/24` or `2001:db8::/32`. */
 export function isNetwork(networkText) {
@@ -203,17 +216,13 @@ const VALUE_WRITERS = {
 		: [shownNumber.toLocaleString(pageLanguage(), { minimumFractionDigits: fieldData.digits, maximumFractionDigits: fieldData.digits }), fieldData.unit].filter(Boolean).join(" "),
 	map: (shownMap) => typeof shownMap !== "object" ? plainText(shownMap)
 		: el("dl", null, Object.entries(shownMap).map(([entryName, entryText]) => [el("dt", null, entryName), el("dd", null, entryText)])),
-	/** Hours that end at or before their beginning go on in the next day. */
 	week(hourList) {
-		const dayRows = dayNames().map((shownName) => ({ shownName, dayBars: [], dayHours: [] }));
+		const dayRows = dayNames().map((shownName) => ({ shownName, dayHours: [] })), dayBars = weekBars(hourList);
 		for (const { day: dayNumber, from: startClock, to: endClock } of hourList) {
-			const startPart = dayPart(startClock), endPart = dayPart(endClock), isOverNight = endPart <= startPart;
 			dayRows[dayNumber - 1].dayHours.push(el("span", null, valueNode(startClock, { kind: "clock" }), " – ", valueNode(endClock, { kind: "clock" })));
-			dayRows[dayNumber - 1].dayBars.push([startPart, (isOverNight ? 100 : endPart) - startPart]);
-			isOverNight && endPart > 0 && dayRows[dayNumber % 7].dayBars.push([0, endPart]);
 		}
-		return el("value-week", null, ...dayRows.map(({ shownName, dayBars, dayHours }) => el("week-day", null, el("b", null, shownName),
-			el("week-bar", { "aria-hidden": "true" }, ...dayBars.map(([barStart, barSize]) => el("i", { style: { "inset-inline-start": `${barStart}%`, "inline-size": `${barSize}%` } }))),
+		return el("value-week", null, ...dayRows.map(({ shownName, dayHours }, dayIndex) => el("week-day", null, el("b", null, shownName),
+			el("week-bar", { "aria-hidden": "true" }, ...barNodes(dayBars[dayIndex])),
 			el("week-hours", null, ...dayHours))));
 	},
 	flag: (isSet, fieldData) => isSet.until ? el("value-flag", null, valueNode(momentDate(isSet.until) > Date.now(), { ...fieldData, hasEnd: false }), momentNode(isSet.until)) : el("input", { type: "checkbox", disabled: true, checked: isSet === true, "aria-label": fieldData.label ?? fieldData.name }),

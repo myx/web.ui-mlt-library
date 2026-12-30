@@ -76,6 +76,13 @@
 	button.button-refresh::after { content: "Refresh"; }
 	button.button-clear::after { content: "Clear"; }
 	button.button-show-more::after { content: "More"; }
+	button.button-turn-order::after { content: "Turn the order"; }
+	label.label-order::before { content: "Order by "; }
+	label.pick-all::after { content: "Pick all that are shown"; }
+	record-count::before { content: "Found: "; }
+	button.button-move-to::after { content: "Move to"; }
+	stage-refusal::before { content: "Not moved: "; }
+	picked-count::before { content: "Picked: "; }
 	:is(button.button-open, .menu-open)::after { content: "Open"; }
 	:is(button.button-open-tab, a.button-open-tab, .menu-open-tab)::after { content: "Open in a new tab"; }
 	:is(button.button-open-address, .menu-open-address)::after { content: "Address"; }

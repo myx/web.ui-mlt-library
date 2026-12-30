@@ -92,7 +92,7 @@ One folder is one version, and its name is the version. A published version is n
 |---|---|
 | [docs/page.md](docs/page.md) | The setup of a page, the plane, screens, windows, states, motion |
 | [docs/commands.md](docs/commands.md) | Buttons, commands, menus and panels |
-| [docs/controls.md](docs/controls.md) | Items, links, lists, trees, searches, conversations, outputs, steps |
+| [docs/controls.md](docs/controls.md) | Items, links, lists, trees, searches, conversations, outputs, boards, tables of records, steps |
 | [docs/forms.md](docs/forms.md), [docs/fields.md](docs/fields.md) | Forms, and every kind of field |
 | [docs/dialogs.md](docs/dialogs.md) | The dialogs, by their IDs |
 | [docs/blocks.md](docs/blocks.md), [docs/values.md](docs/values.md) | The blocks of an answer, and how a value is written |

@@ -181,6 +181,55 @@ const testCases = {
 		assertEqual([drawField({ kind: "week" }).readField(), await faultWord(drawField({ kind: "week", required: true }).fieldForm)], [[], "required"], "an empty one");
 	},
 
+	"the hours of a week are drawn along the bar of a day, and stand in its rows"() {
+		const { fieldForm, readField } = drawField({ kind: "week" }, [{ day: 1, from: "08:00", to: "12:00" }, { day: 6, from: "22:00", to: "06:00" }]), weekNode = fieldForm.node.querySelector("form-week"), dayNodes = [...weekNode.querySelectorAll("week-day")];
+		weekNode.style.inlineSize = "600px";
+		let toldCount = 0;
+		weekNode.addEventListener("input", () => { toldCount += 1; });
+		const sendPointer = (targetNode, eventName, dayIndex, dayHour, eventData = {}) => {
+			const { left, top, width, height } = dayNodes[dayIndex].querySelector("week-bar").getBoundingClientRect(), sentEvent = new PointerEvent(eventName, { bubbles: true, cancelable: true, button: 0, clientX: left + width * dayHour / 24, clientY: top + height / 2, ...eventData });
+			targetNode.dispatchEvent(sentEvent);
+			return sentEvent;
+		};
+		const pressBar = (dayIndex, dayHour, eventData) => sendPointer(dayNodes[dayIndex].querySelector("week-bar"), "pointerdown", dayIndex, dayHour, eventData);
+		const drawHours = (dayIndex, startHour, endHour) => { pressBar(dayIndex, startHour); sendPointer(window, "pointermove", dayIndex, endHour); sendPointer(window, "pointerup", dayIndex, endHour); };
+		const hoursOf = (dayNumber) => readField().filter(({ day: knownDay }) => knownDay === dayNumber).map(({ from: startClock, to: endClock }) => `${startClock}-${endClock}`).join();
+		const barsOf = (dayIndex) => [...dayNodes[dayIndex].querySelectorAll("week-bar > i")].map((barNode) => `${Math.round(parseFloat(barNode.style.insetInlineStart))}+${Math.round(parseFloat(barNode.style.inlineSize))}`).join();
+		assertEqual([barsOf(0), barsOf(5), barsOf(6), dayNodes[0].querySelector("week-bar").getAttribute("aria-hidden")], ["33+17", "92+8", "0+25", "true"], "as it came, over midnight too");
+		assertEqual(pressBar(1, 6).defaultPrevented, true, "no text is chosen by it");
+		sendPointer(window, "pointermove", 1, 9.1);
+		assertEqual([barsOf(1), dayNodes[1].querySelector("week-hours").textContent.replace(/\s/g, " "), hoursOf(2), toldCount], ["25+13", "6:00 AM – 9:00 AM", "", 0], "what it would be, by quarters of an hour");
+		sendPointer(window, "pointerup", 1, 9.1);
+		assertEqual([hoursOf(2), dayNodes[1].querySelectorAll("form-item").length, dayNodes[1].querySelector("week-hours").textContent, toldCount], ["06:00-09:00", 1, "", 1], "drawn, and told once");
+		drawHours(2, 15, 10.5);
+		drawHours(3, 20, 30);
+		assertEqual([hoursOf(3), hoursOf(4)], ["10:30-15:00", "20:00-00:00"], "from the right to the left, and over the end");
+		drawHours(1, 8, 11);
+		drawHours(1, 14, 15);
+		drawHours(5, 20, 23);
+		assertEqual([hoursOf(2), hoursOf(6)], ["06:00-11:00,14:00-15:00", "20:00-06:00"], "hours that meet are one, others stand beside them");
+		dayNodes[4].querySelector(".button-add").click();
+		typeInto(dayNodes[4].querySelector("input"), "07:00");
+		drawHours(4, 1, 2);
+		assertEqual([hoursOf(5), barsOf(4)], ["01:00-02:00,07:00-null", "4+4"], "a row that is half typed stays");
+		typeInto(dayNodes[4].querySelectorAll("form-item")[1].querySelectorAll("input")[1], "13:00");
+		assertEqual(barsOf(4), "4+4,29+25", "the bar follows what is typed");
+		const hoursBefore = JSON.stringify(readField());
+		toldCount = 0;
+		drawHours(6, 12, 12);
+		pressBar(6, 12);
+		sendPointer(window, "pointermove", 6, 14);
+		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+		sendPointer(window, "pointerup", 6, 14);
+		pressBar(6, 12, { button: 2 });
+		sendPointer(window, "pointermove", 6, 14);
+		sendPointer(window, "pointerup", 6, 14);
+		assertEqual([JSON.stringify(readField()) === hoursBefore, toldCount, barsOf(6), dayNodes[6].querySelector("week-hours").textContent], [true, 0, "0+25", ""], "a mere press, Escape and another button draw nothing");
+		const readOnlyBar = drawField({ kind: "week", readOnly: true }, [{ day: 1, from: "08:00", to: "12:00" }]).fieldForm.node.querySelector("week-bar"), readOnlyPress = new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 });
+		readOnlyBar.dispatchEvent(readOnlyPress);
+		assertEqual([readOnlyPress.defaultPrevented, readOnlyBar.children.length], [false, 1], "one that is only read");
+	},
+
 	"a week is read as bars, and hours past midnight go on in the next day"() {
 		const weekNode = testStage.appendChild(valueNode([{ day: 1, from: "06:00", to: "12:00" }, { day: 7, from: "18:00", to: "06:00" }, { day: 3, from: "00:00", to: "00:00" }], { kind: "week" })), dayNodes = [...weekNode.querySelectorAll("week-day")];
 		const barsOf = (dayNode) => [...dayNode.querySelectorAll("week-bar > i")].map((barNode) => [barNode.style.insetInlineStart, barNode.style.inlineSize]);

@@ -60,5 +60,7 @@ export function timeLineNodes({ points: givenPoints, of: momentKind = "day", mea
 		}
 	});
 	showPoint(lastIndex);
-	return [el("line-head", { role: "status" }, amountNode, momentNode), plotNode, el("line-edges", { "aria-hidden": "true" }, momentOf(pointList[0]), pointList.length > 1 && momentOf(pointList.at(-1)))];
+	return [el("line-head", { role: "status" }, amountNode, momentNode), plotNode, el("line-edges", { "aria-hidden": "true" }, momentOf(pointList[0]), pointList.length > 1 && momentOf(pointList.at(-1))),
+		// the picture is to see, and the table is to hear
+		el("line-table", null, el("table", { "aria-label": lineLabel }, el("tbody", null, ...pointList.map((linePoint) => el("tr", null, el("th", { scope: "row" }, momentOf(linePoint)), el("td", null, valueNode(linePoint.pointValue, amountField)))))))];
 }

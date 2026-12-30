@@ -1,6 +1,7 @@
 // A panel that says one thing at a glance, and the board of them that a person arranges. See docs/controls.md, "Panels and their board".
 
 import { buttonNode } from "./buttons.js";
+import { dragNode } from "./drag.js";
 import { el } from "./markup.js";
 import { syncList } from "./sync-list.js";
 import { valueNode } from "./values.js";
@@ -60,45 +61,22 @@ export class PanelBoard {
 			if (!draggedPanel) {
 				return;
 			}
-			pressEvent.preventDefault();
-			const dragEnd = new AbortController(), listenOptions = { signal: dragEnd.signal, capture: true };
-			let targetPanel = null;
-			const markTarget = (newTarget) => {
-				targetPanel?.classList.remove("drop-before", "drop-after");
-				targetPanel = newTarget;
+			const isAfter = (targetPanel) => Boolean(draggedPanel.compareDocumentPosition(targetPanel) & Node.DOCUMENT_POSITION_FOLLOWING);
+			dragNode(pressEvent, draggedPanel, {
+				findTarget(pointedNode) {
+					const pointedPanel = pointedNode.closest("board-panel");
+					return pointedPanel?.parentNode === boardNode && pointedPanel !== draggedPanel ? pointedPanel : null;
+				},
 				// it takes the place of the other, which gives way to the side that it came from
-				targetPanel?.classList.add(draggedPanel.compareDocumentPosition(targetPanel) & Node.DOCUMENT_POSITION_FOLLOWING ? "drop-after" : "drop-before");
-			};
-			const endDrag = () => {
-				dragEnd.abort();
-				draggedPanel.classList.remove("dragged");
-				markTarget(null);
-			};
-			draggedPanel.classList.add("dragged");
-			window.addEventListener("pointermove", ({ clientX: pointerAcross, clientY: pointerDown }) => {
-				const pointedPanel = document.elementFromPoint(pointerAcross, pointerDown)?.closest("board-panel");
-				markTarget(pointedPanel?.parentNode === boardNode && pointedPanel !== draggedPanel ? pointedPanel : null);
-				// a panel that is seen in part comes into view, so a long board goes along
-				targetPanel?.scrollIntoView({ block: "nearest" });
-			}, listenOptions);
-			window.addEventListener("pointerup", () => {
-				const targetId = targetPanel?.dataset.panel, isAfter = targetPanel?.classList.contains("drop-after"), panelId = draggedPanel.dataset.panel;
-				endDrag();
-				if (targetId !== undefined) {
+				markOf: (targetPanel) => isAfter(targetPanel) ? "drop-after" : "drop-before",
+				dropOn: (targetPanel) => {
+					const panelId = draggedPanel.dataset.panel;
 					this.#panelOrder = this.#panelOrder.filter((orderedId) => orderedId !== panelId);
-					this.#panelOrder.splice(this.#panelOrder.indexOf(targetId) + (isAfter ? 1 : 0), 0, panelId);
+					this.#panelOrder.splice(this.#panelOrder.indexOf(targetPanel.dataset.panel) + (isAfter(targetPanel) ? 1 : 0), 0, panelId);
 					this.#draw();
 					this.#onArrange({ order: [...this.#panelOrder], hidden: [...this.#hiddenPanels] });
 				}
-			}, listenOptions);
-			window.addEventListener("pointercancel", endDrag, listenOptions);
-			window.addEventListener("keydown", (keyEvent) => {
-				if (keyEvent.key === "Escape") {
-					keyEvent.stopImmediatePropagation();
-					keyEvent.preventDefault();
-					endDrag();
-				}
-			}, listenOptions);
+			});
 		});
 	}
 

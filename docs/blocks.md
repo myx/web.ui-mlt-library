@@ -136,6 +136,7 @@ blockNode({ kind: "line", label: "Hours of light", measure: { kind: "number", un
 - The value and the time of the last point stand above it. While the pointer is on the line, or the arrow keys stand on it, they are those of the nearest point.
 - The line goes from the least value to the greatest, and not from zero. It shows how a measure moves. To compare amounts, use `day-bars`.
 - A `value` of `null` breaks the line there.
+- A screen reader gets the same values as a table, which is not seen.
 
 ## Bars by day
 
