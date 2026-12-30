@@ -223,7 +223,6 @@ const testCases = {
 	"the same figures stand in a table, where a gap is empty and a zero is a zero"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", name: "Hall", values: [3, null] }, { id: "yard", name: "Yard", values: [0, 5] }] });
 		assertEqual([...drawnNode.querySelectorAll("tbody tr")].map((rowNode) => textsOf(rowNode, "td")), [["0", "3", "3"], ["5", "", "5"]], "the rows, with the greatest source first");
-		assertEqual(drawChart({ ...AMOUNT, ...WEEK_DAYS, sources: [{ id: "visits", values: [1, 9, null, 4, 5, 0, 30] }] }).querySelectorAll("tbody tr").length, 7, "categories stand in a table");
 	},
 
 	"a legend stands in rows from the edge, for a chart and for the bars by day"() {
@@ -265,6 +264,15 @@ const testCases = {
 		assertEqual(roundEnds(drawChart({ ...AMOUNT, ...manyDays(1), sources: [{ id: "one", values: [6] }, { id: "two", values: [3] }, { id: "out", values: [-2] }] })), ["0 0 2 0", "4 0 0 0", "0 4 0 0"], "two parts up and one down");
 	},
 
+	"a source keeps its colour when the ranking changes, and in every chart of the page"() {
+		const coloursOf = (figureById) => Object.fromEntries([...drawChart({ ...AMOUNT, ...manyDays(1), sources: Object.entries(figureById).map(([sourceId, oneFigure]) => ({ id: sourceId, values: [oneFigure] })) }).querySelectorAll("chart-legend li")].map((itemNode) => [itemNode.querySelector("span").textContent, itemNode.querySelector("i").dataset.series]));
+		assertEqual(coloursOf({ ash: 9, birch: 5, cedar: 1 }), { ash: "1", birch: "2", cedar: "3" }, "at first the colours go by rank");
+		assertEqual(coloursOf({ ash: 5, birch: 1, cedar: 9 }), { cedar: "3", ash: "1", birch: "2" }, "another ranking");
+		assertEqual(coloursOf({ elm: 9, cedar: 5 }), { elm: "1", cedar: "3" }, "a new source takes the first colour that is free in its chart");
+		assertEqual(coloursOf({ elm: 9, ash: 5 }), { elm: "1", ash: "2" }, "two of one colour never meet in one chart");
+		assertEqual(coloursOf({ ash: 9, birch: 5 }), { ash: "1", birch: "2" }, "and a source that had to give way has its own again elsewhere");
+	},
+
 	"a chart names nine sources at most, as there are nine colours"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...THREE_HOURS, maxNamed: 20, sources: manySources(30) });
 		assertEqual([...drawnNode.querySelectorAll("chart-legend li > i")].map(({ dataset }) => dataset.series), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "other"], "the colours");
@@ -273,6 +281,89 @@ const testCases = {
 	"whole days are written as days"() {
 		const spanOf = (startHour, hourCount) => textsOf(drawChart({ ...AMOUNT, eachLasts: "hour", moments: Array.from({ length: hourCount }, (emptySlot, hourIndex) => new Date(2026, 4, 4, startHour + hourIndex).toISOString()), sources: [{ id: "hall", values: Array(hourCount).fill(1) }] }), "chart-head > span")[0].replace(/\s/g, " ");
 		assertEqual([spanOf(0, 24), spanOf(0, 48), spanOf(9, 3)], ["May 4, 2026", "May 4 – 5, 2026", "May 4, 2026, 9:00 AM – 12:00 PM"], "the span");
+	},
+
+	"categories are bars beside their names, stacked by source, each with its sum"() {
+		const drawnNode = drawChart({ ...AMOUNT, categories: [{ id: "nz", name: "New Zealand" }, { id: "lv", name: "Latvia" }, { id: "de", name: "Germany" }], categoryOrder: "greatestFirst", sources: [{ id: "web", name: "Web", values: [1, 6, null] }, { id: "app", name: "App", values: [2, 2, null] }] });
+		assertEqual(textsOf(drawnNode, "chart-rows tr").map((rowText) => rowText.replace(/\s/g, " ")), ["Latvia8", "New Zealand3", "Germany–"], "the greatest first, and nothing known last");
+		assertEqual(stylesOf(drawnNode, "chart-track > i", "inset-inline-start", "inline-size"), ["0% 75%", "75% 25%", "0% 12.5%", "12.5% 25%"], "the parts");
+		assertEqual([textsOf(drawnNode, "chart-head > *"), drawnNode.querySelectorAll("chart-frame, svg").length, textsOf(drawnNode, "chart-legend b")], [["11"], 0, ["7", "4"]], "the sum on top, no axis, and the legend");
+		const oneNode = drawChart({ ...AMOUNT, ...WEEK_DAYS, sources: [{ id: "visits", values: [1, 9, null, 4, 5, 0, 30] }] });
+		assertEqual([oneNode.querySelectorAll("chart-rows tr").length, oneNode.querySelectorAll("details, chart-legend").length], [7, 0], "with one source the chart is its own table");
+	},
+
+	"a name stands in one line where there is room, breaks between its words where not, and leaves room for the bar"() {
+		const rowsData = { ...AMOUNT, categories: [{ id: "bih", name: "Bosnia and Herzegovina" }, { id: "lv", name: "Latvia" }], sources: [{ id: "visits", values: [5, 3] }] };
+		const looksAt = (stageWidth) => {
+			testStage.style.width = stageWidth;
+			try {
+				const drawnNode = drawChart(rowsData), nameNode = drawnNode.querySelector("chart-rows th > span"), rowsWidth = drawnNode.querySelector("chart-rows").getBoundingClientRect().width;
+				return [Math.round(nameNode.getBoundingClientRect().height / parseFloat(getComputedStyle(nameNode).fontSize) / 1.4), drawnNode.querySelector("chart-track").getBoundingClientRect().width > rowsWidth * .4];
+			} finally {
+				testStage.style.width = "";
+			}
+		};
+		assertEqual([looksAt("640px"), looksAt("300px")], [[1, true], [2, true]], "lines of the name, and the bar");
+	},
+
+	"a mark of time stays in the middle of its bucket, and inside the plot"() {
+		testStage.style.width = "400px";
+		try {
+			const drawnNode = drawChart({ ...AMOUNT, ...WEEK_DAYS, drawAs: "columns", sources: [{ id: "visits", values: [1, 2, 3, 4, 5, 6, 7] }] }), marksBox = drawnNode.querySelector("chart-marks").getBoundingClientRect();
+			const [firstMark] = drawnNode.querySelectorAll("chart-marks > *"), [firstBucket] = drawnNode.querySelectorAll("chart-bucket"), middleOf = ({ left: leftEdge, right: rightEdge }) => (leftEdge + rightEdge) / 2;
+			assertEqual(Math.abs(middleOf(firstMark.getBoundingClientRect()) - middleOf(firstBucket.getBoundingClientRect())) < 1 || Math.abs(firstMark.getBoundingClientRect().left - marksBox.left) < 1, true, "the first mark");
+			firstMark.textContent = "A very long name of a day";
+			assertEqual(Math.abs(firstMark.getBoundingClientRect().left - marksBox.left) < 1, true, "a long one begins with the plot");
+			const lastMark = [...drawnNode.querySelectorAll("chart-marks > *")].at(-1);
+			lastMark.textContent = "A very long name of a day";
+			assertEqual(Math.abs(lastMark.getBoundingClientRect().right - marksBox.right) < 1, true, "and ends with it");
+		} finally {
+			testStage.style.width = "";
+		}
+	},
+
+	"a ratio by category has a bar for each source, side by side, and no sum"() {
+		const drawnNode = drawChart({ measure: { kind: "percent", addsUp: "never" }, categories: [{ id: "nz", name: "New Zealand" }, { id: "lv", name: "Latvia" }], sources: [{ id: "web", values: [50, 100] }, { id: "app", values: [25, null] }] });
+		assertEqual([drawnNode.querySelectorAll("chart-track").length, stylesOf(drawnNode, "chart-track > i", "inset-inline-start", "inline-size"), drawnNode.querySelectorAll("chart-head, chart-legend b").length], [4, ["0% 50%", "0% 25%", "0% 100%"], 0], "the bars");
+		assertEqual([...drawnNode.querySelectorAll("chart-rows td:last-child")].map((cellNode) => textsOf(cellNode, "span")), [["50%", "25%"], ["100%", "–"]], "each with its figure");
+	},
+
+	"what is below zero lies on the other side of zero"() {
+		assertEqual(stylesOf(drawChart({ ...AMOUNT, categories: [{ id: "up" }, { id: "down" }], sources: [{ id: "change", values: [30, -10] }] }), "chart-track > i", "inset-inline-start", "inline-size"), ["25% 75%", "0% 25%"], "the bars");
+	},
+
+	"columns stand in the order given, with a scale and a few names"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...WEEK_DAYS, drawAs: "columns", sources: [{ id: "visits", values: [1, 9, null, 4, 5, 0, 10] }] });
+		assertEqual([textsOf(drawnNode, "chart-scale > *"), textsOf(drawnNode, "chart-marks > *"), drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelectorAll("chart-bucket.unknown").length], [["10", "8", "6", "4", "2", "0"], WEEK_DAYS.categories.filter((emptySlot, dayIndex) => dayIndex % 2 === 0).map(({ name }) => name), 7, 1], "a week");
+		assertEqual(drawChart({ ...RATIO, ...WEEK_DAYS, drawAs: "columns", sources: [{ id: "visits", values: [1, 9, null, 4, 5, 0, 10] }] }).querySelectorAll("chart-bucket > i").length, 5, "one ratio may stand too");
+	},
+
+	"a pie is the whole, by source or by category, and says every part"() {
+		const pieData = { ...AMOUNT, categories: [{ id: "pie-nz", name: "New Zealand" }, { id: "pie-lv", name: "Latvia" }], drawAs: "pie", sources: [{ id: "pie-web", name: "Web", values: [30, 10] }, { id: "pie-app", name: "App", values: [20, 40] }] };
+		const slicesOf = (drawnNode) => pathsOf(drawnNode.querySelector("chart-pie"));
+		const byCategory = drawChart(pieData), bySource = drawChart({ ...pieData, pieBy: "source" });
+		assertEqual([slicesOf(byCategory), textsOf(byCategory, "chart-legend li")], [["M50 50L50 0A50 50 0 0 1 50 100Z", "M50 50L50 100A50 50 0 0 1 50 0Z"], ["New Zealand5050%", "Latvia5050%"]], "by category");
+		assertEqual([slicesOf(bySource), textsOf(bySource, "chart-legend li")], [["M50 50L50 0A50 50 0 1 1 20.6107 90.4508Z", "M50 50L20.6107 90.4508A50 50 0 0 1 50 0Z"], ["App6060%", "Web4040%"]], "by source");
+		assertEqual(textsOf(drawChart({ ...LEVEL, ...manyDays(2), drawAs: "pie", sources: [{ id: "one", values: [5, 3] }, { id: "two", values: [9, 1] }] }), "chart-head > b, chart-legend b"), ["4", "3", "1"], "a level over time by its latest figure");
+		assertEqual(slicesOf(drawChart({ ...pieData, pieBy: "source", sources: [{ id: "pie-web", values: [1, 1] }] })), ["M50 0A50 50 0 1 1 50 100A50 50 0 1 1 50 0Z"], "one part alone is a full circle");
+		assertEqual(drawChart({ ...pieData, categories: manySources(30).map(({ id }) => ({ id })), sources: [{ id: "pie-web", values: manySources(30).map((emptySlot, partIndex) => partIndex + 1) }] }).querySelectorAll("chart-pie path").length, 10, "nine and the rest");
+	},
+
+	"the figures of a pie stand in line beside it"() {
+		testStage.style.width = "640px";
+		try {
+			const drawnNode = drawChart({ ...AMOUNT, ...manyDays(1), drawAs: "pie", sources: [{ id: "one", name: "A name of some length", values: [1200] }, { id: "two", name: "Bo", values: [3] }] });
+			const [oneEdge, otherEdge] = [...drawnNode.querySelectorAll("chart-legend b")].map((figureNode) => Math.round(figureNode.getBoundingClientRect().right)), pieBox = drawnNode.querySelector("svg").getBoundingClientRect(), legendBox = drawnNode.querySelector("chart-legend").getBoundingClientRect();
+			assertEqual([oneEdge === otherEdge, legendBox.left > pieBox.right, legendBox.top < pieBox.bottom], [true, true, true], "the figures, and the place of the legend");
+		} finally {
+			testStage.style.width = "";
+		}
+	},
+
+	"what cannot be a pie is drawn as it would be with nothing said"() {
+		assertEqual([{ ...RATIO, ...manyDays(2), sources: [{ id: "one", values: [1, 2] }] }, { ...AMOUNT, ...manyDays(2), sources: [{ id: "one", values: [1, -2] }] }, { ...AMOUNT, ...manyDays(2), sources: [{ id: "one", values: [0, 0] }] }, { ...RATIO, ...WEEK_DAYS, sources: [{ id: "one", values: [1, 2, 3, 4, 5, 6, 7] }] }]
+			.map((chartData) => drawChart({ ...chartData, drawAs: "pie" })).map((drawnNode) => [drawnNode.querySelectorAll("chart-pie path").length, drawnNode.querySelector("chart-plot, chart-rows").localName].join(" ")), ["0 chart-plot", "0 chart-plot", "0 chart-plot", "0 chart-rows"], "a ratio, a figure below zero, nothing at all");
+		assertEqual(["lines", "columns"].map((drawAs, askIndex) => /drawAs/.test(textsOf(drawChart({ ...AMOUNT, ...askIndex === 0 ? WEEK_DAYS : manyDays(7), drawAs, sources: [{ id: "one", values: [1, 2, 3, 4, 5, 6, 7] }] }), "[role=alert]")[0])), [true, true], "lines are for time, columns for categories");
 	},
 
 	"wrong data says so in the place of the chart, no data says that, and a name is never markup"() {

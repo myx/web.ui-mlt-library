@@ -1,12 +1,15 @@
-// A chart drawn from the one shape of data: stacked bars, lines or areas over time. See docs/charts.md.
+// A chart drawn from the one shape of data: its scale, its marks of time, its legend and its table around a form. See docs/charts.md.
 
 import { el } from "../mlt261/markup.js";
 import { momentDate, pageLanguage, valueNode } from "../mlt261/values.js";
 import { chartFigures } from "./chart-figures.js";
+import { CHART_FORMS, roundPlace } from "./chart-forms.js";
 
-const SVG_SPACE = "http://www.w3.org/2000/svg";
 /** So many colours stand apart. A source past them joins the rest. */
 const MOST_COLOURS = 9;
+/** The colour each source got first on this page, by its ID. The oldest is forgotten past the bound. */
+const COLOUR_BY_SOURCE = new Map();
+const MOST_REMEMBERED = 1000;
 const LENGTH_SECONDS = { minute: 60, hour: 3600 };
 /** Steps that a clock knows. Longer ones are counted in days. */
 const CLOCK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800];
@@ -18,7 +21,10 @@ const MARK_RULES = [
 	({ minuteCount, weekDay }) => minuteCount === 0 && weekDay === 1, ...[1, 3, 6, 12, 60, 120].map((monthStep) => ({ minuteCount, monthDay, monthCount }) => minuteCount === 0 && monthDay === 1 && monthCount % monthStep === 0)
 ];
 
-const roundPlace = (placeNumber) => Number(placeNumber.toFixed(4));
+/** A word under the plot, in the middle of its bucket, and inside the plot at both ends. */
+function markNode(bucketIndex, bucketCount, ...markNodes) {
+	return el("span", { style: { "--lt-place": roundPlace((bucketIndex + .5) / bucketCount * 100) } }, ...markNodes);
+}
 
 /** Round numbers from the least to the greatest or just past them: the closest steps that need five spaces at most. */
 function scaleSteps(leastFigure, greatestFigure, leastStep, isPeriod) {
@@ -33,8 +39,8 @@ function scaleSteps(leastFigure, greatestFigure, leastStep, isPeriod) {
 	return Array.from({ length: Math.max(1, lastStep - firstStep) + 1 }, (emptySlot, stepIndex) => Number(((firstStep + stepIndex) * scaleStep).toPrecision(12)));
 }
 
-/** The marks under the plot: at round places of the calendar where these are few, or else evenly. */
-function markNodes(startDates, isDateOnly, stretchLength) {
+/** The marks of time under the plot: at round places of the calendar where these are few, or else evenly. */
+function timeMarks(startDates, isDateOnly, stretchLength) {
 	// a date with no time is the same day everywhere, any other is where the person is
 	const partList = startDates.map((startDate) => isDateOnly
 		? { monthDay: startDate.getUTCDate(), weekDay: startDate.getUTCDay(), monthCount: startDate.getUTCFullYear() * 12 + startDate.getUTCMonth(), minuteCount: 0 }
@@ -44,8 +50,8 @@ function markNodes(startDates, isDateOnly, stretchLength) {
 		?? bucketIndexes.filter((bucketIndex) => bucketIndex % Math.ceil(startDates.length / 4) === 0);
 	const isByMonth = stretchLength === "month" || (startDates.length > 1 && markedIndexes.every((bucketIndex) => partList[bucketIndex].monthDay === 1 && partList[bucketIndex].minuteCount === 0));
 	return markedIndexes.map((bucketIndex) => {
-		const { minuteCount, monthCount } = partList[bucketIndex], markPlace = (bucketIndex + .5) / startDates.length * 100;
-		return el("span", { class: startDates.length > 1 && (markPlace < 10 ? "first" : markPlace > 90 && "last"), style: { "inset-inline-start": `${roundPlace(markPlace)}%` } }, startDates[bucketIndex].toLocaleString(pageLanguage(), {
+		const { minuteCount, monthCount } = partList[bucketIndex];
+		return markNode(bucketIndex, startDates.length, startDates[bucketIndex].toLocaleString(pageLanguage(), {
 			timeZone: isDateOnly ? "UTC" : undefined,
 			...isByMonth ? monthCount % 12 === 0 ? { year: "numeric" } : { month: "short" } : isDateOnly || minuteCount === 0 ? { day: "numeric", month: "short" } : { timeStyle: "short" }
 		}));
@@ -62,110 +68,90 @@ function spanText(startDates, isDateOnly, stretchLength) {
 	}).formatRange(startDates[0], isWholeDays ? new Date(lastEnd - 1) : lastEnd);
 }
 
-/** The outline of one row, `{ placeAcross, placeStart, placeEnd }` for each bucket, or null where it breaks. */
-function pathText(placeList, isArea) {
-	const partTexts = [], halfWidth = 25 / placeList.length;
-	let placeRun = [];
-	for (const onePlace of [...placeList, null]) {
-		if (onePlace) {
-			placeRun.push(onePlace);
-			continue;
+/** The colour of each row, `other` for the rest. Those with a colour of their own go first, and the others take what is free. */
+function rowColours(sourceRows) {
+	const freeColours = new Set(Array.from({ length: MOST_COLOURS }, (emptySlot, colourIndex) => String(colourIndex + 1)));
+	const keptColours = sourceRows.map(({ isRest, rowId }) => isRest ? "other" : freeColours.delete(COLOUR_BY_SOURCE.get(rowId)) ? COLOUR_BY_SOURCE.get(rowId) : null);
+	return keptColours.map((keptColour, rowIndex) => {
+		if (keptColour) {
+			return keptColour;
 		}
-		if (placeRun.length > 0) {
-			// an area of one bucket alone gets a width of its own, and a line of one is closed, so that it is drawn as a dot
-			const areaRun = placeRun.length === 1 && isArea ? [-halfWidth, halfWidth].map((sideStep) => ({ ...placeRun[0], placeAcross: placeRun[0].placeAcross + sideStep })) : placeRun;
-			const outlineText = [...areaRun.map(({ placeAcross, placeEnd }) => [placeAcross, placeEnd]), ...isArea ? areaRun.map(({ placeAcross, placeStart }) => [placeAcross, placeStart]).reverse() : []]
-				.map(([placeAcross, placeUp]) => `${roundPlace(placeAcross)} ${roundPlace(100 - placeUp)}`).join("L");
-			partTexts.push(`M${outlineText}${isArea || placeRun.length === 1 ? "Z" : ""}`);
+		const [firstFree] = freeColours, { rowId } = sourceRows[rowIndex];
+		freeColours.delete(firstFree);
+		if (!COLOUR_BY_SOURCE.has(rowId)) {
+			COLOUR_BY_SOURCE.set(rowId, firstFree);
+			COLOUR_BY_SOURCE.size > MOST_REMEMBERED && COLOUR_BY_SOURCE.delete(COLOUR_BY_SOURCE.keys().next().value);
 		}
-		placeRun = [];
-	}
-	return partTexts.join("");
+		return firstFree;
+	});
 }
 
-const rowName = ({ isRest, shownName, rowId, rowCount }) => isRest ? [el("span", { class: "chart-rest" }), el("small", null, valueNode(rowCount, { kind: "number" }))] : el("span", null, shownName ?? rowId);
+const rowName = ({ isRest, shownName, rowId, rowCount }) => isRest ? el("span", { class: "chart-rest" }, el("small", null, valueNode(rowCount, { kind: "number" }))) : el("span", null, shownName ?? rowId);
 
 function drawnNodes(blockData) {
-	const { measure: givenMeasure, label: chartLabel, moments: momentList, eachLasts: stretchLength, isLastUnfinished, drawAs = givenMeasure.addsUp === "always" ? "bars" : "lines" } = blockData;
-	const { chartType, sourceRows, bucketRows, grandTotal } = chartFigures({ ...blockData, maxNamed: Math.min(blockData.maxNamed ?? MOST_COLOURS, MOST_COLOURS) }), measureField = { kind: "number", ...givenMeasure }, isTrend = chartType === "trend", isAdded = measureField.addsUp !== "never";
-	if (!["bars", "lines", "areas"].includes(drawAs)) {
-		throw new TypeError(`The drawAs of a chart is bars, lines or areas, not ${drawAs}`);
+	const { measure: givenMeasure, label: chartLabel, moments: momentList, eachLasts: stretchLength, isLastUnfinished, pieBy = momentList ? "source" : "category" } = blockData;
+	const isTrend = momentList !== undefined, usualForm = isTrend && givenMeasure.addsUp !== "always" ? "lines" : "bars", drawAs = blockData.drawAs ?? usualForm, isPieAsked = drawAs === "pie", knownForms = isTrend ? ["bars", "lines", "areas", "pie"] : ["bars", "columns", "pie"];
+	if (!knownForms.includes(drawAs)) {
+		throw new TypeError(`The drawAs of this chart is ${knownForms.join(", ")}, not ${drawAs}`);
 	}
-	const knownFigures = sourceRows.flatMap(({ figures }) => figures).filter((oneFigure) => oneFigure !== null);
+	if (!(isTrend ? ["source"] : ["source", "category"]).includes(pieBy)) {
+		throw new TypeError(`This chart has no pieBy ${pieBy}`);
+	}
+	const { sourceRows, bucketRows, grandTotal } = chartFigures({
+		...blockData, maxNamed: Math.min(blockData.maxNamed ?? MOST_COLOURS, MOST_COLOURS),
+		...isPieAsked && pieBy === "category" && blockData.categories?.length > MOST_COLOURS && { categoryOrder: "greatestFirst" }
+	});
+	const measureField = { kind: "number", ...givenMeasure }, isAdded = measureField.addsUp !== "never", knownFigures = sourceRows.flatMap(({ figures }) => figures).filter((oneFigure) => oneFigure !== null);
 	if (knownFigures.length === 0) {
 		return el("bars-none");
 	}
+	const hasNegative = knownFigures.some((oneFigure) => oneFigure < 0), isPie = isPieAsked && isAdded && !hasNegative && grandTotal > 0, shownForm = isPieAsked ? usualForm : drawAs;
+	const formName = isPie ? "pie" : !isTrend ? shownForm === "columns" && (isAdded || sourceRows.length === 1) ? "standing" : "lying" : !isAdded ? "lines" : shownForm === "bars" || (shownForm === "areas" && hasNegative) ? "standing" : shownForm;
+	const isStacked = formName !== "lines" && (isAdded || sourceRows.length === 1), isPart = isAdded && !hasNegative && blockData.isPartOfWhole === true;
 	const figureNode = (shownFigure, figureField = measureField) => valueNode(measureField.kind === "money" ? { amount: shownFigure, currency: measureField.currency } : shownFigure, figureField);
 	const isDateOnly = isTrend && ["day", "week", "month"].includes(stretchLength), startDates = isTrend ? momentList.map(momentDate) : [];
-	const tableNode = el("bars-table", null, el("table", { "aria-label": chartLabel },
-		el("thead", null, el("tr", null, el("th"), ...sourceRows.map((sourceRow) => el("th", { scope: "col" }, rowName(sourceRow))), isAdded && sourceRows.length > 1 && el("th", { scope: "col" }, el("span", { class: "series-sum" })))),
-		el("tbody", null, ...bucketRows.map((bucketRow, bucketIndex) => el("tr", null,
-			el("th", { scope: "row" }, !isTrend ? rowName(bucketRow) : stretchLength === "month" ? valueNode(bucketRow.rowId.slice(0, 7), { kind: "month" }) : valueNode(bucketRow.rowId, { kind: isDateOnly ? "day" : "moment" })),
-			...[...sourceRows.map(({ figures }) => figures[bucketIndex]), ...isAdded && sourceRows.length > 1 ? [bucketRow.rowTotal] : []].map((shownFigure) => el("td", null, shownFigure !== null && figureNode(shownFigure))))))));
-	if (!isTrend) {
-		return tableNode;
-	}
-	const hasNegative = knownFigures.some((oneFigure) => oneFigure < 0), isPart = isAdded && !hasNegative && blockData.isPartOfWhole === true;
-	const formName = !isAdded ? "lines" : drawAs === "areas" && hasNegative ? "bars" : drawAs, isStacked = formName !== "lines";
 	const upSums = bucketRows.map(() => 0), downSums = bucketRows.map(() => 0);
 	/** Where each figure begins and ends on the scale. A stack grows away from zero both ways. */
 	const extentRows = sourceRows.map(({ figures }) => figures.map((oneFigure, bucketIndex) => {
 		const shownFigure = oneFigure === null || !isPart ? oneFigure : bucketRows[bucketIndex].rowTotal > 0 ? oneFigure / bucketRows[bucketIndex].rowTotal * 100 : null;
 		if (shownFigure === null || !isStacked) {
-			return shownFigure === null ? null : [shownFigure, shownFigure];
+			return shownFigure === null ? null : [formName === "lines" ? shownFigure : 0, shownFigure];
 		}
 		const sideSums = shownFigure < 0 ? downSums : upSums, stackStart = sideSums[bucketIndex];
 		sideSums[bucketIndex] += shownFigure;
 		return [stackStart, sideSums[bucketIndex]];
 	}));
-	const shownExtents = extentRows.flat(2).filter((oneFigure) => oneFigure !== null), scaleField = isPart ? { kind: "percent" } : measureField;
-	const leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0;
+	const scaleField = isPart ? { kind: "percent" } : measureField, leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0;
 	// not by spreading, as a long time has more figures than a call takes
-	const [leastFigure, greatestFigure] = shownExtents.reduce(([leastSoFar, greatestSoFar], oneFigure) => [Math.min(leastSoFar, oneFigure), Math.max(greatestSoFar, oneFigure)], isStacked ? [0, isPart ? 100 : 0] : [Infinity, -Infinity]);
-	const scaleList = isPart && isStacked ? [0, 25, 50, 75, 100] : scaleSteps(leastFigure, greatestFigure, isPart ? 0 : leastStep, scaleField.kind === "period");
+	const [leastFigure, greatestFigure] = extentRows.flat(2).reduce(([leastSoFar, greatestSoFar], oneFigure) => oneFigure === null ? [leastSoFar, greatestSoFar] : [Math.min(leastSoFar, oneFigure), Math.max(greatestSoFar, oneFigure)], formName === "lines" ? [Infinity, -Infinity] : [0, isPart ? 100 : 0]);
+	// a lying bar says its figure beside it, so it has no steps and takes the whole width
+	const scaleList = formName === "lying" ? [leastFigure, greatestFigure || 1] : isPart && isStacked ? [0, 25, 50, 75, 100] : scaleSteps(leastFigure, greatestFigure, isPart ? 0 : leastStep, scaleField.kind === "period");
 	const scalePlace = (scaleFigure) => (scaleFigure - scaleList[0]) / (scaleList.at(-1) - scaleList[0]) * 100;
-	const seriesKeys = sourceRows.map(({ isRest }, sourceIndex) => isRest ? "other" : String(sourceIndex + 1)), lastIndex = bucketRows.length - 1;
-	const plotNode = el("chart-plot", { role: "img", "aria-label": chartLabel });
-	if (formName === "bars") {
-		plotNode.append(...bucketRows.map(({ rowTotal }, bucketIndex) => el("chart-bucket", { class: rowTotal === null ? "unknown" : isLastUnfinished && bucketIndex === lastIndex && "unfinished" }, ...extentRows.map((sourceExtents, sourceIndex) => {
-			const [partStart, partEnd] = sourceExtents[bucketIndex] ?? [0, 0], [lowPlace, highPlace] = [Math.min(partStart, partEnd), Math.max(partStart, partEnd)].map(scalePlace);
-			const isBelow = partEnd < partStart, isOuter = partEnd === (isBelow ? downSums : upSums)[bucketIndex];
-			return partStart !== partEnd && el("i", { "data-series": seriesKeys[sourceIndex], class: [isBelow && "below", isOuter && "outer"].filter(Boolean).join(" "), style: { "inset-block-end": `${roundPlace(lowPlace)}%`, "block-size": `${roundPlace(highPlace - lowPlace)}%` } });
-		}))));
-	} else {
-		const drawingNode = document.createElementNS(SVG_SPACE, "svg"), isArea = formName === "areas";
-		drawingNode.setAttribute("viewBox", "0 0 100 100");
-		drawingNode.setAttribute("preserveAspectRatio", "none");
-		extentRows.forEach((sourceExtents, sourceIndex) => {
-			const placeList = sourceExtents.map((oneExtent, bucketIndex) => oneExtent && { placeAcross: (bucketIndex + .5) / sourceExtents.length * 100, placeStart: scalePlace(oneExtent[0]), placeEnd: scalePlace(oneExtent[1]) });
-			for (const [pathClass, pathPlaces] of isLastUnfinished ? [[null, placeList.map((onePlace, bucketIndex) => bucketIndex === lastIndex ? null : onePlace)], ["unfinished", placeList.map((onePlace, bucketIndex) => bucketIndex >= lastIndex - 1 ? onePlace : null)]] : [[null, placeList]]) {
-				const outlineText = pathText(pathPlaces, isArea);
-				if (outlineText) {
-					const pathNode = document.createElementNS(SVG_SPACE, "path");
-					pathNode.setAttribute("d", outlineText);
-					pathNode.dataset.series = seriesKeys[sourceIndex];
-					pathClass && pathNode.setAttribute("class", pathClass);
-					drawingNode.append(pathNode);
-				}
-			}
-		});
-		plotNode.append(drawingNode);
-		plotNode.className = formName;
-	}
+	const seriesKeys = rowColours(sourceRows), isByCategory = isPie && pieBy === "category", partRows = isByCategory ? bucketRows : sourceRows, partKeys = isByCategory ? rowColours(bucketRows) : seriesKeys;
+	const formNode = CHART_FORMS[formName]({ chartLabel, formName, bucketRows, extentRows, seriesKeys, scalePlace, isLastUnfinished, isStacked, rowName, figureNode, partRows, partKeys, grandTotal });
+	const legendNode = (isPie || sourceRows.length > 1) && el("chart-legend", null, el("ul", null, ...partRows.map((partRow, partIndex) => {
+		const legendFigure = isTrend && measureField.addsUp !== "always" ? partRow.figures.at(-1) : partRow.rowTotal;
+		return el("li", null, el("i", { "data-series": partKeys[partIndex] }), rowName(partRow), (isTrend || isAdded) && el("b", null, legendFigure === null ? "–" : figureNode(legendFigure)),
+			isPie && el("small", null, valueNode(Math.round((legendFigure ?? 0) / grandTotal * 1000) / 10, { kind: "percent" })));
+	})));
 	const isMoney = scaleField.kind === "money" && scaleField.currency;
 	const stepNode = (scaleFigure) => isMoney || scaleField.kind === "number" ? el("span", null, scaleFigure.toLocaleString(pageLanguage(), { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2, ...isMoney && { style: "currency", currency: isMoney } })) : el("span", null, isPart ? valueNode(scaleFigure, scaleField) : figureNode(scaleFigure, { ...measureField, unit: undefined }));
+	const markStep = Math.ceil(bucketRows.length / MOST_MARKS);
 	return [
-		el("chart-head", null, el("span", null, spanText(startDates, isDateOnly, stretchLength)), grandTotal !== null && el("b", null, figureNode(grandTotal))),
-		el("chart-frame", null,
-			el("chart-scale", { "aria-hidden": "true" }, ...scaleList.map(stepNode).reverse()),
-			el("chart-lines", { "aria-hidden": "true" }, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } }))),
-			plotNode,
-			el("chart-marks", { "aria-hidden": "true" }, ...markNodes(startDates, isDateOnly, stretchLength))),
-		sourceRows.length > 1 && el("chart-legend", null, el("ul", null, ...sourceRows.map((sourceRow, sourceIndex) => {
-			const legendFigure = measureField.addsUp === "always" ? sourceRow.rowTotal : sourceRow.figures.at(-1);
-			return el("li", null, el("i", { "data-series": seriesKeys[sourceIndex] }), rowName(sourceRow), el("b", null, legendFigure === null ? "–" : figureNode(legendFigure)));
-		}))),
-		el("details", null, el("summary", { class: "as-table" }), tableNode)
+		(isTrend || grandTotal !== null) && el("chart-head", null, isTrend && el("span", null, spanText(startDates, isDateOnly, stretchLength)), grandTotal !== null && el("b", null, figureNode(grandTotal))),
+		...isPie ? [el("chart-pie", null, formNode, legendNode)] : [
+			formName === "lying" ? formNode : el("chart-frame", null,
+				el("chart-scale", { "aria-hidden": "true" }, ...scaleList.map(stepNode).reverse()),
+				el("chart-lines", { "aria-hidden": "true" }, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } }))),
+				el("chart-plot", { role: "img", "aria-label": chartLabel, class: formName }, ...[formNode].flat()),
+				el("chart-marks", { "aria-hidden": "true" }, ...isTrend ? timeMarks(startDates, isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, rowName(bucketRow))] : []))),
+			legendNode
+		],
+		(formName !== "lying" || (isStacked && sourceRows.length > 1)) && el("details", null, el("summary", { class: "as-table" }), el("bars-table", null, el("table", { "aria-label": chartLabel },
+			el("thead", null, el("tr", null, el("th"), ...sourceRows.map((sourceRow) => el("th", { scope: "col" }, rowName(sourceRow))), isAdded && sourceRows.length > 1 && el("th", { scope: "col" }, el("span", { class: "series-sum" })))),
+			el("tbody", null, ...bucketRows.map((bucketRow, bucketIndex) => el("tr", null,
+				el("th", { scope: "row" }, !isTrend ? rowName(bucketRow) : stretchLength === "month" ? valueNode(bucketRow.rowId.slice(0, 7), { kind: "month" }) : valueNode(bucketRow.rowId, { kind: isDateOnly ? "day" : "moment" })),
+				...[...sourceRows.map(({ figures }) => figures[bucketIndex]), ...isAdded && sourceRows.length > 1 ? [bucketRow.rowTotal] : []].map((shownFigure) => el("td", null, shownFigure !== null && figureNode(shownFigure)))))))))
 	];
 }
 

@@ -20,7 +20,7 @@ blockNode({
 
 | Field | What it does |
 |---|---|
-| `drawAs` | `bars`, `lines` or `areas`. With nothing said, a measure that always adds up is drawn as bars, and any other as lines |
+| `drawAs` | `bars`, `lines`, `areas` or `pie`. With nothing said, a measure that always adds up is drawn as bars, and any other as lines |
 | `isPartOfWhole` | The bars or areas of each bucket fill the height, and the scale is in percent |
 | `isLastUnfinished` | The last stretch of time is not over: its bar and its area are pale, and its line is dotted |
 
@@ -30,9 +30,31 @@ blockNode({
 - The scale has round steps, those of a clock for a `period`. A scale of lines need not begin at zero.
 - The span of time and the total stand on top. Below the plot stand up to five marks, at round places of the calendar where the time has them.
 - A date with no time is the same day everywhere. Any other moment is shown in the time of the browser.
-- Two sources or more have a legend, with the total of each, or its latest figure where the measure does not always add up.
-- The same figures stand in a table, folded under "As a table".
-- A distribution is shown as that table alone for now, see [planned.md](planned.md).
+
+## How a distribution is drawn
+
+| `drawAs` | What it is |
+|---|---|
+| `bars` | One lying bar a category, beside its name, with its figure at the end. This is the usual one, and has room for long names and many categories |
+| `columns` | Standing bars with a scale and up to five names below. It suits categories with an order of their own, such as days of the week or the steps of a histogram |
+| `pie` | The parts of the whole, see below |
+
+- The sources of a category are stacked, and `isPartOfWhole` makes every bar full.
+- A measure that never adds up has a bar for each source, side by side, and always lies where there are several sources.
+- What is below zero lies on the other side of zero.
+
+## A pie
+
+- `drawAs: "pie"` folds one of the two dimensions. `pieBy` is `category` or `source`. Over time it is always by source.
+- Each part has its figure and its percent in the legend beside it.
+- A pie by category has nine parts and the rest, the greatest first where there are more than nine.
+- A measure that never adds up, a figure below zero and a total of zero make no pie. The chart is then drawn as with no `drawAs`.
+
+## What all of them share
+
+- Two sources or more have a legend, with the total of each. Over time a measure that does not always add up has its latest figure there.
+- **A source keeps its colour.** It gets its colour when a chart of the page first names it, and keeps it when the ranking changes and in every other chart. Where two sources of one colour meet in one chart, the later one in the ranking takes a free colour there.
+- The same figures stand in a table, folded under "As a table". A chart of lying bars that shows each of its figures has none, as it is a table itself.
 - Data that does not fit shows its error in the place of the chart, and the blocks around it stay.
 
 ## Two types

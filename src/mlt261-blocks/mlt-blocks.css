@@ -276,6 +276,125 @@
 		font-size: .85em;
 	}
 
+	/* a category a row: its name, its bar and its figure. A long name breaks, and the bar keeps a good part of the row */
+	chart-rows {
+		display: block;
+		margin-block: .6em;
+	}
+
+	/* a name takes the room it needs, up to a good third */
+	chart-rows tbody {
+		display: grid;
+		grid-template-columns: fit-content(38%) minmax(0, 1fr) max-content;
+		gap: .3em .8em;
+		align-items: center;
+	}
+
+	chart-rows :is(table, tr) {
+		display: contents;
+	}
+
+	view-block chart-rows :is(th, td) {
+		padding: 0;
+		font-weight: inherit;
+		vertical-align: middle;
+		border: 0;
+	}
+
+	view-block chart-rows th {
+		overflow-wrap: break-word;
+		min-inline-size: 0;
+	}
+
+	view-block chart-rows td:last-child {
+		text-align: end;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	chart-rows td > span {
+		display: block;
+		block-size: 1.5em;
+		line-height: 1.5;
+	}
+
+	chart-track {
+		position: relative;
+		display: block;
+		block-size: 1.5em;
+	}
+
+	/* a small part keeps a line of its colour, and a gap parts it from the next one */
+	chart-track > i {
+		position: absolute;
+		inset-block: .15em;
+		box-sizing: border-box;
+		min-inline-size: 3px;
+		border-inline-end: 2px solid transparent;
+		background-clip: padding-box;
+	}
+
+	chart-track > .below {
+		border-inline: 0 solid transparent;
+		border-inline-start-width: 2px;
+	}
+
+	chart-track > .outer {
+		border-width: 0;
+		border-start-end-radius: 4px;
+		border-end-end-radius: 4px;
+	}
+
+	chart-track > .below.outer {
+		border-radius: 0;
+		border-start-start-radius: 4px;
+		border-end-start-radius: 4px;
+	}
+
+	chart-pie {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1em 2em;
+		align-items: center;
+		margin-block: .6em;
+	}
+
+	chart-pie > svg {
+		flex: none;
+		inline-size: 12em;
+		max-inline-size: 100%;
+	}
+
+	chart-pie path {
+		fill: currentColor;
+		stroke-width: 2px;
+		stroke-linejoin: round;
+		vector-effect: non-scaling-stroke;
+	}
+
+	view-block chart-pie > chart-legend {
+		flex: 1 1 12em;
+		min-inline-size: 0;
+	}
+
+	/* the figures of all parts stand in line */
+	view-block chart-pie > chart-legend > ul {
+		display: grid;
+		grid-template-columns: max-content fit-content(60%) max-content max-content;
+		gap: .3em .6em;
+		justify-content: start;
+	}
+
+	view-block chart-pie li {
+		display: grid;
+		grid-template-columns: subgrid;
+		grid-column: 1 / -1;
+	}
+
+	chart-pie li > :is(b, small) {
+		text-align: end;
+	}
+
 	view-block :is(bars-legend, chart-legend) > ul {
 		display: flex;
 		flex-wrap: wrap;
@@ -322,6 +441,7 @@
 	}
 
 	chart-head > b {
+		margin-inline-start: auto;
 		font-size: 1.3em;
 		font-variant-numeric: tabular-nums;
 	}
@@ -440,23 +560,22 @@
 	chart-marks {
 		position: relative;
 		grid-column: 2;
+		container-type: inline-size;
 		block-size: 1.2em;
 		font-size: .85em;
 		line-height: 1.2;
 		white-space: nowrap;
 	}
 
+	/* in the middle of its bucket, and never past either end of the plot */
 	chart-marks > * {
 		position: absolute;
-		translate: -50%;
+		inset-inline-start: calc(var(--lt-place) * 1%);
+		translate: max(var(--lt-place) * -1cqi, min(-50%, (100 - var(--lt-place)) * 1cqi - 100%));
 	}
 
-	chart-marks > .first {
-		translate: -.6em;
-	}
-
-	chart-marks > .last {
-		translate: calc(-100% + .6em);
+	.chart-rest > small {
+		margin-inline-start: .4em;
 	}
 
 	chart-legend li {
