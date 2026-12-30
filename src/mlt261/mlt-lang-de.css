@@ -103,6 +103,7 @@
 	.figure-change[data-change="less"] > i::after { content: "weniger"; }
 	.figure-change[data-change="same"] > i::after { content: "unverändert"; }
 	.figure-points::after { content: "Punkte"; }
+	.part-name.free::before { content: "Frei"; }
 	.gauge-limit::before { content: "von "; }
 	.gauge-limit.named::before { content: "Grenze: "; }
 	.gauge-from[data-state="check-warning"]::before { content: "Hoch ab "; }

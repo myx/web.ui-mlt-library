@@ -1246,6 +1246,129 @@
 		stroke-width: 6;
 	}
 
+	/* the parts of a whole in one bar */
+	parts-list {
+		display: grid;
+		gap: .6em;
+		container-type: inline-size;
+	}
+
+	parts-head {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 .4em;
+		align-items: baseline;
+	}
+
+	parts-head > b {
+		font-size: 1.4em;
+	}
+
+	parts-bar {
+		position: relative;
+		display: flex;
+		gap: 2px;
+		block-size: 1.4em;
+	}
+
+	parts-bar > i {
+		flex: 0 1 0px;
+		min-inline-size: 2px;
+		background-color: currentColor;
+	}
+
+	parts-bar > i:first-child {
+		border-start-start-radius: 4px;
+		border-end-start-radius: 4px;
+	}
+
+	parts-bar > i:nth-last-child(1 of :not(.whole-mark)) {
+		border-start-end-radius: 4px;
+		border-end-end-radius: 4px;
+	}
+
+	/* the colour is what a part says, so it stays on paper and under forced colours */
+	:is(parts-bar, part-row) > i {
+		forced-color-adjust: none;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	:is(parts-bar, part-row) > .not-known {
+		background: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 6px);
+	}
+
+	parts-bar > .has-press {
+		cursor: pointer;
+	}
+
+	parts-bar > .whole-mark {
+		position: absolute;
+		inset-block: -.3em;
+		inline-size: 2px;
+	}
+
+	parts-legend, rest-parts {
+		display: grid;
+		gap: .3em;
+	}
+
+	part-row {
+		display: grid;
+		grid-template-columns: .8em minmax(0, 1fr) auto 4em;
+		gap: 0 .6em;
+		align-items: center;
+	}
+
+	part-row > i {
+		inline-size: .8em;
+		block-size: .8em;
+		border-radius: 2px;
+	}
+
+	part-row > i:not(.not-known) {
+		background-color: currentColor;
+	}
+
+	part-row .part-name, rest-parts span {
+		overflow-wrap: anywhere;
+	}
+
+	part-row b, .part-share {
+		font-variant-numeric: tabular-nums;
+		text-align: end;
+	}
+
+	part-row > :is(details, block-items, view-commands) {
+		grid-column: 2 / -1;
+	}
+
+	/* the figures stand in the column of the others, before that of the share */
+	rest-parts {
+		max-block-size: 16em;
+		padding-inline-end: 4.6em;
+		overflow-y: auto;
+	}
+
+	rest-parts > div {
+		display: flex;
+		gap: .8em;
+		justify-content: space-between;
+	}
+
+	@container (min-inline-size: 44em) {
+		parts-legend {
+			grid-template-columns: 1fr 1fr;
+			column-gap: 2.4em;
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		parts-bar > i {
+			transition: flex-grow .3s ease-out;
+		}
+	}
+
 	/* values of now against their limits */
 	gauge-list {
 		display: grid;

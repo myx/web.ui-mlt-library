@@ -103,6 +103,7 @@
 	.figure-change[data-change="less"] > i::after { content: "меньше"; }
 	.figure-change[data-change="same"] > i::after { content: "без изменений"; }
 	.figure-points::after { content: "п. п."; }
+	.part-name.free::before { content: "Свободно"; }
 	.gauge-limit::before { content: "из "; }
 	.gauge-limit.named::before { content: "Предел: "; }
 	.gauge-from[data-state="check-warning"]::before { content: "Много от "; }

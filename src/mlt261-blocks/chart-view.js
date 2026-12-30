@@ -107,7 +107,7 @@ const STATE_COLOURS = new Map([
 ]);
 
 /** The colour of each row, `other` for the rest. With a palette it follows the place. Else those with a colour of their own go first, and the others take what is free. */
-function rowColours(sourceRows, paletteName) {
+export function rowColours(sourceRows, paletteName) {
 	if (paletteName === "states") {
 		const calmColours = ["state-calm-1", "state-calm-2"], takenColours = new Set();
 		return sourceRows.map(({ isRest, rowId, sourceState }) => {
@@ -140,7 +140,8 @@ function rowColours(sourceRows, paletteName) {
 	});
 }
 
-const rowName = ({ isRest, isAll, shownName, rowId, rowCount, sourceState }) => isRest ? el("span", { class: isAll ? "chart-rest all" : "chart-rest" }, el("small", null, valueNode(rowCount, { kind: "number" }))) : el("span", null, shownName ?? (STATE_COLOURS.has(sourceState) ? valueNode(sourceState, { kind: "state" }) : rowId));
+/** What a row is called: its name, the word of its state, its ID, or the rest with its count. */
+export const rowName = ({ isRest, isAll, shownName, rowId, rowCount, sourceState }) => isRest ? el("span", { class: isAll ? "chart-rest all" : "chart-rest" }, el("small", null, valueNode(rowCount, { kind: "number" }))) : el("span", null, shownName ?? (STATE_COLOURS.has(sourceState) ? valueNode(sourceState, { kind: "state" }) : rowId));
 
 /** A cell of CSV. A text that a spreadsheet would run as a formula begins with an apostrophe. */
 function csvCell(cellValue) {

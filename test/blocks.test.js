@@ -491,6 +491,42 @@ const testCases = {
 		assertEqual(partsNow(), [1, 0, 1], "and a good value again");
 	},
 
+	"the parts of a whole stand in one bar, with the rest and what is free"() {
+		const partsOf = (blockFacts) => drawBlock({ kind: "parts", measure: { kind: "bytes" }, ...blockFacts }), rowsOf = (drawnNode) => [...drawnNode.querySelectorAll("part-row")].map((rowNode) => [rowNode.querySelector("i").dataset.series ?? "free", rowNode.querySelector(".part-name").textContent, ...textsOf(rowNode, "b, .part-share")].join("|"));
+		const barOf = (drawnNode) => [...drawnNode.querySelectorAll("parts-bar > i:not(.whole-mark)")].map((partNode) => partNode.style.flexGrow);
+		const diskNode = partsOf({ whole: 100e9, parts: [{ id: "disk-logs", name: "Logs", value: 10e9 }, { id: "disk-data", name: "Data", value: 50e9 }] });
+		assertEqual([rowsOf(diskNode).map((rowText) => rowText.replace(/^\d/, "#")), barOf(diskNode)], [["#|Data|50 GB|50%", "#|Logs|10 GB|10%", "free||40 GB|40%"], ["50", "10", "40"]], "the greatest first, and free last");
+		assertEqual([getComputedStyle(diskNode.querySelector(".part-name.free"), "::before").content, textsOf(diskNode, "parts-head > *"), diskNode.querySelector("parts-bar").getAttribute("aria-hidden")], ['"Free"', ["60 GB", "100 GB"], "true"], "its words, and the head");
+		assertEqual([rowsOf(partsOf({ parts: [{ id: "a", value: 3e9 }, { id: "b", value: 1e9 }] })).map((rowText) => rowText.slice(1)), textsOf(partsOf({ parts: [{ id: "a", value: 3e9 }] }), "parts-head > *")], [["|a|3 GB|75%", "|b|1 GB|25%"], ["3 GB"]], "with no whole the sum is the whole");
+		const pastNode = partsOf({ whole: 4e9, parts: [{ id: "a", value: 5e9 }] });
+		assertEqual([rowsOf(pastNode).map((rowText) => rowText.slice(1)), pastNode.querySelector(".whole-mark").style.insetInlineStart], [["|a|5 GB|125%"], "80%"], "past its whole the figures stay true, and the whole is marked");
+		const unknownNode = partsOf({ whole: 10e9, parts: [{ id: "a", value: 5e9 }, { id: "b", value: null }] });
+		assertEqual([rowsOf(unknownNode).map((rowText) => rowText.replace(/^\d/, "#")), unknownNode.querySelectorAll("parts-bar > .not-known").length], [["#|a|5 GB|50%", "free|b|–"], 1], "one that is not known is no zero, and nothing is called free");
+		assertEqual([...unknownNode.querySelectorAll(".not-known")].map((partNode) => getComputedStyle(partNode).backgroundImage.startsWith("repeating-linear-gradient")), [true, true], "it is hatched, as in a gauge");
+	},
+
+	"small parts of a whole join the rest, which opens into them"() {
+		const drawnNode = drawBlock({ kind: "parts", whole: 200, parts: [{ id: "a", value: 90 }, { id: "b", value: 2 }, { id: "c", value: 1 }], leftOut: { count: 4, value: 7 } }), restRow = drawnNode.querySelector("part-row:has(.chart-rest)");
+		assertEqual([textsOf(restRow, "b"), textsOf(restRow, ".chart-rest"), textsOf(restRow, "details [role=listitem] > span"), textsOf(restRow, "details b")], [["10", "2", "1"], ["6"], ["b", "c"], ["2", "1"]], "its figure, its count and its members");
+		restRow.querySelector("details").open = true;
+		assertEqual(Math.abs(restRow.querySelector("details b").getBoundingClientRect().right - restRow.querySelector(":scope > b").getBoundingClientRect().right) < 1, true, "their figures stand under its own");
+		assertEqual(textsOf(drawBlock({ kind: "parts", whole: 0, parts: [{ id: "a", value: 1 }] }), "[role=alert]"), ["The whole of the parts is a number above zero, not 0"], "a whole of nothing");
+		assertEqual(textsOf(drawBlock({ kind: "parts", parts: [{ id: "a", value: -1 }] }), "[role=alert]"), ["The value of the part a is a number from zero up, or null"], "less than nothing");
+	},
+
+	async "a press on a part runs its first command, and newer parts keep the focus"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js"), pressedPaths = [], blockOf = (firstValue) => ({ kind: "parts", whole: 100, parts: [{ id: "a", value: firstValue, menu: [{ name: "Open" }] }, { id: "b", value: 20 }] });
+		const drawnNode = drawBlock(blockOf(50)), menuButton = drawnNode.querySelector("part-row button"), firstPart = drawnNode.querySelector("parts-bar > i");
+		menuButton.addEventListener("click", () => { pressedPaths.push(menuButton.dataset.path); });
+		drawnNode.querySelectorAll("parts-bar > i").forEach((partNode) => partNode.click());
+		assertEqual(pressedPaths, ["4/a/0"], "only the part that has one");
+		menuButton.focus();
+		updateBlock(drawnNode, blockOf(60), 4, testTools);
+		assertEqual([document.activeElement === menuButton, drawnNode.querySelector("parts-bar > i") === firstPart, firstPart.style.flexGrow, textsOf(drawnNode, "part-row b")], [true, true, "60", ["60", "20", "20"]], "moved in place");
+		updateBlock(drawnNode, blockOf(10), 4, testTools);
+		assertEqual([drawnNode.querySelector("parts-bar > i") === firstPart, textsOf(drawnNode, "part-row b")], [false, ["20", "10", "70"]], "another order is drawn anew");
+	},
+
 	"a figure has a small line of its last time, with its gaps"() {
 		const pathOf = (lastValues) => drawBlock({ kind: "figures", items: [{ name: "Runs", value: 4, lastValues }] }).querySelector("dd.figure-line path")?.getAttribute("d");
 		assertEqual(pathOf([0, 10, null, 5]), "M0 22h0L33.3333 2M100 12h0", "from the least to the greatest, and a gap is no zero");
