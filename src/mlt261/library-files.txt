@@ -1,8 +1,9 @@
 sha256-aBO55Er0ai9JDdRoFmzGsHbVhCKhnA/ylt+B4Jb84ms= mlt261-blocks/README.md
 sha256-gYA8jRTNsGBTbPOH69jlp8K2rqnBluceraP5p3PVT5s= mlt261-blocks/block-kinds.js
-sha256-qfTQENXNt8XkzRryn6GP62ba1b2JyI9d3wUfHSeME+k= mlt261-blocks/chart-figures.js
+sha256-XkptSgzGoofbxvcGzx9GAHbA7Axl01DCKoG9osP7gT8= mlt261-blocks/chart-buckets.js
+sha256-cL7AQmjhuBLUEZoHPaGCsDzHTJN0nvZuC1z9Yr0PpW0= mlt261-blocks/chart-figures.js
 sha256-WCYmYTvJcfNZ5ZLfJ7brFrJnn1BrKczCIvK74f6ryHg= mlt261-blocks/chart-forms.js
-sha256-RPpaTr0DYBodF91RTiVxUf2g62NM+fhdrxYE1oc73/0= mlt261-blocks/chart-view.js
+sha256-NAxTVGtX28oQLps6QJZs2fwI7ZdSxEc9OQ35HV5kzP0= mlt261-blocks/chart-view.js
 sha256-i8FQTBJcKGNgV9ozbJd9oClj37kOIEuKhS/xHW8UQRs= mlt261-blocks/compare.js
 sha256-yoEk3hbIDFBkpJ+cRteee0iHmPGBMjtU4FREmNwrDtU= mlt261-blocks/day-bars.js
 sha256-3Ewcy/gjyavsAt7DGAd8qICodtmCJ+9QdIrmIysOGBw= mlt261-blocks/gauges.js

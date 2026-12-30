@@ -207,7 +207,27 @@ A bucket is one place on the axis, and the buckets decide the type. A chart has 
 | Field | Type | What a bucket is |
 |---|---|---|
 | `moments` | `trend` | A stretch of time, named by its start. `eachLasts` is its length: `minute`, `hour`, `day`, `week`, `month`, or a number of seconds. With `day`, `week` and `month` a moment is a date with no time |
-| `categories` | `distribution` | A named thing, `{ id, name }`, such as a country or a day of the week |
+| `categories` | `distribution` | A named thing, `{ id, name }`, such as a country |
+
+### Groups in an order of their own
+
+In place of a list, `categories` may be one of these. The names are then written in the language of the person. The bars begin standing as columns, and the groups keep their order, an empty one too.
+
+| `categories` | The groups |
+|---|---|
+| `"hours"` | The 24 hours of a day, from 0 |
+| `"weekdays"` | The 7 days of a week, from Monday |
+| `{ startsAt, eachSpans }` | Ranges of equal width, for a histogram: the first edge, and the width of each. There are as many as the first source has values. The last one is open and is named "≥ 40". The other fields say how an edge is written, such as `kind` and `unit` |
+
+### Figures taken at uneven moments
+
+With `isUneven: true` the `moments` are the times at which the figures were taken, such as the free disk each time somebody looked. The chart makes equal buckets of them.
+
+- `eachLasts` is the length of a bucket: `minute`, `hour` or a number of seconds. Days, weeks and months are cut by the service, as only it knows the time zone they are counted in.
+- A figure holds until the next one was taken, and the last one until `takenUntil`, which has to be given. A bucket has the average by that time, and never by how many were taken.
+- Send `null` where nothing was known from then on. A bucket in which no figure held is a gap.
+- It is for a level or a ratio, with no `counts`. An amount that adds up over time is counted by the service.
+- `compareWith` may be uneven too, with `isUneven` and `takenUntil` of its own.
 
 ## Figures
 

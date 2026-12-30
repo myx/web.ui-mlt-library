@@ -4,6 +4,7 @@ import { clearNode } from "../mlt261/clear.js";
 import { copyNode } from "../mlt261/copy.js";
 import { el, raiseState, replaceChildren } from "../mlt261/markup.js";
 import { DAY_SHAPE, momentDate, pageLanguage, valueNode } from "../mlt261/values.js";
+import { LENGTH_SECONDS, readyBuckets } from "./chart-buckets.js";
 import { addFigures, averageFigures, chartFigures, MOST_STEPS } from "./chart-figures.js";
 import { CHART_FORMS, roundPlace } from "./chart-forms.js";
 
@@ -14,7 +15,6 @@ const COLOUR_BY_SOURCE = new Map();
 const MOST_REMEMBERED = 1000;
 /** What a person chose in each chart, by the ID of its block, so that a chart drawn anew stands as it was left. The oldest is forgotten past the bound. */
 const CHOICE_BY_CHART = new Map();
-const LENGTH_SECONDS = { minute: 60, hour: 3600 };
 /** Steps that a clock knows. Longer ones are counted in days. */
 const CLOCK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800];
 /** So many marks of time have room under a chart on a phone. */
@@ -132,7 +132,8 @@ function csvCell(cellValue) {
 }
 
 /** Draws the chart as the service and the person ask. Gives the ways that fit it, the one that is drawn, whether it has a share, and its nodes. `drawAgain` draws all of it after a change of who is named. */
-function drawnChoice(blockData, chartChoice, drawAgain) {
+function drawnChoice(givenData, chartChoice, drawAgain) {
+	const blockData = readyBuckets(givenData);
 	const { measure: givenMeasure, label: chartLabel, moments: momentList, eachLasts: stretchLength, isLastUnfinished, pieBy = momentList ? "source" : "category", limitLines = [], events: eventList = [], compareWith } = blockData;
 	const isTrend = momentList !== undefined, usualForm = isTrend && givenMeasure.addsUp !== "always" ? "lines" : "bars", addedForms = Object.keys(CHART_FORMS).filter((formId) => CHART_FORMS[formId].isTrend === isTrend);
 	const knownForms = [...isTrend ? ["bars", "lines", "areas", "pie"] : ["bars", "columns", "pie"], ...addedForms], sentForm = blockData.drawAs ?? usualForm;
@@ -331,7 +332,7 @@ function drawnChoice(blockData, chartChoice, drawAgain) {
 		};
 		replaceChildren(scaleNode, ...scaleList.map(stepNode).reverse());
 		replaceChildren(linesNode, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } })));
-		replaceChildren(marksNode, ...isTrend ? timeMarks(startDates.slice(firstShown, lastShown + 1), isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, rowName(bucketRow))] : []));
+		replaceChildren(marksNode, ...isTrend ? timeMarks(startDates.slice(firstShown, lastShown + 1), isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, bucketRow.shortName ?? rowName(bucketRow))] : []));
 		replaceChildren(placeNode, CHART_FORMS[formName].draw({ ...drawnChart, chartLabel, formName, isLastUnfinished: isLastUnfinished && lastShown === wholeEnd, isStacked, rowName, figureNode, partRows: partRows.filter(isShown).map((partRow) => isTrend ? { ...partRow, rowTotal: stretchFigure(partRow, firstShown, lastShown) } : partRow), partKeys: partKeys.filter((partKey) => !hiddenKeys.has(partKey)) }));
 		factNames.length > 0 && legendButtons.forEach((partButton, partIndex) => {
 			const partFacts = factsOf(partRows[partIndex], partKeys[partIndex]);

@@ -76,7 +76,7 @@ export function chartFigures({ measure: { addsUp: addsWhen }, moments: momentLis
 	if (leftOutCategories && (isTrend || ((isAdded || isCounted) && leftOutCategories.values.length !== sourceList.length))) {
 		throw new RangeError("leftOut.categories is for a chart of categories, with one value for each source");
 	}
-	const bucketHeads = isTrend ? momentList.map((bucketMoment) => ({ rowId: bucketMoment })) : categoryList.map(({ id: categoryId, name: categoryName }) => ({ rowId: categoryId, shownName: categoryName }));
+	const bucketHeads = isTrend ? momentList.map((bucketMoment) => ({ rowId: bucketMoment })) : categoryList.map(({ id: categoryId, name: categoryName, shortName }) => ({ rowId: categoryId, shownName: categoryName, shortName }));
 	/** The figures a service sent for each bucket. They stand by place, so one missing would move all others. */
 	const checkedFigures = (figureList, ownerName) => {
 		if (figureList.length !== bucketHeads.length) {

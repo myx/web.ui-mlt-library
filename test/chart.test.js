@@ -372,6 +372,38 @@ const testCases = {
 		assertEqual([tableNode.getBoundingClientRect().right <= drawnNode.getBoundingClientRect().right + 1, tableNode.scrollWidth > tableNode.clientWidth], [true, true], "inside, and scrolling");
 	},
 
+	"figures taken at uneven moments count for the time they held"() {
+		const levelTaken = { ...LEVEL, isUneven: true, eachLasts: "hour", takenUntil: "2026-05-04T13:30:00Z", moments: ["2026-05-04T10:30:00Z", "2026-05-04T10:45:00Z", "2026-05-04T11:30:00Z"] };
+		const drawnNode = drawChart({ ...levelTaken, sources: [{ id: "one", values: [4, 8, 2] }] });
+		showWay(drawnNode, "table");
+		// 10 to 11: 4 and 8 for a quarter each. 11 to 12: 8 and 2 for a half each. Then 2 holds
+		assertEqual(textsOf(drawnNode, "tbody td"), ["6", "5", "2", "2"], "by time, and never by how many were taken");
+		const gapNode = drawChart({ ...levelTaken, sources: [{ id: "one", values: [4, null, 2] }, { id: "two", values: [1, null, null] }] });
+		showWay(gapNode, "table");
+		assertEqual(textsOf(gapNode, "tbody tr:nth-child(2) td"), ["2", "", "2"], "nothing taken counts for nothing");
+		assertEqual(textsOf(gapNode, "tbody tr:nth-child(3) td"), ["2", "", "2"], "a bucket in which none held is a gap");
+		const errorOf = (chartData) => textsOf(drawChart({ ...levelTaken, sources: [{ id: "one", values: [4, 8, 2] }], ...chartData }), "[role=alert]").join();
+		assertEqual(errorOf({ ...RATIO, sources: [{ id: "one", values: [4, 8, 2], counts: [1, 1, 1] }] }), "Uneven moments have no counts, as a figure counts by the time it held", "two ways to weigh");
+		assertEqual([errorOf(AMOUNT), errorOf({ eachLasts: "day" }), errorOf({ takenUntil: undefined }), errorOf({ moments: [...levelTaken.moments].reverse() }), errorOf({ eachLasts: 1 })], [
+			"Uneven moments are for a measure that is not added over time", "Uneven moments go into buckets of minute, hour or a number of seconds, not day", "Uneven moments need takenUntil, not before the last one", "Uneven moments stand from the first to the last", "10800 buckets are too many, 5000 at most"
+		], "what does not fit");
+	},
+
+	"hours, weekdays and ranges are groups in an order of their own, standing as columns"() {
+		const groupsOf = (categories, valueCount, chartData) => {
+			const drawnNode = drawChart({ ...AMOUNT, categories, sources: [{ id: "one", values: Array.from({ length: valueCount }, (emptySlot, valueIndex) => valueIndex + 1) }], ...chartData });
+			const shownWay = waysOf(drawnNode)[1];
+			shownWay && showWay(drawnNode, "table");
+			return [shownWay, textsOf(drawnNode, "tbody th"), textsOf(drawnNode, "[role=alert]").join()];
+		};
+		assertEqual(groupsOf({ startsAt: 0, eachSpans: 10, unit: "ms" }, 3), ["columns", ["0 – 10 ms", "10 – 20 ms", "≥ 20 ms"], ""], "the last range is open");
+		const [weekWay, weekNames] = groupsOf("weekdays", 7), [hourWay, hourNames] = groupsOf("hours", 24);
+		assertEqual([weekWay, weekNames.length, weekNames[0], hourWay, hourNames.length, new Set(hourNames).size], ["columns", 7, new Date(Date.UTC(2024, 0, 1)).toLocaleDateString(document.documentElement.lang || undefined, { weekday: "long", timeZone: "UTC" }), "columns", 24, 24], "a week from Monday, and a day");
+		assertEqual([groupsOf("weekdays", 6)[2], groupsOf("months", 12)[2], groupsOf({ startsAt: 0, eachSpans: 0 }, 2)[2], groupsOf("hours", 24, { categoryOrder: "greatestFirst" })[2]], [
+			"one has 6 values for 7 buckets", "categories is a list, hours, weekdays or ranges, not months", "Ranges need startsAt, and eachSpans above zero", "hours, weekdays and ranges keep their order"
+		], "what does not fit");
+	},
+
 	"a palette for a scale or for two directions keeps the order as given, and the colour follows the place"() {
 		const orderedSources = (sourceCount) => Array.from({ length: sourceCount }, (emptySlot, sourceIndex) => ({ id: `step${sourceIndex}`, name: `Step ${sourceIndex}`, values: [sourceIndex === 1 ? 0 : sourceIndex + 1] }));
 		const partsOf = (chartData) => [...drawChart({ ...AMOUNT, ...manyDays(1), ...chartData }).querySelectorAll("chart-legend li")].filter((itemNode) => itemNode.querySelector("i[data-series]")).map((itemNode) => `${itemNode.querySelector(".show-part > span").textContent.trim()} ${itemNode.querySelector("i").dataset.series}`);
