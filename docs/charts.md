@@ -67,6 +67,7 @@ A person points at one bucket, and the top of the chart and the legend say its f
 | A finger | A touch or a move along the plot. The figures stay when the finger goes, until it touches something else. A scroll of the page ends it |
 | Keys | The plot takes the focus. The left and right arrows go along it, or up and down for lying bars. Home and End go to the ends, and Escape stops |
 
+- Every other chart over time on the page whose buckets are as long shows the same moment. A chart that does not have that moment shows its totals.
 - Bars that are not pointed at step back. On lines and areas a cursor stands at the moment, with a dot for each known figure.
 - Lying bars that are not stacked say all their figures already, so they have no pointing.
 - A person who points at a part of a pie sees its line in the legend, and the other way round.
@@ -77,6 +78,13 @@ A person points at one bucket, and the top of the chart and the legend say its f
 - The chart is then drawn from the others alone, with its own scale, sums and percents. The table keeps all of them.
 - The colours and the members of the rest stay as they are.
 - Hiding the last one brings all of them back.
+- "Only" beside a line shows that one alone, and "All" brings the others back. The word comes under the mouse and with the focus, and always stands there on a screen with no mouse.
+
+## Open the rest
+
+- The rest opens below the legend into its members, each with its figure. The rest of the categories opens below the bars.
+- It lists the first hundred members that the service sent. A last line counts the others.
+- A rest of which no member was sent has nothing to open.
 
 ## Two types
 

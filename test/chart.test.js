@@ -246,7 +246,7 @@ const testCases = {
 	},
 
 	"a short name in the legend stands in one line"() {
-		const nameNodes = [...drawChart({ ...AMOUNT, ...manyDays(1), sources: ["Web", "App", "Shop desk"].map((sourceName) => ({ id: sourceName, name: sourceName, values: [5] })) }).querySelectorAll("chart-legend button > span")];
+		const nameNodes = [...drawChart({ ...AMOUNT, ...manyDays(1), sources: ["Web", "App", "Shop desk"].map((sourceName) => ({ id: sourceName, name: sourceName, values: [5] })) }).querySelectorAll("chart-legend .show-part > span")];
 		assertEqual(nameNodes.map((nameNode) => nameNode.getClientRects().length === 1 && nameNode.offsetHeight < 2 * parseFloat(getComputedStyle(nameNode).fontSize)), [true, true, true], "each name");
 	},
 
@@ -405,6 +405,20 @@ const testCases = {
 		assertEqual(shownNow(), restingView, "and so does leaving");
 	},
 
+	"charts of the same time follow each other, by the moment and not by the place"() {
+		testStage.replaceChildren();
+		const [firstNode, laterNode, hourNode, landNode] = [{ ...AMOUNT, ...manyDays(3), sources: [{ id: "one", values: [1, 2, 3] }] }, { ...RATIO, eachLasts: "day", moments: ["2026-05-02", "2026-05-03", "2026-05-04"], sources: [{ id: "two", values: [20, 30, 40] }] }, { ...AMOUNT, ...THREE_HOURS, sources: [{ id: "one", values: [5, 5, 5] }] }, { ...AMOUNT, ...WEEK_DAYS, drawAs: "columns", sources: [{ id: "one", values: [1, 1, 1, 1, 1, 1, 1] }] }].map((chartData) => drawChart(chartData));
+		const headsNow = () => [firstNode, laterNode, hourNode, landNode].map((drawnNode) => textsOf(drawnNode, "chart-head > b").join()), restingHeads = headsNow(), plotNode = firstNode.querySelector("chart-plot");
+		pointAt(plotNode, 2, 3);
+		assertEqual([headsNow(), laterNode.querySelector("chart-head").getAttribute("aria-live"), firstNode.querySelector("chart-head").getAttribute("aria-live")], [["3", "30", "15", "7"], "off", null], "May 3 in both, and only one of them is read aloud");
+		pointAt(plotNode, 0, 3);
+		assertEqual(headsNow(), ["1", "", "15", "7"], "a moment that the other one does not have");
+		plotNode.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+		assertEqual([headsNow(), laterNode.querySelector("chart-head").getAttribute("aria-live")], [restingHeads, "off"], "it goes in both, and the other one stays silent");
+		pressKey(laterNode.querySelector("chart-plot"), "Home");
+		assertEqual([laterNode, firstNode].map((drawnNode) => drawnNode.querySelector("chart-head").getAttribute("aria-live")), [null, "off"], "until it is pointed at itself");
+	},
+
 	"what a finger points at stays until the next touch elsewhere, and a scroll ends it"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [3, 4] }] }), plotNode = drawnNode.querySelector("chart-plot"), sumNow = () => textsOf(drawnNode, "chart-head > b")[0];
 		pointAt(plotNode, 1, 2, "pointerdown", "touch");
@@ -439,7 +453,7 @@ const testCases = {
 	},
 
 	"a source is hidden and shown in the legend, and the others keep their colours"() {
-		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hide-hall", name: "Hall", values: [70, 20] }, { id: "hide-yard", name: "Yard", values: [3, 4] }] }), [hallButton, yardButton] = drawnNode.querySelectorAll("chart-legend button");
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hide-hall", name: "Hall", values: [70, 20] }, { id: "hide-yard", name: "Yard", values: [3, 4] }] }), [hallButton, yardButton] = drawnNode.querySelectorAll("chart-legend .show-part");
 		const shownNow = () => [textsOf(drawnNode, "chart-head > b")[0], textsOf(drawnNode, "chart-scale > *")[0], new Set([...drawnNode.querySelectorAll("chart-bucket > i")].map(({ dataset }) => dataset.series)).size, [hallButton, yardButton].map((partButton) => partButton.getAttribute("aria-pressed")).join(" ")];
 		const yardColour = yardButton.querySelector("i").dataset.series;
 		hallButton.focus();
@@ -455,19 +469,53 @@ const testCases = {
 
 	"a chart of lines draws no picture out of nothing when the shown source knows nothing"() {
 		const drawnNode = drawChart({ ...RATIO, ...manyDays(2), sources: [{ id: "known", values: [1, 2] }, { id: "silent", values: [null, null] }] });
-		drawnNode.querySelector("chart-legend button").click();
+		drawnNode.querySelector("chart-legend .show-part").click();
 		assertEqual([drawnNode.querySelectorAll("path").length, textsOf(drawnNode, "chart-scale > *")], [0, ["1", "0"]], "the plot");
+	},
+
+	"one source is shown alone, and then all again"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: ["one", "two", "three"].map((sourceId, sourceIndex) => ({ id: sourceId, values: [9 - sourceIndex, 0] })) }), aloneButtons = [...drawnNode.querySelectorAll("chart-legend .show-alone")];
+		const shownNow = () => [textsOf(drawnNode, "chart-head > b")[0], [...drawnNode.querySelectorAll("chart-legend .show-part")].map((partButton) => partButton.getAttribute("aria-pressed")).join(" "), aloneButtons.map((aloneButton) => getComputedStyle(aloneButton, "::after").content).join(" ")];
+		assertEqual(shownNow(), ["24", "true true true", "\"Only\" \"Only\" \"Only\""], "at rest");
+		aloneButtons[1].click();
+		assertEqual(shownNow(), ["8", "false true false", "\"Only\" \"All\" \"Only\""], "the second");
+		aloneButtons[2].click();
+		assertEqual(shownNow()[1], "false false true", "from one to another");
+		aloneButtons[2].click();
+		assertEqual(shownNow()[1], "true true true", "all");
+		drawnNode.querySelectorAll("chart-legend .show-part")[0].click();
+		drawnNode.querySelectorAll("chart-legend .show-part")[1].click();
+		assertEqual(shownNow()[2], "\"Only\" \"Only\" \"All\"", "alone because the others were hidden one by one");
+	},
+
+	"the rest opens into its members, with their figures, and says how many more there are"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...THREE_HOURS, sources: manySources(76), leftOut: { sources: { count: 5, values: [null, 1, null] } } }), restNode = drawnNode.querySelector("details.rest-members");
+		assertEqual([restNode.querySelector("summary small").textContent, restNode.querySelectorAll("li").length], ["72", 0], "nothing is built before it is opened");
+		restNode.open = true;
+		restNode.dispatchEvent(new Event("toggle"));
+		const memberTexts = textsOf(restNode, "li");
+		assertEqual([memberTexts.length, memberTexts[0], memberTexts.at(-2), memberTexts.at(-1), getComputedStyle(restNode.querySelector("li:last-child .chart-rest"), "::before").content], [68, "Source 967", "Source 751", "5", "\"The Rest\""], "the members");
+		assertEqual(drawChart({ ...AMOUNT, ...THREE_HOURS, sources: manySources(9) }).querySelectorAll(".rest-members").length, 0, "with no rest");
+		assertEqual(drawChart({ ...AMOUNT, ...manyDays(1), sources: [{ id: "one", values: [2] }], leftOut: { sources: { count: 5, values: [1] } } }).querySelectorAll(".rest-members").length, 0, "of members nobody sent there is nothing to open");
+	},
+
+	"a long rest shows its first hundred, and the rest of categories opens too"() {
+		const drawnNode = drawChart({ ...AMOUNT, categories: manySources(300).map(({ id }) => ({ id })), categoryOrder: "greatestFirst", sources: [{ id: "web", values: manySources(300).map((emptySlot, categoryIndex) => 300 - categoryIndex) }] }), restNode = drawnNode.querySelector("chart-rows + details.rest-members");
+		restNode.open = true;
+		restNode.dispatchEvent(new Event("toggle"));
+		restNode.dispatchEvent(new Event("toggle"));
+		assertEqual([restNode.querySelectorAll("li").length, restNode.querySelector("li:last-child small").textContent], [101, "191"], "the members");
 	},
 
 	"a part of a pie is hidden too, and the others make the whole"() {
 		const drawnNode = drawChart({ ...AMOUNT, drawAs: "pie", categories: [{ id: "nz", name: "New Zealand" }, { id: "lv", name: "Latvia" }, { id: "de", name: "Germany" }], sources: [{ id: "web", values: [50, 30, 20] }] });
-		drawnNode.querySelector("chart-legend button").click();
+		drawnNode.querySelector("chart-legend .show-part").click();
 		assertEqual([textsOf(drawnNode, "chart-head > b"), pathsOf(drawnNode).length, textsOf(drawnNode, "chart-legend small")], [["50"], 2, ["–", "60%", "40%"]], "the rest of the pie");
 	},
 
 	"a line of the legend and a part of a pie point at each other"() {
-		const drawnNode = drawChart({ ...AMOUNT, drawAs: "pie", categories: [{ id: "nz", name: "New Zealand" }, { id: "lv", name: "Latvia" }], sources: [{ id: "web", values: [5, 3] }] }), asideNow = () => ["path", "chart-legend button"].map((cssSelector) => [...drawnNode.querySelectorAll(cssSelector)].map((partNode) => partNode.matches(".aside")));
-		const [firstButton] = drawnNode.querySelectorAll("chart-legend button"), [, secondSlice] = drawnNode.querySelectorAll("path");
+		const drawnNode = drawChart({ ...AMOUNT, drawAs: "pie", categories: [{ id: "nz", name: "New Zealand" }, { id: "lv", name: "Latvia" }], sources: [{ id: "web", values: [5, 3] }] }), asideNow = () => ["path", "chart-legend .show-part"].map((cssSelector) => [...drawnNode.querySelectorAll(cssSelector)].map((partNode) => partNode.matches(".aside")));
+		const [firstButton] = drawnNode.querySelectorAll("chart-legend .show-part"), [, secondSlice] = drawnNode.querySelectorAll("path");
 		firstButton.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
 		assertEqual(asideNow(), [[false, true], [false, true]], "from the legend");
 		firstButton.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));

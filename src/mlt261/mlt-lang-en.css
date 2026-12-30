@@ -38,6 +38,8 @@
 	span.chart-rest::before { content: "The Rest"; }
 	span.series-none::before { content: "None"; }
 	span.series-sum::before { content: "Total"; }
+	.show-alone::after { content: "Only"; }
+	.show-alone.all::after { content: "All"; }
 	summary.as-table::before { content: "As a table"; }
 	button.button-reset::after { content: "Back to default"; }
 	span.secret-there::before { content: "Set"; }

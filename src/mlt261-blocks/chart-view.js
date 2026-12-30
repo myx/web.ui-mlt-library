@@ -15,6 +15,8 @@ const LENGTH_SECONDS = { minute: 60, hour: 3600 };
 const CLOCK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800];
 /** So many marks of time have room under a chart on a phone. */
 const MOST_MARKS = 5;
+/** So many members of a rest are listed. */
+const MOST_MEMBERS = 100;
 /** Where a mark may stand, the closest first. */
 const MARK_RULES = [
 	() => true, ...[5, 10, 15, 30, 60].map((minuteStep) => ({ minuteCount }) => minuteCount % minuteStep === 0), ...[2, 3, 6, 12, 24].map((hourStep) => ({ minuteCount }) => minuteCount % (hourStep * 60) === 0),
@@ -190,7 +192,15 @@ function drawnNodes(blockData) {
 		showBucket(pointedIndex);
 	};
 
-	const stopPointing = () => isPie ? showPart(null) : showBucket(-1);
+	/** Points here, and at the same moment in every other chart of the page whose buckets are as long. */
+	const pointBucket = (bucketIndex) => {
+		headNode.removeAttribute("aria-live");
+		showBucket(bucketIndex);
+		for (const otherPlace of isTrend ? placeNode.getRootNode().querySelectorAll("chart-plot") : []) {
+			otherPlace === placeNode || otherPlace.dispatchEvent(new CustomEvent("chart-moment", { detail: { stretchLength, sharedMoment: bucketRows[bucketIndex]?.rowId } }));
+		}
+	};
+	const stopPointing = () => isPie ? showPart(null) : pointBucket(-1);
 	const followPointer = ({ target: pointedNode, clientX: pointerPlace }) => {
 		if (isPie) {
 			showPart(pointedNode.dataset.series ?? null);
@@ -199,7 +209,7 @@ function drawnNodes(blockData) {
 		const { left: placeLeft, width: placeWidth } = placeNode.getBoundingClientRect(), lastIndex = bucketRows.length - 1;
 		// between two rows the last one stays
 		const nextIndex = isLying ? pointedNode.closest("tr")?.rowIndex ?? pointedIndex : Math.max(0, Math.min(lastIndex, Math.floor((pointerPlace - placeLeft) / placeWidth * bucketRows.length)));
-		nextIndex === pointedIndex || showBucket(nextIndex);
+		nextIndex === pointedIndex || pointBucket(nextIndex);
 	};
 	const pointerListeners = (isPie || canPoint) && {
 		onPointermove: followPointer, onPointerdown: followPointer, onPointercancel: stopPointing,
@@ -219,34 +229,63 @@ function drawnNodes(blockData) {
 			}
 			keyEvent.preventDefault();
 			keyEvent.stopPropagation();
-			showBucket(nextIndex);
+			pointBucket(nextIndex);
 		}
 	};
 	const headNode = (isTrend || isAdded || canPoint) && el("chart-head", { role: "status" }), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" });
 	const placeNode = el(isPie ? "chart-disc" : isLying ? "chart-rows" : "chart-plot", { class: formName, ...pointerListeners, ...keyListeners });
+	/** Draws anew after `hiddenKeys` has changed. */
+	const showHidden = () => {
+		// a chart of nothing says nothing, so with the last one all come back
+		hiddenKeys.size === partKeys.length && hiddenKeys.clear();
+		legendButtons.forEach((partButton, partIndex) => {
+			const isHidden = hiddenKeys.has(partKeys[partIndex]);
+			partButton.setAttribute("aria-pressed", String(!isHidden));
+			partButton.nextElementSibling?.classList.toggle("all", !isHidden && hiddenKeys.size === partKeys.length - 1);
+		});
+		showParts();
+	};
+	const placeByMoment = new Map(isTrend ? bucketRows.map(({ rowId }, bucketIndex) => [rowId, bucketIndex]) : []);
+	isTrend && placeNode.addEventListener("chart-moment", ({ detail: { stretchLength: otherLength, sharedMoment } }) => {
+		if (otherLength !== stretchLength) {
+			return;
+		}
+		// a chart that only follows is not read aloud
+		headNode.setAttribute("aria-live", "off");
+		showBucket(placeByMoment.get(sharedMoment) ?? -1);
+	});
 	const legendButtons = isPie || sourceRows.length > 1 ? partRows.map((partRow, partIndex) => {
 		const partKey = partKeys[partIndex], leavePart = () => showPart(null);
 		return el("button", {
-			type: "button", "aria-pressed": "true", onPointerleave: leavePart, onBlur: leavePart,
+			type: "button", class: "show-part", "aria-pressed": "true", onPointerleave: leavePart, onBlur: leavePart,
 			onPointerenter: ({ pointerType }) => pointerType === "touch" || showPart(partKey),
 			onFocus: ({ currentTarget: focusedButton }) => focusedButton.matches(":focus-visible") && showPart(partKey),
 			onClick() {
 				hiddenKeys.delete(partKey) || hiddenKeys.add(partKey);
-				// a chart of nothing says nothing, so with the last one all come back
-				hiddenKeys.size === partKeys.length && hiddenKeys.clear();
-				legendButtons.forEach((partButton, buttonIndex) => partButton.setAttribute("aria-pressed", String(!hiddenKeys.has(partKeys[buttonIndex]))));
-				showParts();
+				showHidden();
 			}
 		}, el("i", { "data-series": partKey }), rowName(partRow), (isTrend || isAdded) && el("b"), isPie && el("small"));
 	}) : [];
-	const legendNode = legendButtons.length > 0 && el("chart-legend", null, el("ul", null, ...legendButtons.map((partButton) => el("li", null, partButton)))), markStep = Math.ceil(bucketRows.length / MOST_MARKS);
+	const legendNode = legendButtons.length > 0 && el("chart-legend", null, el("ul", null, ...legendButtons.map((partButton, partIndex) => el("li", null, partButton, partKeys.length > 1 && el("button", { type: "button", class: "show-alone", onClick({ currentTarget: aloneButton }) {
+		const wasAlone = aloneButton.matches(".all");
+		hiddenKeys.clear();
+		wasAlone || partKeys.forEach((partKey, keyIndex) => keyIndex === partIndex || hiddenKeys.add(partKey));
+		showHidden();
+	} }))))), markStep = Math.ceil(bucketRows.length / MOST_MARKS);
+	/** What a rest is made of, built when a person opens it. */
+	const restNode = ({ isRest, memberRows, rowCount }) => isRest && memberRows.length > 0 && el("details", { class: "rest-members", onToggle({ currentTarget: openedNode }) {
+		openedNode.querySelector("ul") || openedNode.append(el("ul", null, ...[...memberRows.slice(0, MOST_MEMBERS), ...rowCount > MOST_MEMBERS || rowCount > memberRows.length ? [{ isRest, rowCount: rowCount - Math.min(memberRows.length, MOST_MEMBERS) }] : []].map((memberRow) => {
+			const memberFigure = memberRow.isRest ? null : isLatest ? memberRow.figures.at(-1) : memberRow.rowTotal;
+			return el("li", null, rowName(memberRow), memberFigure !== null && el("b", null, figureNode(memberFigure)));
+		})));
+	} }, el("summary", null, rowName({ isRest, rowCount })));
 	showParts();
 	return [
 		headNode,
-		...isPie ? [el("chart-pie", null, placeNode, legendNode)] : [
+		...isPie ? [el("chart-pie", null, placeNode, legendNode), restNode(partRows.at(-1))] : [
 			isLying ? placeNode : el("chart-frame", null, scaleNode, linesNode, placeNode,
 				el("chart-marks", { "aria-hidden": "true" }, ...isTrend ? timeMarks(startDates, isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, rowName(bucketRow))] : []))),
-			legendNode
+			restNode(bucketRows.at(-1)), legendNode, restNode(sourceRows.at(-1))
 		],
 		(!isLying || canPoint) && el("details", null, el("summary", { class: "as-table" }), el("bars-table", null, el("table", { "aria-label": chartLabel },
 			el("thead", null, el("tr", null, el("th"), ...sourceRows.map((sourceRow) => el("th", { scope: "col" }, rowName(sourceRow))), isAdded && sourceRows.length > 1 && el("th", { scope: "col" }, el("span", { class: "series-sum" })))),

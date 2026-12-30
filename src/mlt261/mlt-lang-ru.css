@@ -38,6 +38,8 @@
 	span.chart-rest::before { content: "Остальные"; }
 	span.series-none::before { content: "Нет"; }
 	span.series-sum::before { content: "Всего"; }
+	.show-alone::after { content: "Только"; }
+	.show-alone.all::after { content: "Все"; }
 	summary.as-table::before { content: "В виде таблицы"; }
 	button.button-reset::after { content: "Вернуть по умолчанию"; }
 	span.secret-there::before { content: "Задано"; }

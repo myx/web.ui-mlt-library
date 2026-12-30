@@ -380,15 +380,19 @@
 	/* the figures of all parts stand in line */
 	view-block chart-pie > chart-legend > ul {
 		display: grid;
-		grid-template-columns: max-content fit-content(60%) max-content max-content;
+		grid-template-columns: max-content fit-content(60%) max-content max-content max-content;
 		gap: .3em .6em;
 		justify-content: start;
 	}
 
-	view-block chart-pie :is(li, li > button) {
+	view-block chart-pie :is(li, .show-part) {
 		display: grid;
 		grid-template-columns: subgrid;
 		grid-column: 1 / -1;
+	}
+
+	view-block chart-pie .show-part {
+		grid-column-end: -2;
 	}
 
 	chart-pie button > :is(b, small) {
@@ -401,6 +405,15 @@
 		gap: .3em 1.5em;
 		padding: 0;
 		margin: 0;
+		list-style: none;
+	}
+
+	view-block chart-legend > ul {
+		column-gap: .8em;
+	}
+
+	view-block .rest-members > ul {
+		padding: 0;
 		list-style: none;
 	}
 
@@ -618,6 +631,44 @@
 		min-inline-size: 0;
 	}
 
+	/* what shows one part alone waits beside it, in the place that keeps two parts apart */
+	chart-legend .show-alone {
+		flex: none;
+		margin-inline-start: 0;
+		font-size: .85em;
+		text-decoration: underline;
+		opacity: 0;
+	}
+
+	chart-legend li:is(:hover, :focus-within) > .show-alone,
+	chart-legend .show-alone.all {
+		opacity: 1;
+	}
+
+	@media (hover: none) {
+		chart-legend .show-alone {
+			opacity: 1;
+		}
+	}
+
+	.rest-members > ul {
+		columns: 16em;
+		column-gap: 2em;
+		margin-block: .4em;
+	}
+
+	.rest-members li {
+		display: flex;
+		gap: .8em;
+		justify-content: space-between;
+		break-inside: avoid;
+	}
+
+	.rest-members b {
+		font-weight: inherit;
+		font-variant-numeric: tabular-nums;
+	}
+
 	/* pressed, it hides and shows its part. The words begin at the edge, and the place to press is wider */
 	chart-legend button {
 		display: flex;
@@ -650,14 +701,14 @@
 		opacity: .3;
 	}
 
-	chart-legend button > i {
+	chart-legend .show-part > i {
 		flex: none;
 		inline-size: .8em;
 		block-size: .8em;
 		border-radius: 2px;
 	}
 
-	chart-legend button > span {
+	chart-legend .show-part > span {
 		overflow-wrap: anywhere;
 	}
 
