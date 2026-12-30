@@ -1,7 +1,7 @@
 // The arithmetic of a chart, with no drawing: who is named, what stands in the rest, and what may be added. See docs/charts.md.
 
 /** What is not known adds nothing, and with nothing known there is no sum. */
-const addFigures = (figureList) => figureList.reduce((figureSum, oneFigure) => oneFigure === null ? figureSum : (figureSum ?? 0) + oneFigure, null);
+export const addFigures = (figureList) => figureList.reduce((figureSum, oneFigure) => oneFigure === null ? figureSum : (figureSum ?? 0) + oneFigure, null);
 
 /** The first rows by rank, or as given with no `rankOf`. All others, and `leftOutRow` of the service, become one rest at the end. */
 function foldRows(givenRows, leftOutRow, rowLimit, rankOf, isAdded, totalOf) {

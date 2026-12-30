@@ -35,6 +35,12 @@ const textsOf = (drawnNode, cssSelector) => [...drawnNode.querySelectorAll(cssSe
 const stylesOf = (drawnNode, cssSelector, ...styleNames) => [...drawnNode.querySelectorAll(cssSelector)].map((foundNode) => styleNames.map((styleName) => foundNode.style.getPropertyValue(styleName)).join(" "));
 const pathsOf = (drawnNode) => [...drawnNode.querySelectorAll("path")].map((pathNode) => pathNode.getAttribute("d"));
 /** So many days in a row from Friday, 1 May 2026. */
+/** Points at the middle of one bucket of so many, as a mouse or a finger does. */
+const pointAt = (placeNode, bucketIndex, bucketCount, eventName = "pointermove", pointerType = "mouse") => {
+	const { left: leftEdge, width: placeWidth } = placeNode.getBoundingClientRect();
+	placeNode.dispatchEvent(new PointerEvent(eventName, { bubbles: true, pointerType, clientX: leftEdge + (bucketIndex + .5) / bucketCount * placeWidth }));
+};
+const pressKey = (placeNode, keyName) => placeNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
 const manyDays = (dayCount) => ({ eachLasts: "day", moments: Array.from({ length: dayCount }, (emptySlot, dayIndex) => new Date(Date.UTC(2026, 4, 1 + dayIndex)).toISOString().slice(0, 10)) });
 const addAll = (figureList) => figureList.reduce((figureSum, oneFigure) => figureSum + (oneFigure ?? 0), 0);
 
@@ -239,6 +245,11 @@ const testCases = {
 		}
 	},
 
+	"a short name in the legend stands in one line"() {
+		const nameNodes = [...drawChart({ ...AMOUNT, ...manyDays(1), sources: ["Web", "App", "Shop desk"].map((sourceName) => ({ id: sourceName, name: sourceName, values: [5] })) }).querySelectorAll("chart-legend button > span")];
+		assertEqual(nameNodes.map((nameNode) => nameNode.getClientRects().length === 1 && nameNode.offsetHeight < 2 * parseFloat(getComputedStyle(nameNode).fontSize)), [true, true, true], "each name");
+	},
+
 	"a long name breaks in the legend, and its figure does not"() {
 		testStage.style.width = "300px";
 		try {
@@ -275,7 +286,7 @@ const testCases = {
 
 	"a chart names nine sources at most, as there are nine colours"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...THREE_HOURS, maxNamed: 20, sources: manySources(30) });
-		assertEqual([...drawnNode.querySelectorAll("chart-legend li > i")].map(({ dataset }) => dataset.series), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "other"], "the colours");
+		assertEqual([...drawnNode.querySelectorAll("chart-legend li i")].map(({ dataset }) => dataset.series), ["1", "2", "3", "4", "5", "6", "7", "8", "9", "other"], "the colours");
 	},
 
 	"whole days are written as days"() {
@@ -329,6 +340,7 @@ const testCases = {
 	},
 
 	"what is below zero lies on the other side of zero"() {
+		assertEqual(stylesOf(drawChart({ ...AMOUNT, categories: [{ id: "one" }, { id: "two" }], sources: [{ id: "change", values: [-.5, -.25] }] }), "chart-track > i", "inset-inline-start", "inline-size"), ["0% 100%", "50% 50%"], "with nothing above zero");
 		assertEqual(stylesOf(drawChart({ ...AMOUNT, categories: [{ id: "up" }, { id: "down" }], sources: [{ id: "change", values: [30, -10] }] }), "chart-track > i", "inset-inline-start", "inline-size"), ["25% 75%", "0% 25%"], "the bars");
 	},
 
@@ -364,6 +376,116 @@ const testCases = {
 		assertEqual([{ ...RATIO, ...manyDays(2), sources: [{ id: "one", values: [1, 2] }] }, { ...AMOUNT, ...manyDays(2), sources: [{ id: "one", values: [1, -2] }] }, { ...AMOUNT, ...manyDays(2), sources: [{ id: "one", values: [0, 0] }] }, { ...RATIO, ...WEEK_DAYS, sources: [{ id: "one", values: [1, 2, 3, 4, 5, 6, 7] }] }]
 			.map((chartData) => drawChart({ ...chartData, drawAs: "pie" })).map((drawnNode) => [drawnNode.querySelectorAll("chart-pie path").length, drawnNode.querySelector("chart-plot, chart-rows").localName].join(" ")), ["0 chart-plot", "0 chart-plot", "0 chart-plot", "0 chart-rows"], "a ratio, a figure below zero, nothing at all");
 		assertEqual(["lines", "columns"].map((drawAs, askIndex) => /drawAs/.test(textsOf(drawChart({ ...AMOUNT, ...askIndex === 0 ? WEEK_DAYS : manyDays(7), drawAs, sources: [{ id: "one", values: [1, 2, 3, 4, 5, 6, 7] }] }), "[role=alert]")[0])), [true, true], "lines are for time, columns for categories");
+	},
+
+	"with more than nine sources of a ratio every bar still has its own figure"() {
+		const drawnNode = drawChart({ ...RATIO, categories: [{ id: "north" }], sources: manySources(12).map(({ id }, sourceIndex) => ({ id, values: [sourceIndex + 1] })) });
+		assertEqual([textsOf(drawnNode, "chart-rows td:last-child > span"), stylesOf(drawnNode, "chart-track > i", "inline-size").map((barSize) => Math.round(parseFloat(barSize) * .12))], [["12", "11", "10", "9", "8", "7", "6", "5", "4", "–"], [12, 11, 10, 9, 8, 7, 6, 5, 4]], "nine and the rest");
+	},
+
+	"the moment that is pointed at has its figures on top and in the legend"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(3), sources: [{ id: "hall", values: [3, 4, 2] }, { id: "yard", values: [1, null, 0] }] }), plotNode = drawnNode.querySelector("chart-plot");
+		const shownNow = () => [...textsOf(drawnNode, "chart-head > *"), ...textsOf(drawnNode, "chart-legend b"), [...drawnNode.querySelectorAll("chart-bucket")].findIndex((bucketNode) => bucketNode.matches(".pointed"))], [, secondDay, thirdDay] = textsOf(drawnNode, "bars-table tbody th"), restingView = shownNow();
+		assertEqual([restingView, plotNode.tabIndex, plotNode.getAttribute("role"), plotNode.getAttribute("aria-label"), drawnNode.querySelector("chart-head").getAttribute("role")], [["May 1 – 3, 2026", "10", "9", "1", -1], 0, "group", "Visits", "status"], "at rest");
+		pointAt(plotNode, 1, 3);
+		assertEqual(shownNow(), [secondDay, "4", "4", "–", 1], "by the mouse");
+		plotNode.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+		assertEqual(shownNow(), restingView, "it goes");
+		pressKey(plotNode, "ArrowRight");
+		pressKey(plotNode, "End");
+		pressKey(plotNode, "ArrowRight");
+		assertEqual(shownNow(), [thirdDay, "2", "2", "0", 2], "by keys, and it stops at the last");
+		pressKey(plotNode, "Escape");
+		assertEqual(shownNow(), restingView, "a key ends it");
+		const backKey = new KeyboardEvent("keydown", { key: "ArrowLeft", altKey: true, bubbles: true, cancelable: true });
+		plotNode.dispatchEvent(backKey);
+		assertEqual([shownNow(), backKey.defaultPrevented], [restingView, false], "a key with a modifier is of the browser");
+		pressKey(plotNode, "Home");
+		plotNode.dispatchEvent(new FocusEvent("blur"));
+		assertEqual(shownNow(), restingView, "and so does leaving");
+	},
+
+	"what a finger points at stays until the next touch elsewhere, and a scroll ends it"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [3, 4] }] }), plotNode = drawnNode.querySelector("chart-plot"), sumNow = () => textsOf(drawnNode, "chart-head > b")[0];
+		pointAt(plotNode, 1, 2, "pointerdown", "touch");
+		plotNode.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "touch" }));
+		assertEqual(sumNow(), "4", "the finger is gone");
+		testStage.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+		assertEqual(sumNow(), "7", "a touch elsewhere");
+		pointAt(plotNode, 0, 2, "pointerdown", "touch");
+		plotNode.dispatchEvent(new PointerEvent("pointercancel", { pointerType: "touch" }));
+		assertEqual(sumNow(), "7", "a scroll");
+	},
+
+	"on lines a cursor stands at the moment, with a dot for each known figure"() {
+		const drawnNode = drawChart({ ...RATIO, ...manyDays(2), sources: [{ id: "one", values: [0, 5] }, { id: "two", values: [4, null] }] }), plotNode = drawnNode.querySelector("chart-plot");
+		pressKey(plotNode, "End");
+		assertEqual([stylesOf(drawnNode, "chart-cursor", "inset-inline-start"), stylesOf(drawnNode, "chart-cursor > i", "inset-block-end")], [["75%"], ["100%"]], "the last day");
+		pressKey(plotNode, "ArrowLeft");
+		assertEqual([stylesOf(drawnNode, "chart-cursor", "inset-inline-start"), stylesOf(drawnNode, "chart-cursor > i", "inset-block-end")], [["25%"], ["0%", "80%"]], "the day before");
+		pressKey(plotNode, "Escape");
+		assertEqual(drawnNode.querySelectorAll("chart-cursor").length, 0, "nothing pointed at");
+		const oneNode = drawChart({ ...RATIO, ...manyDays(2), sources: [{ id: "one", values: [1, 5] }] });
+		pressKey(oneNode.querySelector("chart-plot"), "End");
+		assertEqual(textsOf(oneNode, "chart-head > b"), ["5"], "one source has its figure on top");
+	},
+
+	"a row that is pointed at has its parts in the legend"() {
+		const drawnNode = drawChart({ ...AMOUNT, categories: [{ id: "nz", name: "New Zealand" }, { id: "lv", name: "Latvia" }], sources: [{ id: "web", values: [1, 6] }, { id: "app", values: [2, 2] }] }), rowsNode = drawnNode.querySelector("chart-rows");
+		drawnNode.querySelectorAll("chart-track")[1].dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+		assertEqual([textsOf(drawnNode, "chart-head > *"), textsOf(drawnNode, "chart-legend b"), rowsNode.querySelector(".pointed").rowIndex], [["Latvia", "8"], ["6", "2"], 1], "by the mouse");
+		pressKey(rowsNode, "ArrowUp");
+		assertEqual(textsOf(drawnNode, "chart-legend b"), ["1", "2"], "by a key");
+	},
+
+	"a source is hidden and shown in the legend, and the others keep their colours"() {
+		const drawnNode = drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hide-hall", name: "Hall", values: [70, 20] }, { id: "hide-yard", name: "Yard", values: [3, 4] }] }), [hallButton, yardButton] = drawnNode.querySelectorAll("chart-legend button");
+		const shownNow = () => [textsOf(drawnNode, "chart-head > b")[0], textsOf(drawnNode, "chart-scale > *")[0], new Set([...drawnNode.querySelectorAll("chart-bucket > i")].map(({ dataset }) => dataset.series)).size, [hallButton, yardButton].map((partButton) => partButton.getAttribute("aria-pressed")).join(" ")];
+		const yardColour = yardButton.querySelector("i").dataset.series;
+		hallButton.focus();
+		hallButton.click();
+		assertEqual([shownNow(), drawnNode.querySelector("chart-bucket > i").dataset.series === yardColour, document.activeElement === hallButton], [["7", "4", 1, "false true"], true, true], "one is hidden, and the scale fits the other");
+		assertEqual(textsOf(drawnNode, "bars-table tbody tr:first-child td"), ["70", "3", "73"], "the table keeps all");
+		pressKey(drawnNode.querySelector("chart-plot"), "End");
+		assertEqual(textsOf(drawnNode, "chart-head > b"), ["4"], "the sum of the shown at one moment");
+		pressKey(drawnNode.querySelector("chart-plot"), "Escape");
+		yardButton.click();
+		assertEqual(shownNow(), ["97", "80", 2, "true true"], "hiding the last one shows all");
+	},
+
+	"a chart of lines draws no picture out of nothing when the shown source knows nothing"() {
+		const drawnNode = drawChart({ ...RATIO, ...manyDays(2), sources: [{ id: "known", values: [1, 2] }, { id: "silent", values: [null, null] }] });
+		drawnNode.querySelector("chart-legend button").click();
+		assertEqual([drawnNode.querySelectorAll("path").length, textsOf(drawnNode, "chart-scale > *")], [0, ["1", "0"]], "the plot");
+	},
+
+	"a part of a pie is hidden too, and the others make the whole"() {
+		const drawnNode = drawChart({ ...AMOUNT, drawAs: "pie", categories: [{ id: "nz", name: "New Zealand" }, { id: "lv", name: "Latvia" }, { id: "de", name: "Germany" }], sources: [{ id: "web", values: [50, 30, 20] }] });
+		drawnNode.querySelector("chart-legend button").click();
+		assertEqual([textsOf(drawnNode, "chart-head > b"), pathsOf(drawnNode).length, textsOf(drawnNode, "chart-legend small")], [["50"], 2, ["–", "60%", "40%"]], "the rest of the pie");
+	},
+
+	"a line of the legend and a part of a pie point at each other"() {
+		const drawnNode = drawChart({ ...AMOUNT, drawAs: "pie", categories: [{ id: "nz", name: "New Zealand" }, { id: "lv", name: "Latvia" }], sources: [{ id: "web", values: [5, 3] }] }), asideNow = () => ["path", "chart-legend button"].map((cssSelector) => [...drawnNode.querySelectorAll(cssSelector)].map((partNode) => partNode.matches(".aside")));
+		const [firstButton] = drawnNode.querySelectorAll("chart-legend button"), [, secondSlice] = drawnNode.querySelectorAll("path");
+		firstButton.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+		assertEqual(asideNow(), [[false, true], [false, true]], "from the legend");
+		firstButton.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+		assertEqual(asideNow(), [[false, false], [false, false]], "it goes");
+		secondSlice.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+		assertEqual(asideNow(), [[true, false], [true, false]], "from the pie");
+	},
+
+	"nothing jumps while a person points"() {
+		testStage.style.width = "360px";
+		try {
+			const drawnNode = drawChart({ ...AMOUNT, ...manyDays(9), sources: [{ id: "one", name: "Reading rooms", values: Array(9).fill(123456) }, { id: "two", name: "Workshops", values: Array(9).fill(1) }] }), plotNode = drawnNode.querySelector("chart-plot");
+			const placesNow = () => [plotNode, ...drawnNode.querySelectorAll("chart-legend li")].map((partNode) => partNode.getBoundingClientRect()).map(({ left: leftEdge, top: topEdge }) => [leftEdge, topEdge].map(Math.round).join(" ")), restingPlaces = placesNow();
+			pressKey(plotNode, "Home");
+			assertEqual(placesNow(), restingPlaces, "the plot and the legend");
+		} finally {
+			testStage.style.width = "";
+		}
 	},
 
 	"wrong data says so in the place of the chart, no data says that, and a name is never markup"() {

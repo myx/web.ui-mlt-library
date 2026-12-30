@@ -359,7 +359,7 @@
 		margin-block: .6em;
 	}
 
-	chart-pie > svg {
+	chart-disc {
 		flex: none;
 		inline-size: 12em;
 		max-inline-size: 100%;
@@ -385,13 +385,13 @@
 		justify-content: start;
 	}
 
-	view-block chart-pie li {
+	view-block chart-pie :is(li, li > button) {
 		display: grid;
 		grid-template-columns: subgrid;
 		grid-column: 1 / -1;
 	}
 
-	chart-pie li > :is(b, small) {
+	chart-pie button > :is(b, small) {
 		text-align: end;
 	}
 
@@ -437,7 +437,8 @@
 		gap: 0 1em;
 		align-items: baseline;
 		justify-content: space-between;
-		margin-block-end: .8em;
+		min-block-size: 2em;
+		margin-block-end: .4em;
 	}
 
 	chart-head > b {
@@ -529,6 +530,40 @@
 		opacity: .5;
 	}
 
+	:is(chart-plot, chart-rows):focus-visible {
+		outline-offset: 4px;
+	}
+
+	/* a finger moves along the time, and still scrolls the page */
+	chart-plot {
+		touch-action: pan-y;
+	}
+
+	chart-plot:has(> .pointed) > chart-bucket:not(.pointed, .unknown),
+	chart-rows:has(.pointed) tr:not(.pointed) > * {
+		opacity: .45;
+	}
+
+	chart-cursor {
+		position: absolute;
+		inset-block: 0;
+		inline-size: 0;
+		border-inline-start: 1px solid;
+		pointer-events: none;
+	}
+
+	/* a dot with a ring, so that it stands apart from its line */
+	chart-cursor > i {
+		position: absolute;
+		inset-inline-start: 0;
+		box-sizing: content-box;
+		inline-size: 8px;
+		block-size: 8px;
+		border: 2px solid;
+		border-radius: 50%;
+		translate: calc(-50% - .5px) 50%;
+	}
+
 	chart-plot > svg {
 		inline-size: 100%;
 		block-size: 100%;
@@ -547,7 +582,7 @@
 		stroke-width: 2px;
 	}
 
-	chart-plot.lines > svg > .unfinished {
+	chart-plot.lines > svg > .unfinished:not(.aside) {
 		stroke-dasharray: 2 5;
 		opacity: 1;
 	}
@@ -580,19 +615,49 @@
 
 	chart-legend li {
 		display: flex;
-		gap: .4em;
-		align-items: center;
 		min-inline-size: 0;
 	}
 
-	chart-legend li > i {
+	/* pressed, it hides and shows its part. The words begin at the edge, and the place to press is wider */
+	chart-legend button {
+		display: flex;
+		gap: .4em;
+		align-items: center;
+		min-inline-size: 0;
+		padding: .15em .4em;
+		margin-inline: -.4em;
+		text-align: start;
+		border-radius: .3em;
+		cursor: pointer;
+	}
+
+	@media (pointer: coarse) {
+		chart-legend button {
+			padding-block: .5em;
+		}
+	}
+
+	chart-legend [aria-pressed=false] > :is(i, b, small) {
+		opacity: .4;
+	}
+
+	chart-legend [aria-pressed=false] > span {
+		text-decoration: line-through;
+		opacity: .7;
+	}
+
+	view-block .aside {
+		opacity: .3;
+	}
+
+	chart-legend button > i {
 		flex: none;
 		inline-size: .8em;
 		block-size: .8em;
 		border-radius: 2px;
 	}
 
-	chart-legend li > span {
+	chart-legend button > span {
 		overflow-wrap: anywhere;
 	}
 

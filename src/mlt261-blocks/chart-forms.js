@@ -48,8 +48,8 @@ function pathText(placeList, isArea) {
 	return partTexts.join("");
 }
 
-const standingBars = (drawnChart) => drawnChart.bucketRows.map(({ figures }, bucketIndex) => el("chart-bucket", {
-	class: figures.every((oneFigure) => oneFigure === null) ? "unknown" : drawnChart.isLastUnfinished && bucketIndex === drawnChart.bucketRows.length - 1 && "unfinished"
+const standingBars = (drawnChart) => drawnChart.shownBuckets.map(({ figures }, bucketIndex) => el("chart-bucket", {
+	class: figures.every((oneFigure) => oneFigure === null) ? "unknown" : drawnChart.isLastUnfinished && bucketIndex === drawnChart.shownBuckets.length - 1 && "unfinished"
 }, ...partNodes(drawnChart, bucketIndex, "inset-block-end", "block-size")));
 
 const drawnPaths = ({ extentRows, seriesKeys, scalePlace, isLastUnfinished, formName }) => svgNode("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none" }, ...extentRows.flatMap((sourceExtents, sourceIndex) => {
@@ -61,26 +61,26 @@ const drawnPaths = ({ extentRows, seriesKeys, scalePlace, isLastUnfinished, form
 
 /** One row a category: its name, its bar, and its figure, so the chart is its own table. What is not added has a bar for each source. */
 const lyingBars = (drawnChart) => {
-	const { chartLabel, bucketRows, extentRows, isStacked, rowName, figureNode } = drawnChart;
+	const { chartLabel, shownBuckets, extentRows, isStacked, rowName, figureNode } = drawnChart;
 	// laid out as a grid, a table keeps its meaning by its roles
-	return el("chart-rows", null, el("table", { role: "table", "aria-label": chartLabel }, el("tbody", { role: "rowgroup" }, ...bucketRows.map((bucketRow, bucketIndex) => {
+	return el("table", { role: "table", "aria-label": chartLabel }, el("tbody", { role: "rowgroup" }, ...shownBuckets.map((bucketRow, bucketIndex) => {
 		const barParts = isStacked ? [partNodes(drawnChart, bucketIndex, "inset-inline-start", "inline-size")]
 			: extentRows.map((sourceExtents, sourceIndex) => partNodes({ ...drawnChart, extentRows: [sourceExtents], seriesKeys: [drawnChart.seriesKeys[sourceIndex]] }, bucketIndex, "inset-inline-start", "inline-size"));
 		return el("tr", { role: "row" }, el("th", { role: "rowheader", scope: "row" }, rowName(bucketRow)),
 			el("td", { role: "cell" }, ...barParts.map((trackParts) => el("chart-track", null, ...trackParts))),
 			el("td", { role: "cell" }, ...(isStacked ? [bucketRow.rowTotal ?? (bucketRow.figures.length === 1 ? bucketRow.figures[0] : null)] : bucketRow.figures).map((shownFigure) => el("span", null, shownFigure === null ? "–" : figureNode(shownFigure)))));
-	}))));
+	})));
 };
 
 /** The first part begins at the top, and the parts go round as a clock does. */
-const pieSlices = ({ chartLabel, partRows, partKeys, grandTotal }) => {
+const pieSlices = ({ chartLabel, partRows, partKeys, shownTotal }) => {
 	let figureSum = 0;
-	const edgePoint = () => [Math.sin, (partAngle) => -Math.cos(partAngle)].map((sideOf) => roundPlace(50 + 50 * sideOf(figureSum / grandTotal * 2 * Math.PI))).join(" ");
+	const edgePoint = () => [Math.sin, (partAngle) => -Math.cos(partAngle)].map((sideOf) => roundPlace(50 + 50 * sideOf(figureSum / shownTotal * 2 * Math.PI))).join(" ");
 	return svgNode("svg", { viewBox: "0 0 100 100", role: "img", "aria-label": chartLabel }, ...partRows.map(({ rowTotal }, partIndex) => {
 		const startPoint = edgePoint();
 		figureSum += rowTotal ?? 0;
 		// an arc that ends where it began is none, so a whole circle is made of two
-		return rowTotal > 0 && svgNode("path", { "data-series": partKeys[partIndex], d: rowTotal === grandTotal ? "M50 0A50 50 0 1 1 50 100A50 50 0 1 1 50 0Z" : `M50 50L${startPoint}A50 50 0 ${rowTotal > grandTotal / 2 ? 1 : 0} 1 ${edgePoint()}Z` });
+		return rowTotal > 0 && svgNode("path", { "data-series": partKeys[partIndex], d: rowTotal === shownTotal ? "M50 0A50 50 0 1 1 50 100A50 50 0 1 1 50 0Z" : `M50 50L${startPoint}A50 50 0 ${rowTotal > shownTotal / 2 ? 1 : 0} 1 ${edgePoint()}Z` });
 	}).filter(Boolean));
 };
 

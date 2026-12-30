@@ -57,6 +57,27 @@ blockNode({
 - The same figures stand in a table, folded under "As a table". A chart of lying bars that shows each of its figures has none, as it is a table itself.
 - Data that does not fit shows its error in the place of the chart, and the blocks around it stay.
 
+## Point at a moment
+
+A person points at one bucket, and the top of the chart and the legend say its figures instead of the totals.
+
+| With | How |
+|---|---|
+| A mouse | Over the plot, anywhere above or below the marks |
+| A finger | A touch or a move along the plot. The figures stay when the finger goes, until it touches something else. A scroll of the page ends it |
+| Keys | The plot takes the focus. The left and right arrows go along it, or up and down for lying bars. Home and End go to the ends, and Escape stops |
+
+- Bars that are not pointed at step back. On lines and areas a cursor stands at the moment, with a dot for each known figure.
+- Lying bars that are not stacked say all their figures already, so they have no pointing.
+- A person who points at a part of a pie sees its line in the legend, and the other way round.
+
+## Hide a source
+
+- Each line of the legend is a button that hides its source, or its category in a pie by category, and shows it again.
+- The chart is then drawn from the others alone, with its own scale, sums and percents. The table keeps all of them.
+- The colours and the members of the rest stay as they are.
+- Hiding the last one brings all of them back.
+
 ## Two types
 
 A bucket is one place on the axis, and the buckets decide the type. A chart has exactly one of the two fields, and both or none is an error.

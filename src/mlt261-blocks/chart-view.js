@@ -1,8 +1,8 @@
 // A chart drawn from the one shape of data: its scale, its marks of time, its legend and its table around a form. See docs/charts.md.
 
-import { el } from "../mlt261/markup.js";
+import { el, replaceChildren } from "../mlt261/markup.js";
 import { momentDate, pageLanguage, valueNode } from "../mlt261/values.js";
-import { chartFigures } from "./chart-figures.js";
+import { addFigures, chartFigures } from "./chart-figures.js";
 import { CHART_FORMS, roundPlace } from "./chart-forms.js";
 
 /** So many colours stand apart. A source past them joins the rest. */
@@ -101,56 +101,156 @@ function drawnNodes(blockData) {
 		...blockData, maxNamed: Math.min(blockData.maxNamed ?? MOST_COLOURS, MOST_COLOURS),
 		...isPieAsked && pieBy === "category" && blockData.categories?.length > MOST_COLOURS && { categoryOrder: "greatestFirst" }
 	});
-	const measureField = { kind: "number", ...givenMeasure }, isAdded = measureField.addsUp !== "never", knownFigures = sourceRows.flatMap(({ figures }) => figures).filter((oneFigure) => oneFigure !== null);
+	const measureField = { kind: "number", ...givenMeasure }, isAdded = measureField.addsUp !== "never", isLatest = isTrend && measureField.addsUp !== "always", knownFigures = sourceRows.flatMap(({ figures }) => figures).filter((oneFigure) => oneFigure !== null);
 	if (knownFigures.length === 0) {
 		return el("bars-none");
 	}
 	const hasNegative = knownFigures.some((oneFigure) => oneFigure < 0), isPie = isPieAsked && isAdded && !hasNegative && grandTotal > 0, shownForm = isPieAsked ? usualForm : drawAs;
 	const formName = isPie ? "pie" : !isTrend ? shownForm === "columns" && (isAdded || sourceRows.length === 1) ? "standing" : "lying" : !isAdded ? "lines" : shownForm === "bars" || (shownForm === "areas" && hasNegative) ? "standing" : shownForm;
-	const isStacked = formName !== "lines" && (isAdded || sourceRows.length === 1), isPart = isAdded && !hasNegative && blockData.isPartOfWhole === true;
+	const isLying = formName === "lying", isStacked = formName !== "lines" && (isAdded || sourceRows.length === 1), isPart = isAdded && !hasNegative && blockData.isPartOfWhole === true;
+	// lying bars say each of their figures themselves, unless they are stacked
+	const canPoint = !isPie && (!isLying || (isStacked && sourceRows.length > 1));
 	const figureNode = (shownFigure, figureField = measureField) => valueNode(measureField.kind === "money" ? { amount: shownFigure, currency: measureField.currency } : shownFigure, figureField);
 	const isDateOnly = isTrend && ["day", "week", "month"].includes(stretchLength), startDates = isTrend ? momentList.map(momentDate) : [];
-	const upSums = bucketRows.map(() => 0), downSums = bucketRows.map(() => 0);
-	/** Where each figure begins and ends on the scale. A stack grows away from zero both ways. */
-	const extentRows = sourceRows.map(({ figures }) => figures.map((oneFigure, bucketIndex) => {
-		const shownFigure = oneFigure === null || !isPart ? oneFigure : bucketRows[bucketIndex].rowTotal > 0 ? oneFigure / bucketRows[bucketIndex].rowTotal * 100 : null;
-		if (shownFigure === null || !isStacked) {
-			return shownFigure === null ? null : [formName === "lines" ? shownFigure : 0, shownFigure];
-		}
-		const sideSums = shownFigure < 0 ? downSums : upSums, stackStart = sideSums[bucketIndex];
-		sideSums[bucketIndex] += shownFigure;
-		return [stackStart, sideSums[bucketIndex]];
-	}));
-	const scaleField = isPart ? { kind: "percent" } : measureField, leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0;
-	// not by spreading, as a long time has more figures than a call takes
-	const [leastFigure, greatestFigure] = extentRows.flat(2).reduce(([leastSoFar, greatestSoFar], oneFigure) => oneFigure === null ? [leastSoFar, greatestSoFar] : [Math.min(leastSoFar, oneFigure), Math.max(greatestSoFar, oneFigure)], formName === "lines" ? [Infinity, -Infinity] : [0, isPart ? 100 : 0]);
-	// a lying bar says its figure beside it, so it has no steps and takes the whole width
-	const scaleList = formName === "lying" ? [leastFigure, greatestFigure || 1] : isPart && isStacked ? [0, 25, 50, 75, 100] : scaleSteps(leastFigure, greatestFigure, isPart ? 0 : leastStep, scaleField.kind === "period");
-	const scalePlace = (scaleFigure) => (scaleFigure - scaleList[0]) / (scaleList.at(-1) - scaleList[0]) * 100;
-	const seriesKeys = rowColours(sourceRows), isByCategory = isPie && pieBy === "category", partRows = isByCategory ? bucketRows : sourceRows, partKeys = isByCategory ? rowColours(bucketRows) : seriesKeys;
-	const formNode = CHART_FORMS[formName]({ chartLabel, formName, bucketRows, extentRows, seriesKeys, scalePlace, isLastUnfinished, isStacked, rowName, figureNode, partRows, partKeys, grandTotal });
-	const legendNode = (isPie || sourceRows.length > 1) && el("chart-legend", null, el("ul", null, ...partRows.map((partRow, partIndex) => {
-		const legendFigure = isTrend && measureField.addsUp !== "always" ? partRow.figures.at(-1) : partRow.rowTotal;
-		return el("li", null, el("i", { "data-series": partKeys[partIndex] }), rowName(partRow), (isTrend || isAdded) && el("b", null, legendFigure === null ? "–" : figureNode(legendFigure)),
-			isPie && el("small", null, valueNode(Math.round((legendFigure ?? 0) / grandTotal * 1000) / 10, { kind: "percent" })));
-	})));
-	const isMoney = scaleField.kind === "money" && scaleField.currency;
+	const bucketName = (bucketRow) => !isTrend ? rowName(bucketRow) : stretchLength === "month" ? valueNode(bucketRow.rowId.slice(0, 7), { kind: "month" }) : valueNode(bucketRow.rowId, { kind: isDateOnly ? "day" : "moment" });
+	const scaleField = isPart ? { kind: "percent" } : measureField, leastStep = measureField.digits !== undefined ? 10 ** -measureField.digits : knownFigures.every(Number.isInteger) ? 1 : 0, isMoney = scaleField.kind === "money" && scaleField.currency;
 	const stepNode = (scaleFigure) => isMoney || scaleField.kind === "number" ? el("span", null, scaleFigure.toLocaleString(pageLanguage(), { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 2, ...isMoney && { style: "currency", currency: isMoney } })) : el("span", null, isPart ? valueNode(scaleFigure, scaleField) : figureNode(scaleFigure, { ...measureField, unit: undefined }));
-	const markStep = Math.ceil(bucketRows.length / MOST_MARKS);
+	const seriesKeys = rowColours(sourceRows), isByCategory = isPie && pieBy === "category", partRows = isByCategory ? bucketRows : sourceRows, partKeys = isByCategory ? rowColours(bucketRows) : seriesKeys;
+	const hiddenKeys = new Set();
+	let drawnChart, pointedIndex = -1;
+
+	/** Puts all but one part aside, or none with null. */
+	const showPart = (partKey) => {
+		const isAside = (seriesKey) => partKey !== null && !hiddenKeys.has(partKey) && seriesKey !== partKey;
+		for (const markNode of placeNode.querySelectorAll("[data-series]")) {
+			markNode.classList.toggle("aside", isAside(markNode.dataset.series));
+		}
+		legendButtons.forEach((partButton, partIndex) => partButton.classList.toggle("aside", isAside(partKeys[partIndex])));
+	};
+
+	/** The figures of one bucket on top and in the legend, or of all with -1. */
+	const showBucket = (bucketIndex) => {
+		const { shownBuckets, extentRows, shownTotal, scalePlace } = drawnChart, shownBucket = shownBuckets[bucketIndex];
+		if ((bucketIndex === -1) !== (pointedIndex === -1)) {
+			// shorter words and figures must not move what stands below and beside them
+			const heldSizes = [[headNode, "min-block-size", "height"], ...legendButtons.map((partButton) => [partButton.querySelector("b"), "min-inline-size", "width"])].map(([heldNode, styleName, boxSide]) => [heldNode, styleName, shownBucket ? `${heldNode.getBoundingClientRect()[boxSide]}px` : ""]);
+			heldSizes.forEach(([heldNode, styleName, heldSize]) => heldNode.style.setProperty(styleName, heldSize));
+		}
+		if (formName === "lines" || formName === "areas") {
+			placeNode.querySelector("chart-cursor")?.remove();
+			shownBucket && placeNode.append(el("chart-cursor", { style: { "inset-inline-start": `${roundPlace((bucketIndex + .5) / shownBuckets.length * 100)}%` } }, ...extentRows.map((sourceExtents, sourceIndex) => sourceExtents[bucketIndex]
+				&& el("i", { "data-series": drawnChart.seriesKeys[sourceIndex], style: { "inset-block-end": `${roundPlace(scalePlace(sourceExtents[bucketIndex][1]))}%` } }))));
+		} else if (canPoint) {
+			const bucketNodes = isLying ? placeNode.querySelector("tbody").children : placeNode.children;
+			bucketNodes[pointedIndex]?.classList.remove("pointed");
+			bucketNodes[bucketIndex]?.classList.add("pointed");
+		}
+		pointedIndex = bucketIndex;
+		const isOneFigure = shownBucket?.figures.length === 1, headFigure = shownBucket ? shownBucket.rowTotal ?? (isOneFigure ? shownBucket.figures[0] : null) : shownTotal;
+		headNode && replaceChildren(headNode, shownBucket ? el("span", null, bucketName(shownBucket)) : isTrend && el("span", null, spanText(startDates, isDateOnly, stretchLength)),
+			(headFigure !== null || isOneFigure || (shownBucket && isAdded)) && el("b", null, headFigure === null ? "–" : figureNode(headFigure)));
+		legendButtons.forEach((partButton, partIndex) => {
+			const { figures, rowTotal } = partRows[partIndex], legendFigure = shownBucket ? figures[bucketIndex] : isLatest ? figures.at(-1) : rowTotal, sumNode = partButton.querySelector("b");
+			sumNode && replaceChildren(sumNode, legendFigure === null ? "–" : figureNode(legendFigure));
+			isPie && replaceChildren(partButton.lastElementChild, hiddenKeys.has(partKeys[partIndex]) ? "–" : valueNode(shownTotal > 0 ? Math.round((legendFigure ?? 0) / shownTotal * 1000) / 10 : 0, { kind: "percent" }));
+		});
+	};
+
+	/** Draws what is not hidden, on a scale of its own. */
+	const showParts = () => {
+		const isShown = (partRow, partIndex) => !hiddenKeys.has(partKeys[partIndex]), shownSources = isByCategory ? sourceRows : sourceRows.filter(isShown);
+		const namedBuckets = bucketRows.map((bucketRow, bucketIndex) => {
+			const figures = shownSources.map((sourceRow) => sourceRow.figures[bucketIndex]);
+			return { ...bucketRow, figures, rowTotal: isAdded ? addFigures(figures) : hiddenKeys.size === 0 ? bucketRow.rowTotal : null };
+		});
+		const shownBuckets = isByCategory ? namedBuckets.filter(isShown) : namedBuckets, upSums = bucketRows.map(() => 0), downSums = bucketRows.map(() => 0);
+		/** Where each figure begins and ends on the scale. A stack grows away from zero both ways. */
+		const extentRows = shownSources.map(({ figures }) => figures.map((oneFigure, bucketIndex) => {
+			const { rowTotal: bucketTotal } = namedBuckets[bucketIndex], shownFigure = oneFigure === null || !isPart ? oneFigure : bucketTotal > 0 ? oneFigure / bucketTotal * 100 : null;
+			if (shownFigure === null || !isStacked) {
+				return shownFigure === null ? null : [formName === "lines" ? shownFigure : 0, shownFigure];
+			}
+			const sideSums = shownFigure < 0 ? downSums : upSums, stackStart = sideSums[bucketIndex];
+			sideSums[bucketIndex] += shownFigure;
+			return [stackStart, sideSums[bucketIndex]];
+		}));
+		// not by spreading, as a long time has more figures than a call takes
+		const [leastFigure, greatestFigure] = extentRows.flat(2).reduce(([leastSoFar, greatestSoFar], oneFigure) => oneFigure === null ? [leastSoFar, greatestSoFar] : [Math.min(leastSoFar ?? oneFigure, oneFigure), Math.max(greatestSoFar ?? oneFigure, oneFigure)], formName === "lines" ? [null, null] : [0, isPart ? 100 : 0]);
+		// a lying bar says its figure beside it, so it has no steps and takes the whole width
+		const scaleList = isLying ? [leastFigure, greatestFigure === leastFigure ? 1 : greatestFigure] : isPart && isStacked ? [0, 25, 50, 75, 100] : scaleSteps(leastFigure ?? 0, greatestFigure ?? 0, isPart ? 0 : leastStep, scaleField.kind === "period");
+		const scalePlace = (scaleFigure) => (scaleFigure - scaleList[0]) / (scaleList.at(-1) - scaleList[0]) * 100;
+		drawnChart = {
+			shownBuckets, extentRows, scalePlace, seriesKeys: isByCategory ? seriesKeys : seriesKeys.filter((seriesKey) => !hiddenKeys.has(seriesKey)),
+			shownTotal: !isAdded ? null : isLatest ? shownBuckets.at(-1).rowTotal : addFigures(shownBuckets.map(({ rowTotal }) => rowTotal))
+		};
+		replaceChildren(scaleNode, ...scaleList.map(stepNode).reverse());
+		replaceChildren(linesNode, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } })));
+		replaceChildren(placeNode, CHART_FORMS[formName]({ ...drawnChart, chartLabel, formName, isLastUnfinished, isStacked, rowName, figureNode, partRows: partRows.filter(isShown), partKeys: partKeys.filter((partKey) => !hiddenKeys.has(partKey)) }));
+		showPart(null);
+		showBucket(pointedIndex);
+	};
+
+	const stopPointing = () => isPie ? showPart(null) : showBucket(-1);
+	const followPointer = ({ target: pointedNode, clientX: pointerPlace }) => {
+		if (isPie) {
+			showPart(pointedNode.dataset.series ?? null);
+			return;
+		}
+		const { left: placeLeft, width: placeWidth } = placeNode.getBoundingClientRect(), lastIndex = bucketRows.length - 1;
+		// between two rows the last one stays
+		const nextIndex = isLying ? pointedNode.closest("tr")?.rowIndex ?? pointedIndex : Math.max(0, Math.min(lastIndex, Math.floor((pointerPlace - placeLeft) / placeWidth * bucketRows.length)));
+		nextIndex === pointedIndex || showBucket(nextIndex);
+	};
+	const pointerListeners = (isPie || canPoint) && {
+		onPointermove: followPointer, onPointerdown: followPointer, onPointercancel: stopPointing,
+		onPointerleave({ pointerType }) {
+			// a finger hides what it points at, so the figures stay when it goes, until it touches something else
+			pointerType === "touch" ? document.addEventListener("pointerdown", ({ target: touchedNode }) => placeNode.contains(touchedNode) || stopPointing(), { once: true }) : stopPointing();
+		}
+	};
+	const keyListeners = canPoint && {
+		tabindex: "0", role: "group", "aria-label": chartLabel, onBlur: stopPointing,
+		onKeydown(keyEvent) {
+			const lastIndex = bucketRows.length - 1, [backKey, nextKey] = isLying ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+			const nextIndex = { [backKey]: pointedIndex === -1 ? lastIndex : Math.max(0, pointedIndex - 1), [nextKey]: Math.min(lastIndex, pointedIndex + 1), Home: 0, End: lastIndex, Escape: -1 }[keyEvent.key];
+			// with a modifier the key is of the browser, and Escape with nothing pointed at is of the box around
+			if (nextIndex === undefined || nextIndex === -1 && pointedIndex === -1 || keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) {
+				return;
+			}
+			keyEvent.preventDefault();
+			keyEvent.stopPropagation();
+			showBucket(nextIndex);
+		}
+	};
+	const headNode = (isTrend || isAdded || canPoint) && el("chart-head", { role: "status" }), scaleNode = el("chart-scale", { "aria-hidden": "true" }), linesNode = el("chart-lines", { "aria-hidden": "true" });
+	const placeNode = el(isPie ? "chart-disc" : isLying ? "chart-rows" : "chart-plot", { class: formName, ...pointerListeners, ...keyListeners });
+	const legendButtons = isPie || sourceRows.length > 1 ? partRows.map((partRow, partIndex) => {
+		const partKey = partKeys[partIndex], leavePart = () => showPart(null);
+		return el("button", {
+			type: "button", "aria-pressed": "true", onPointerleave: leavePart, onBlur: leavePart,
+			onPointerenter: ({ pointerType }) => pointerType === "touch" || showPart(partKey),
+			onFocus: ({ currentTarget: focusedButton }) => focusedButton.matches(":focus-visible") && showPart(partKey),
+			onClick() {
+				hiddenKeys.delete(partKey) || hiddenKeys.add(partKey);
+				// a chart of nothing says nothing, so with the last one all come back
+				hiddenKeys.size === partKeys.length && hiddenKeys.clear();
+				legendButtons.forEach((partButton, buttonIndex) => partButton.setAttribute("aria-pressed", String(!hiddenKeys.has(partKeys[buttonIndex]))));
+				showParts();
+			}
+		}, el("i", { "data-series": partKey }), rowName(partRow), (isTrend || isAdded) && el("b"), isPie && el("small"));
+	}) : [];
+	const legendNode = legendButtons.length > 0 && el("chart-legend", null, el("ul", null, ...legendButtons.map((partButton) => el("li", null, partButton)))), markStep = Math.ceil(bucketRows.length / MOST_MARKS);
+	showParts();
 	return [
-		(isTrend || grandTotal !== null) && el("chart-head", null, isTrend && el("span", null, spanText(startDates, isDateOnly, stretchLength)), grandTotal !== null && el("b", null, figureNode(grandTotal))),
-		...isPie ? [el("chart-pie", null, formNode, legendNode)] : [
-			formName === "lying" ? formNode : el("chart-frame", null,
-				el("chart-scale", { "aria-hidden": "true" }, ...scaleList.map(stepNode).reverse()),
-				el("chart-lines", { "aria-hidden": "true" }, ...scaleList.map((scaleFigure) => el("i", { class: scaleFigure === 0 && "zero", style: { "inset-block-end": `${roundPlace(scalePlace(scaleFigure))}%` } }))),
-				el("chart-plot", { role: "img", "aria-label": chartLabel, class: formName }, ...[formNode].flat()),
+		headNode,
+		...isPie ? [el("chart-pie", null, placeNode, legendNode)] : [
+			isLying ? placeNode : el("chart-frame", null, scaleNode, linesNode, placeNode,
 				el("chart-marks", { "aria-hidden": "true" }, ...isTrend ? timeMarks(startDates, isDateOnly, stretchLength) : bucketRows.flatMap((bucketRow, bucketIndex) => bucketIndex % markStep === 0 ? [markNode(bucketIndex, bucketRows.length, rowName(bucketRow))] : []))),
 			legendNode
 		],
-		(formName !== "lying" || (isStacked && sourceRows.length > 1)) && el("details", null, el("summary", { class: "as-table" }), el("bars-table", null, el("table", { "aria-label": chartLabel },
+		(!isLying || canPoint) && el("details", null, el("summary", { class: "as-table" }), el("bars-table", null, el("table", { "aria-label": chartLabel },
 			el("thead", null, el("tr", null, el("th"), ...sourceRows.map((sourceRow) => el("th", { scope: "col" }, rowName(sourceRow))), isAdded && sourceRows.length > 1 && el("th", { scope: "col" }, el("span", { class: "series-sum" })))),
-			el("tbody", null, ...bucketRows.map((bucketRow, bucketIndex) => el("tr", null,
-				el("th", { scope: "row" }, !isTrend ? rowName(bucketRow) : stretchLength === "month" ? valueNode(bucketRow.rowId.slice(0, 7), { kind: "month" }) : valueNode(bucketRow.rowId, { kind: isDateOnly ? "day" : "moment" })),
+			el("tbody", null, ...bucketRows.map((bucketRow, bucketIndex) => el("tr", null, el("th", { scope: "row" }, bucketName(bucketRow)),
 				...[...sourceRows.map(({ figures }) => figures[bucketIndex]), ...isAdded && sourceRows.length > 1 ? [bucketRow.rowTotal] : []].map((shownFigure) => el("td", null, shownFigure !== null && figureNode(shownFigure)))))))))
 	];
 }
