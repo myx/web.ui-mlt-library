@@ -364,6 +364,26 @@ const testCases = {
 		}
 	},
 
+	async "in every style nine sources and the rest are told apart from their neighbours, with colour blindness too"() {
+		const mixRows = (rowList, colourVector) => rowList.map((rowNumbers) => rowNumbers.reduce((rowSum, rowNumber, placeIndex) => rowSum + rowNumber * colourVector[placeIndex], 0));
+		// the least distance in OKLab, and what an eye makes of linear red, green and blue: all colours, protanopia, deuteranopia (Machado, Oliveira, Fernandes)
+		const eyeKinds = [
+			["every eye", 15, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]],
+			["protanopia", 8, [[.152286, 1.052583, -.204868], [.114503, .786281, .099216], [-.003882, -.048116, 1.051998]]],
+			["deuteranopia", 8, [[.367322, .860646, -.227968], [.280085, .672501, .047413], [-.01182, .04294, .968881]]]
+		];
+		await eachLook([1, 2, 3, 4, 5, 6, 7, 8, 9, "other"].map((seriesKey) => `<i data-series="${seriesKey}"></i>`).join(""), (lookStage, styleName, lookName) => {
+			const markNodes = [...lookStage.children], markColours = markNodes.map((markNode) => getComputedStyle(markNode).backgroundColor);
+			assertEqual(markNodes.filter((markNode, markIndex) => markColours[markIndex] === "rgba(0, 0, 0, 0)").map((markNode) => markNode.dataset.series), [], `${lookName}, without a colour`);
+			const linearColours = markColours.map((markColour) => colourParts(markColour).map((colourPart) => colourPart / 255).map((lightPart) => lightPart <= .04045 ? lightPart / 12.92 : ((lightPart + .055) / 1.055) ** 2.4));
+			assertEqual(eyeKinds.flatMap(([eyeName, leastDistance, eyeRows]) => {
+				const seenColours = linearColours.map((linearColour) => mixRows([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]],
+					mixRows([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]], mixRows(eyeRows, linearColour).map((lightPart) => Math.min(1, Math.max(0, lightPart)))).map(Math.cbrt)));
+				return seenColours.slice(1).flatMap((seenColour, markIndex) => 100 * Math.hypot(...seenColour.map((labPart, partIndex) => labPart - seenColours[markIndex][partIndex])) < leastDistance ? [`${markNodes[markIndex].dataset.series} and ${markNodes[markIndex + 1].dataset.series}, ${eyeName}`] : []);
+			}), [], `${lookName}, too much alike`);
+		});
+	},
+
 	async "a text is readable on its tone, and on the tone of a head"() {
 		const toneText = await fetchText("../styles/source/tones/colour.css");
 		const tonePairs = [...toneText.matchAll(/--tone-([a-z]+): (#[0-9a-f]+); --tone-\1-ink: (#[0-9a-f]+);/g)];
