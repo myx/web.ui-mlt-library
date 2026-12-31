@@ -30,6 +30,7 @@ const plane = new Plane(document.querySelector("plane"), { templates, contextTem
 - An import names the file with its ending `.js`. A bare name such as `"mlt261"` needs an import map.
 - The server sends `.js` with a JavaScript type. A browser refuses a module that comes as `text/plain`.
 - Do not set `html { font-size }`. The sizes of the library count from it. For larger or smaller text set `--lt-text-size` on the root element, a factor such as `1.2`. What a finger needs stays as large as it is.
+- `--lt-clickable-sz` is the height that a finger needs, or less for a mouse. A `.command` and the buttons in `view-commands` and `form-commands` are at least as high in every style, but for the rows of `desktop` on a wide screen with a mouse. Give it to a button of your own as `min-block-size`.
 
 | Template | Used by |
 |---|---|

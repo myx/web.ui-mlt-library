@@ -719,6 +719,27 @@ const testCases = {
 		assertEqual([/\/ 0?\.\d+\)$|^rgba/.test(getComputedStyle(cardNode).backgroundColor), parseFloat(pictureStyle.inlineSize) > 2 * parseFloat(getComputedStyle(cardNode).fontSize), pictureStyle.opacity !== "1"], Array(3).fill(styleName === "baseline"), `${lookName}: see-through, a large picture, a pale one`);
 	}),
 
+	async "what a finger presses is as high as a finger needs, in every style"() {
+		const lookStage = document.getElementById("testStage"), rootStyle = document.documentElement.style, readFinger = async (sheetPath) => new CSSStyleSheet().replace((await fetchText(sheetPath)).replaceAll("(pointer: coarse)", "all").replaceAll("(pointer: fine)", "not all"));
+		const sharedSheets = await Promise.all(["mlt261/mlt.css", "mlt261-blocks/mlt-blocks.css"].map((sheetPath) => readFinger(`../src/${sheetPath}`)));
+		lookStage.innerHTML = "<div><button class='command'>By room</button></div><form-commands><button type='submit'>Send</button></form-commands><block-items><button>Rename</button></block-items><index-menu><button>All</button></index-menu><picked-bar><button>None</button></picked-bar>";
+		// the sizes on a phone, where the letters are half as high as a finger needs
+		rootStyle.setProperty("--lt-clickable-sz", "30px");
+		rootStyle.setProperty("--lt-readable-sz", "15px");
+		try {
+			for (const [styleName] of styleRows) {
+				document.adoptedStyleSheets = [...sharedSheets, await readFinger(`${libraryPath}/mlt-style-${styleName}.css`)];
+				assertEqual([...lookStage.querySelectorAll("button")].filter((buttonNode) => buttonNode.offsetHeight < 29).map((buttonNode) => `${buttonNode.textContent} ${buttonNode.offsetHeight}`), [], `${styleName}: too low`);
+				assertEqual([...lookStage.querySelectorAll(".command, form-commands > button")].filter((buttonNode) => parseFloat(getComputedStyle(buttonNode).paddingInlineStart) + parseFloat(getComputedStyle(buttonNode).paddingInlineEnd) < .95 * parseFloat(getComputedStyle(buttonNode).fontSize)).map((buttonNode) => buttonNode.textContent), [], `${styleName}: no room beside the words`);
+			}
+		} finally {
+			rootStyle.removeProperty("--lt-clickable-sz");
+			rootStyle.removeProperty("--lt-readable-sz");
+			document.adoptedStyleSheets = [];
+			lookStage.replaceChildren();
+		}
+	},
+
 	"baseline sets letters closer and list heads lighter where the plane is narrow, and draws the name of an item taller, and no other style does": () => eachLook("<plane><screen><index-list><index-header><span>Rooms</span></index-header><button class='tile'><b>Hall</b></button></index-list></screen></plane>", (lookStage, styleName, lookName) => {
 		const readLetters = (planeWidth) => {
 			lookStage.querySelector("plane").style.inlineSize = planeWidth;
