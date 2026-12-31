@@ -3115,7 +3115,7 @@
 
 	/* where the open pane leaves little of the list, the chosen item stands out of it */
 	@container (inline-size < 27.5rem) {
-		plane:has(> context-screen.-lt-open) index-list:has(> .tile[aria-pressed="true"]) > .tile:not([aria-pressed="true"]) {
+		plane:has(> context-screen.-lt-open) index-list:has(.tile[aria-pressed="true"]) .tile:not([aria-pressed="true"]) {
 			opacity: .5;
 		}
 	}

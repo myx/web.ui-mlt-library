@@ -1790,6 +1790,8 @@ const testCases = {
 				return [chosenNode, otherNode].map((tileNode) => getComputedStyle(tileNode).opacity).join();
 			};
 			assertEqual([readShades("300px", false), readShades("300px", true), readShades("60rem", true)].join("|"), "1,1|1,0.5|1,1", "narrow and closed, narrow and open, wide and open");
+			[chosenNode, otherNode].forEach((tileNode) => { const rowNode = el("item-row"); tileNode.replaceWith(rowNode); rowNode.append(tileNode); });
+			assertEqual([readShades("300px", false), readShades("300px", true), readShades("60rem", true)].join("|"), "1,1|1,0.5|1,1", "the same in the rows of an item list");
 			chosenNode.setAttribute("aria-pressed", "false");
 			assertEqual(readShades("300px", true), "1,1", "with none chosen");
 		} finally {
