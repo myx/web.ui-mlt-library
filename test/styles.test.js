@@ -122,6 +122,18 @@ const testCases = {
 		const readNode = lookStage.querySelector("div.tile");
 		assertEqual([getComputedStyle(readNode, "::after").visibility, getComputedStyle(readNode).cursor], ["hidden", "auto"], `${lookName}, the arrow and the hand`);
 	}),
+	"in baseline the rings and the pictures of the choices are black, as on the floor": () => eachLook("<menu-section><menu-block><menu-heading data-icon='palette'>Look</menu-heading><button role='radio' aria-checked='false'>Soft</button><button role='radio' aria-checked='true'>Plain</button></menu-block><menu-block><div class='menu-gauge' data-icon='letters'>Size</div></menu-block><menu-block class='choice-cards'><button role='radio' aria-checked='false'><menu-picture data-icon='language'></menu-picture>English</button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		if (styleName === "baseline") {
+			const inkColours = [...lookStage.querySelectorAll("menu-heading, [role=radio], .menu-gauge, menu-picture")].map((partNode) => getComputedStyle(partNode, "::before").color);
+			assertEqual([...new Set(inkColours)], [lookName.includes("dark") ? "rgb(241, 242, 247)" : "rgb(0, 0, 0)"], `${lookName}, ${inkColours.length} parts`);
+		}
+	}),
+
+	"the ring of a choice is as high as its letters, with a dot in it when chosen, in every style": () => eachLook("<menu-section><menu-block><button role='radio' aria-checked='true'>Plain</button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		const choiceNode = lookStage.querySelector("[role=radio]"), ringStyle = getComputedStyle(choiceNode, "::before");
+		assertEqual([parseFloat(ringStyle.inlineSize) >= parseFloat(getComputedStyle(choiceNode).fontSize), parseFloat(ringStyle.paddingTop) > 1], [true, true], `${lookName}, ${ringStyle.inlineSize}`);
+	}),
+
 	"a thing with no name has a faded word in its place, in every style": () => eachLook("<index-list><button class='tile'><b></b></button><button class='tile'><b>Hall</b></button></index-list><pane-block><b></b></pane-block>", (lookStage, styleName, lookName) => {
 		const [emptyName, fullName, paneName] = [...lookStage.querySelectorAll("b")].map((nameNode) => getComputedStyle(nameNode, "::after"));
 		assertEqual([emptyName.content, fullName.content, paneName.content], ['"No name"', "none", '"No name"'], lookName);

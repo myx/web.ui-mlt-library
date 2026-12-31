@@ -14,6 +14,7 @@
 	/* the thing a menu is for is no command, so the pane shows through it */
 	menu-section > pane-block[data-i] { border-color: light-dark(#eee, #555); background-color: color-mix(in srgb, light-dark(#fff, #1c1f29) 70%, transparent); }
 	.choice-cards > button { --ui-tint-text: light-dark(#066, #f1f2f7); --ui-tint-fill: light-dark(#eff, color-mix(in srgb, #eff 18%, #1c1f29)); } .choice-cards > button:has(> [data-icon=automatic]) { --ui-tint-text: light-dark(#050, #f1f2f7); --ui-tint-fill: light-dark(#efe, color-mix(in srgb, #efe 18%, #1c1f29)); }
+	:is(menu-heading, .menu-gauge, .choice-cards menu-picture)::before, menu-section [role=radio]::before { color: light-dark(#000, #f1f2f7); }
 	:is(.command, menu-block button, view-commands > button, form-commands > button).danger { color: light-dark(#500, #ffb0a9); background-color: light-dark(#fee, #521614); }
 	@media (hover: hover) {
 		:is(.command, menu-block button, view-commands > button, form-commands > button).danger:not(:active):hover { color: light-dark(#500, #ffb0a9); background-color: light-dark(#fff, #6b211e); }

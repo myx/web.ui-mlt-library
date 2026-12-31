@@ -835,7 +835,7 @@ const testCases = {
 			await readMenu.ready;
 			testMenus.show(() => [readMenu()]);
 			const readBlock = (blockNode) => `${blockNode.className || "one box"}: ${[...blockNode.children].map((rowNode) => (rowNode.querySelector("[data-icon]") ?? rowNode).dataset.icon ?? "a ring").join()}`;
-			assertEqual([...hostNode.querySelectorAll("menu-block")].map(readBlock).join("; "), "choice-cards: language,language; choice-cards: automatic,automatic; one box: palette,a ring,a ring; choice-cards: group,side-end,side-start; one box: letters", "the pictures, block by block");
+			assertEqual([...hostNode.querySelectorAll("menu-block")].map(readBlock).join("; "), "choice-cards: language,language; choice-cards: automatic,automatic; one box: palette,a ring,a ring; choice-cards: everyone,side-end,side-start; one box: letters", "the pictures, block by block");
 			assertEqual([hostNode.querySelectorAll("menu-heading").length, hostNode.querySelectorAll("menu-branch, menu-block menu-arrow").length].join(), "1,0", "one title inside, and nothing folded");
 			const cardNode = hostNode.querySelector(".choice-cards > button"), rowNode = hostNode.querySelector("menu-heading + button");
 			assertEqual([getComputedStyle(cardNode, "::before").order > getComputedStyle(cardNode.firstElementChild).order, getComputedStyle(rowNode, "::before").order].join(), "true,0", "the ring stands after the picture of a card, and before a row of the box");
