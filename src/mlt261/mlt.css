@@ -2781,12 +2781,48 @@
 		z-index: 2;
 		min-block-size: var(--lt-head-height);
 		padding: var(--lt-gap);
+		container: menu-head / inline-size;
 	}
 
 	menu-head > :is(menu-title, button[data-menu-toggle]) {
-		flex: 1;
+		flex: 1 1 auto;
 		min-inline-size: 0;
+		overflow-wrap: anywhere;
 		text-align: start;
+	}
+
+	/* the button gives way first: its word goes to a second line, which is cut off, and its picture stays */
+	menu-head > :is(.button-back, .button-clear) {
+		flex: 0 9999 auto;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		min-inline-size: max(var(--lt-clickable-sz), 1.25em + 2 * var(--lt-gap));
+		block-size: max(var(--lt-clickable-sz), 1.3em + 2 * var(--lt-gap));
+		overflow: clip;
+	}
+
+	menu-head > :is(.button-back, .button-clear)::before {
+		block-size: 100%;
+	}
+
+	menu-head > button[data-menu-toggle]::after, menu-head menu-label {
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+		-webkit-hyphens: auto;
+		hyphens: auto;
+	}
+
+	/* the picture alone in every head of a narrow pane, so that the arrows stand under each other */
+	@container menu-head (inline-size < 14em) {
+		menu-head > .button-clear {
+			flex-basis: 0;
+		}
+
+		menu-head > button[data-menu-toggle] {
+			gap: var(--lt-gap);
+			/* the corners of the turned arrow */
+			padding-inline-end: .15em;
+		}
 	}
 
 	menu-heading[data-icon] {

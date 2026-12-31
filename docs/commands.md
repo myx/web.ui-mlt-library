@@ -108,7 +108,7 @@ model.addEventListener("change", () => menu.draw());
 | `facts` | What is known of the thing, in one card: a list of `{ id, label, value, isLong }`. The name comes from `label`, or from the class `menu-<id>`, and a fact with neither has only its value. `value` is a text or an element. A value with `isLong` stands under its name, over the whole width. A fact that is `null` or `false` is left out |
 | `blocks` | Lists of entries. An empty block, and an entry or a menu that is `null` or `false`, is left out |
 | `icon` | The picture of its head, as `data-icon`, see "The set of buttons" |
-| `clearCommand` | The command of a button in the head that drops the selection |
+| `clearCommand` | The command of a button in the head that drops the selection. Where the pane has no room for its word, the button has its picture alone |
 | `hasNoHead` | A menu that is always there and never folds |
 
 | Of an entry | Meaning |

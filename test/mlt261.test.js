@@ -691,6 +691,32 @@ const testCases = {
 		}
 	},
 
+	async "the word and the button of a menu head keep apart at every width and size of text"() {
+		const layoutLinks = [await addLayout(), await addLayout("mlt-lang-de.css")], testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body", { style: { display: "block" } })), headMenu = new MenuStack(hostNode);
+		let headLabel = "", isCard = false;
+		const measureHead = (paneWidth, textSize) => {
+			hostNode.style.inlineSize = `${paneWidth}px`;
+			hostNode.style.fontSize = `${textSize}px`;
+			const headNode = hostNode.querySelector("menu-head"), [wordNode, sideNode] = [headNode.querySelector("menu-title, [data-menu-toggle]"), headNode.querySelector(".button-back, .button-clear")];
+			const [headPlace, wordPlace, sidePlace] = [headNode, wordNode, sideNode].map((partNode) => partNode.getBoundingClientRect()), arrowPlace = wordNode.querySelector("menu-arrow")?.getBoundingClientRect();
+			return { sideWidth: sidePlace.width, isApart: wordNode.scrollWidth <= wordNode.clientWidth && (isCard ? wordPlace.left - sidePlace.right : sidePlace.left - wordPlace.right) >= textSize * .3 && (!arrowPlace || arrowPlace.right <= wordPlace.right) && sidePlace.left >= headPlace.left && sidePlace.right <= headPlace.right && sidePlace.width >= textSize * 1.25 };
+		};
+		try {
+			for ([headLabel, isCard] of [["Gerät", false], ["Geräte der Nachbarn", false], ["Geräteverwaltungseinstellungen", false], ["Geräteverwaltungseinstellungen", true]]) {
+				const headData = { id: "device", label: headLabel, icon: "device", clearCommand: "unpick", blocks: [[{ id: "write" }]] };
+				isCard ? headMenu.openCard(() => headData) : headMenu.show(() => [headData]);
+				const tightCases = [[180, 16], [220, 22], [260, 30], [375, 45]].filter(([paneWidth, textSize]) => !measureHead(paneWidth, textSize).isApart);
+				assertEqual(tightCases.join("+"), "", `${headLabel}${isCard ? " as a card" : ""}, the pane and the text where they do not`);
+			}
+			isCard = false;
+			hostNode.replaceChildren();
+			new MenuStack(hostNode).show(() => [{ id: "device", label: "Gerät", icon: "device", clearCommand: "unpick", blocks: [[{ id: "write" }]] }]);
+			assertEqual([measureHead(400, 16).sideWidth > 16 * 4, measureHead(180, 16).sideWidth < 16 * 4].join(), "true,true", "the button has its word where there is room, and its picture alone where there is none");
+		} finally {
+			layoutLinks.forEach((layoutLink) => layoutLink.remove());
+		}
+	},
+
 	async "an entry for a setting shows its value whole in a narrow menu, and its command opens a form for that one alone"() {
 		const layoutLink = await addLayout(), testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body", { style: { display: "block", "inline-size": "220px" } })), settingMenu = new MenuStack(hostNode), askedSettings = [];
 		let mailText = "ada.miller@lamps-and-sons.example";
