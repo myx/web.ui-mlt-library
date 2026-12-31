@@ -497,6 +497,13 @@
 		touch-action: pan-y;
 	}
 
+	form-item > .button-remove, form-rows > .button-add {
+		display: flex;
+		gap: .4em;
+		align-items: center;
+		justify-content: center;
+	}
+
 	form-week > week-day > form-rows {
 		grid-column: 2;
 	}
@@ -534,6 +541,10 @@
 		flex-wrap: wrap;
 		gap: var(--lt-gap);
 		align-items: center;
+	}
+
+	.flag-until::before {
+		margin-inline-end: .4em;
 	}
 
 	form-span, form-period, form-money {

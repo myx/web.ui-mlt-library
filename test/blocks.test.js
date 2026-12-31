@@ -884,6 +884,7 @@ const testCases = {
 		plannedLines.splice(100, 0, "route new");
 		const scrollNode = testStage.appendChild(el("div", { style: { "block-size": "500px", "inline-size": "360px", overflow: "auto" } }, blockNode({ kind: "compare", before: runningLines.join("\n"), after: plannedLines.join("\n") }, 0, testTools)));
 		const headNode = scrollNode.querySelector("compare-head"), jumpButton = headNode.querySelector(".button-next-gone"), currentText = () => scrollNode.querySelector("[aria-current] del")?.textContent;
+		assertEqual(getComputedStyle(jumpButton, "::before").display, "block", "its picture has a size");
 		assertEqual([...headNode.querySelectorAll("compare-count")].map((countNode) => [countNode.className, countNode.dataset.count]), [["count-gone", "3"], ["count-new", "2"]], "a line that is another counts on both sides");
 		const jumpedPlaces = [1, 2, 3].map(() => {
 			jumpButton.click();

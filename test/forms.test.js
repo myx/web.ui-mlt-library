@@ -465,6 +465,7 @@ const testCases = {
 
 	async "rows are added, removed and checked"() {
 		const { form, sent } = createForm([{ name: "ports", kind: "rows", label: "Ports", fields: [{ name: "port", kind: "number", label: "Port", required: true }] }], { values: { ports: [{ port: 1 }, { port: 2 }] } });
+		assertEqual([".button-remove", ".button-add"].map((buttonPath) => getComputedStyle(form.node.querySelector(buttonPath), "::before").display), ["block", "block"], "their pictures have a size");
 		form.node.querySelector(".button-remove").click();
 		form.node.querySelector(".button-add").click();
 		assertEqual([form.values(), form.isTouched], [{ ports: [{ port: 2 }, { port: null }] }, true], "values");
@@ -593,6 +594,19 @@ const testCases = {
 			window.open = nativeOpen;
 			form.node.remove();
 		}
+	},
+
+	async "a flag may end by itself: at a moment that comes, or never"() {
+		const { form, sent } = createForm([{ name: "quiet", kind: "flag", hasEnd: true, label: "Quiet", value: { until: "2100-01-01T10:00:00.000Z" } }]);
+		const flagRow = rowOf(form, "Quiet"), endNode = flagRow.querySelector(".flag-until"), [flagInput, endInput] = flagRow.querySelectorAll("input");
+		assertEqual([form.values().quiet, endNode.hidden, Number.parseFloat(getComputedStyle(endNode, "::before").marginInlineEnd) > 2], [{ until: "2100-01-01T10:00:00.000Z" }, false, true], "its end, whose word stands clear of the date");
+		endInput.value = "2020-01-01T10:00";
+		await form.submit("confirm");
+		assertEqual([faultOf(form, "Quiet"), sent], ["past", []], "an end that is over");
+		endInput.value = "";
+		assertEqual(form.values().quiet, true, "no end");
+		flagInput.click();
+		assertEqual([form.values().quiet, endNode.hidden], [false, true], "off");
 	},
 
 	async "a colour is picked or typed, and one that is none is refused"() {

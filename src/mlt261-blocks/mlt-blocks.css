@@ -2127,6 +2127,12 @@
 	}
 
 	/* it stays in view, so the next place that goes is one press away */
+	compare-head > .button-next-gone {
+		display: flex;
+		gap: .4em;
+		align-items: center;
+	}
+
 	compare-head {
 		position: sticky;
 		inset-block-start: 0;
