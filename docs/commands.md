@@ -159,14 +159,15 @@ menu.show(() => [...hallMenus(), readInterface()]);
 | `keptValues` | Keeps the choices: `get(name)`, `undefined` for none, and `set(name, text)`. `KeptValues` of MPA has both. The names are `language`, `look`, `menu-side` and `text-size` |
 | `keptNames` | Other names for these, such as `{ language: "lang", "menu-side": "side" }`, where an application kept them before |
 | `drawMenu` | Draws the menus again after a choice |
-| `onApplied` | Called after each setting that took hold, at the start too. A page gives its `theme-color` the new colour of the head there |
+| `onApplied` | Called with `{ setting, text }` after each setting that took hold, at the start too. `setting` is `language`, `look`, `menu-side` or `text-size`, whatever `keptNames` says. `text` is what was applied, such as `system` for a language, and the `lang` of the page then has the language itself. A page gives its `theme-color` the new colour of the head there |
 | `language`, `look` | `channels` are the sheets that change together, each a `StyleChannel`, see [styles.md](styles.md), or an object with `apply(name)` that gives a promise. `labels` has the choices by name, in their order. With fewer than two, there is no such block |
-| `labels` of `look` | May be a function, where the looks on offer change while the page stands. A look with `null` for its label has the class `menu-interface-look-<name>`, and its word from the stylesheet |
+| `labels` of `look` | May be a function, asked at each drawing. Give one where the looks on offer change while the page stands, or where a label is a word of yours: `() => ({ simple: el("span", { class: "word-simple" }) })` follows the language, and a plain text stays in the old one. A look with `null` for its label has the class `menu-interface-look-<name>`, and its word from the stylesheet |
 | `everyone` of `look` and of `side` | A function that gives what is set for everyone, or `undefined`. The menu then has the choice `As set for everyone`, which is kept as an empty text. A side is `start` or `end` |
 | `blocks` | Entries of your own, after the others |
 
 - Call it once for a plane, at the start: it brings back what was chosen before. The function it gives makes the menu at each drawing.
-- **Call `readInterface.refresh()` when a thing changes that you give**: the looks on offer, or what is set for everyone. It applies what is different, and the menu shows it at its next drawing. A person who chose nothing follows, and an own choice holds.
+- **Wait for `readInterface.ready`** before you read a word out of a stylesheet: this promise is kept when the choices of the start are in place. It fails when a sheet does not come, as with no connection, so go on in both cases.
+- **Call `readInterface.refresh()` when a thing changes that you give**: the looks on offer, or what is set for everyone. It applies what is different, gives a promise too, and the menu shows it at its next drawing. A person who chose nothing follows, and an own choice holds.
 - A look that is no longer on offer gives way to the one of everyone, else to the first. It stays kept, and comes back when it is on offer again.
 - A language may be `As the browser says`, kept as `browser`, which holds for a new person, or `As the system`, kept as `system`. Each takes the first language that `labels` has, else the first of `labels`. Some browsers give their own language as that of the system. The `lang` of the page follows.
 - **Name each language in itself**, such as `Deutsch`, so that a person finds it in a page of any language.

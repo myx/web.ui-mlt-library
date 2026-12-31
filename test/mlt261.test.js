@@ -614,20 +614,21 @@ const testCases = {
 
 	async "the menu of the interface follows what is set for everyone, and the looks on offer now"() {
 		const { interfaceMenu } = await import("../src/mlt261/interface.js"), rootNode = document.documentElement, keptTexts = new Map([["look", "soft"], ["lang", "system"]]), appliedLooks = [], appliedLanguages = [], hearSide = () => rootNode.style.getPropertyValue("--lt-pane-start");
-		let openLooks = ["plain", "soft"], commonLook = "plain", commonSide = "start", tellCount = 0;
+		let openLooks = ["plain", "soft"], commonLook = "plain", commonSide = "start";
+		const toldSettings = [];
 		const testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body")), testMenus = new MenuStack(hostNode), firstLanguage = rootNode.lang;
 		const readMenu = interfaceMenu(testPlane, {
-			keptValues: { get: (keptName) => keptTexts.get(keptName), set: (keptName, keptText) => keptTexts.set(keptName, keptText) }, keptNames: { language: "lang" }, drawMenu: () => testMenus.draw(), onApplied: () => { tellCount += 1; },
+			keptValues: { get: (keptName) => keptTexts.get(keptName), set: (keptName, keptText) => keptTexts.set(keptName, keptText) }, keptNames: { language: "lang" }, drawMenu: () => testMenus.draw(), onApplied: ({ setting: settingName, text: settingText }) => toldSettings.push(`${settingName}=${settingText}`),
 			language: { channels: [{ apply: async (sheetName) => appliedLanguages.push(sheetName) }], labels: { en: "English", de: "Deutsch" } },
 			look: { channels: [{ apply: async (sheetName) => appliedLooks.push(sheetName) }], labels: () => Object.fromEntries(openLooks.map((lookName) => [lookName, lookName === "soft" ? null : lookName])), everyone: () => commonLook }, side: { everyone: () => commonSide }
 		});
 		const turnDone = () => new Promise((waitDone) => { setTimeout(waitDone, 5); }), choose = async (entryKey) => { hostNode.querySelector(`[data-menu-key="interface/interface-${entryKey}"]`).click(); await turnDone(); };
-		const chosen = () => [...hostNode.querySelectorAll("[aria-checked=true]")].map((entryNode) => entryNode.dataset.menuKey.slice("interface/interface-".length)).join(" "), refresh = async () => { readMenu.refresh(); testMenus.draw(); await turnDone(); };
+		const chosen = () => [...hostNode.querySelectorAll("[aria-checked=true]")].map((entryNode) => entryNode.dataset.menuKey.slice("interface/interface-".length)).join(" "), refresh = async () => { await readMenu.refresh(); testMenus.draw(); };
 		try {
 			testMenus.show(() => [readMenu()]);
-			await turnDone();
+			assertEqual(await Promise.race([readMenu.ready.then(() => rootNode.lang !== "" && toldSettings.length), turnDone().then(() => "late")]), 3, "a promise says when the choices of the start are in place");
 			const systemName = Intl.DateTimeFormat().resolvedOptions().locale.startsWith("de") ? "de" : "en";
-			assertEqual([chosen(), appliedLooks.join("+"), appliedLanguages.join("+"), hearSide(), tellCount].join(), `language-system:system look-soft:soft side-everyone:,soft,${systemName},1,3`, "the own look, the language of the system, the side of everyone, and a word to the application for each");
+			assertEqual([chosen(), appliedLooks.join("+"), appliedLanguages.join("+"), hearSide(), toldSettings.sort().join("+")].join(), `language-system:system look-soft:soft side-everyone:,soft,${systemName},1,language=system+look=soft+menu-side=start`, "the own look, the language of the system, the side of everyone, and a word to the application for each");
 			assertEqual(hostNode.querySelector('[data-menu-key="interface/interface-look-soft:soft"]').className, "menu-word menu-interface-look-soft", "a look with no label has its word from the stylesheet");
 			openLooks = ["plain"];
 			await refresh();

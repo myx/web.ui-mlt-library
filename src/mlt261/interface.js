@@ -3,7 +3,7 @@
 const SIZE_RANGE = { min: 80, max: 150, step: 10 };
 
 /**
- * Gives the function that makes the menu, for the list of a `MenuStack`, and brings back what was chosen before. Its `refresh()` follows a change of what the application gives.
+ * Gives the function that makes the menu, for the list of a `MenuStack`, and brings back what was chosen before. Its `refresh()` follows a change of what the application gives, and its promise `ready` is for the choices of the start.
  * `language` and `look` are `{ channels, labels }`, and `look` and `side` may have `everyone()`. `keptValues` has `get(name, fallback)` and `set(name, text)`.
  */
 export function interfaceMenu(menuPlane, { language: languageOptions = {}, look: lookOptions = {}, side: sideOptions = {}, keptValues, keptNames = {}, drawMenu, onApplied = () => {}, blocks: ownBlocks = [] }) {
@@ -50,11 +50,11 @@ export function interfaceMenu(menuPlane, { language: languageOptions = {}, look:
 				takenTexts.delete(settingName);
 				throw takeError;
 			}
-			onApplied();
+			onApplied({ setting: settingRules[settingName].keptName, text: appliedText });
 		}
 	};
-	const applySettings = () => Object.keys(settingRules).forEach(applySetting);
-	applySettings();
+	const applySettings = () => Promise.all(Object.keys(settingRules).map(applySetting));
+	const startDone = applySettings();
 
 	menuPlane.onCommand(async (commandEvent) => {
 		const { command: settingName, target: pressedNode, data: commandData } = commandEvent.detail;
@@ -105,5 +105,5 @@ export function interfaceMenu(menuPlane, { language: languageOptions = {}, look:
 			]
 		};
 	};
-	return Object.assign(readMenu, { refresh: applySettings });
+	return Object.assign(readMenu, { refresh: applySettings, ready: startDone });
 }
