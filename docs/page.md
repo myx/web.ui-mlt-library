@@ -196,7 +196,7 @@ const closeLine = plane.showLine("look", { text: "You see the page as Ada", comm
 
 ### The line of the organisation
 
-`plane.showFootLine("Lamps and Sons")` gives the line once for the whole application, a plain text. Each `<screen-foot></screen-foot>` shows it, small and centred. Place one as the last child of the `screen-body` of each screen that shall have it. It stands at the bottom of a short page and after the end of a long one, and leaves the rest of the page where it is. With no text or an empty one, nothing is drawn. Another part of the foot, such as a link, is a child of the `screen-foot`, and stands beside the text.
+`plane.showFootLine("Lamps and Sons")` gives the line once for the whole application, a plain text. Each `<screen-foot></screen-foot>` shows it, small and centred. Place one as the last child of the `screen-body` of each screen that shall have it. It stands at the bottom of a short page and after the end of a long one, and leaves the rest of the page where it is. So the page itself scrolls: give the `screen-body` the class `-ui-scrollable`. A part with that class that stands right before the foot then scrolls with the page, not by itself. With no text or an empty one, nothing is drawn. Another part of the foot, such as a link, is a child of the `screen-foot`, and stands beside the text.
 
 ### A menu for a tester
 

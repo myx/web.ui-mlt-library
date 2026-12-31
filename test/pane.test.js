@@ -68,6 +68,19 @@ const testCases = {
 		planeNode.remove();
 	},
 
+	"the line of the organisation comes after a part that would scroll by itself, and takes no room before"() {
+		const { planeNode, testPlane, screenNode } = drawPlane(null), boxOf = (partNode) => partNode.getBoundingClientRect();
+		const footNode = el("screen-foot"), textNode = el("p", { style: { margin: 0, "block-size": "900px" } }, "Lamps"), partNode = el("div", { class: "-ui-scrollable" }, textNode), bodyNode = el("screen-body", { class: "-ui-scrollable" }, partNode, footNode);
+		screenNode.replaceChildren(bodyNode);
+		testPlane.showFootLine("Lamps and Sons");
+		assertEqual([boxOf(footNode).top >= boxOf(bodyNode).bottom, boxOf(partNode).height], [true, 900], "a long page as it opens");
+		bodyNode.scrollTop = bodyNode.scrollHeight;
+		assertEqual([Math.round(boxOf(footNode).bottom - boxOf(bodyNode).bottom), Math.round(boxOf(footNode).top - boxOf(textNode).bottom)], [0, 0], "scrolled down");
+		textNode.style.blockSize = "20px";
+		assertEqual(Math.round(boxOf(footNode).bottom - boxOf(bodyNode).bottom), 0, "a page that fits");
+		planeNode.remove();
+	},
+
 	"while the line for a lost connection shows, the head can be used and nothing of the page is covered"() {
 		for (const [contextOver, planeWidth, isPaneOpen] of [["always", 390, false], ["narrow", 390, false], ["narrow", 1000, false], [null, 1000, true]]) {
 			const { planeNode, testPlane, screenNode, openerNode } = drawPlane(contextOver, planeWidth), caseName = `${contextOver}, ${planeWidth}`, backNode = el("button", { type: "button" }, "Back");
