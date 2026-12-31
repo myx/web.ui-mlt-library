@@ -126,6 +126,16 @@ One folder is one version, and its name is the version. A published version is n
 
 `MAGIC.md` is for those who change the library itself.
 
+## Check an application
+
+```sh
+python3 check-application.py <folder of the application>
+```
+
+It reads the scripts there and names each element that they make by hand while MLT has a control for it, with its line and the control: `shop.js:74 button: buttonNode`. It exits 1 where it finds one. Pages are not read, and neither are the folders of MLT beside the scripts.
+
+A control of your own, such as one in a kind of field, may need a plain element. Its line then says why: `// mlt-own: a slider for the kind of field "stars"`.
+
 ## Test
 
 One command runs every test page in the WebKit of macOS, and exits non-zero on a failure:
