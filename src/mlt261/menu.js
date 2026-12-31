@@ -214,12 +214,12 @@ export class MenuStack {
 			return el("label", { class: `menu-gauge${entryData.label ? "" : ` menu-word menu-${entryData.id}`}`, "data-icon": entryData.icon }, entryData.label ? el("menu-label", null, entryData.label) : null, el("menu-value", null, gaugeValue + unitText),
 				el("input", { type: "range", min: entryData.min, max: entryData.max, step: entryData.step, value: gaugeValue, "aria-valuetext": gaugeValue + unitText, "data-unit": unitText, "data-menu-key": entryKey, "data-menu-gauge": entryData.command ?? entryData.id }));
 		}
-		const isOpen = entryData.entries !== undefined && this.#openKeys.has(entryKey);
+		const isOpen = entryData.entries !== undefined && this.#openKeys.has(entryKey), pictureName = entryData.icon ?? (entryData.label ? null : buttonIcon(entryData.id));
 		const buttonNode = el("button", {
 			type: "button",
 			class: [entryData.label ? "" : `menu-word menu-${entryData.id}`, entryData.isDanger ? "danger" : ""].filter(Boolean).join(" ") || null,
 			"data-menu-key": entryKey,
-			"data-icon": entryData.icon ?? (entryData.label ? null : buttonIcon(entryData.id)),
+			"data-icon": entryData.isChosen === undefined ? pictureName : null,
 			"data-arg": entryData.argument,
 			"mlt-click": entryData.entries === undefined && !entryData.refusal ? entryData.command ?? entryData.id : null,
 			"aria-disabled": entryData.refusal ? "true" : null,
@@ -229,7 +229,8 @@ export class MenuStack {
 			"aria-haspopup": entryData.isAsking && !entryData.refusal ? "dialog" : null,
 			role: entryData.isChosen === undefined ? null : "radio",
 			"aria-checked": entryData.isChosen === undefined ? null : String(entryData.isChosen)
-		}, entryData.isAsking ? el("menu-words", null, entryData.label ? el("menu-label", null, entryData.label) : el("span", labelProps(entryData)), el("menu-asks", null, "…")) : entryData.label ? el("menu-label", null, entryData.label) : null, entryData.value ? el("menu-value", null, entryData.value) : null, entryData.refusal ? el("menu-refusal", null, entryData.refusal) : null, entryData.entries === undefined ? null : el("menu-arrow"));
+		// the ring of a choice stands where the picture of another entry is
+		}, entryData.isChosen !== undefined && pictureName ? el("menu-picture", { "data-icon": pictureName }) : null, entryData.isAsking ? el("menu-words", null, entryData.label ? el("menu-label", null, entryData.label) : el("span", labelProps(entryData)), el("menu-asks", null, "…")) : entryData.label ? el("menu-label", null, entryData.label) : null, entryData.value ? el("menu-value", null, entryData.value) : null, entryData.refusal ? el("menu-refusal", null, entryData.refusal) : null, entryData.entries === undefined ? null : el("menu-arrow"));
 		if (entryData.entries === undefined) {
 			return buttonNode;
 		}

@@ -188,7 +188,9 @@
 	.menu-test-page::after { content: "Назад к странице"; }
 	.menu-interface::after { content: "Интерфейс"; }
 	.menu-interface-languages::after { content: "Язык"; }
-	.menu-interface-language::after { content: "Как в браузере"; }
+	.menu-interface-language-browser::after { content: "Как в браузере"; }
+	.menu-interface-language-system::after { content: "Как в системе"; }
+	:is(.menu-interface-look-everyone, .menu-interface-side-everyone)::after { content: "Как задано для всех"; }
 	.menu-interface-looks::after { content: "Оформление"; }
 	.menu-interface-sides::after { content: "Сторона меню"; }
 	.menu-interface-side-end::after { content: "Справа"; }

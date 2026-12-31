@@ -129,9 +129,9 @@
 		line-height: 1.3;
 	}
 
-	.-lt-clickable-font-size { font-size: var(--lt-clickable-sz); }
-	.-lt-readable-font-size { font-size: var(--lt-readable-sz); }
-	.-lt-weighted-font-size { font-size: var(--lt-weighted-sz); }
+	.-lt-clickable-font-size { font-size: calc(var(--lt-clickable-sz) * var(--lt-text-size)); }
+	.-lt-readable-font-size { font-size: calc(var(--lt-readable-sz) * var(--lt-text-size)); }
+	.-lt-weighted-font-size { font-size: calc(var(--lt-weighted-sz) * var(--lt-text-size)); }
 }
 
 @layer mlt.layout {
@@ -2902,6 +2902,11 @@
 		padding: var(--lt-gap);
 		text-align: start;
 		border-radius: var(--lt-radius);
+	}
+
+	menu-picture {
+		display: flex;
+		flex: none;
 	}
 
 	/* the word and its value in one row, the slider under them */

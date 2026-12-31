@@ -188,7 +188,9 @@
 	.menu-test-page::after { content: "Back to the page"; }
 	.menu-interface::after { content: "Interface"; }
 	.menu-interface-languages::after { content: "Language"; }
-	.menu-interface-language::after { content: "As the browser says"; }
+	.menu-interface-language-browser::after { content: "As the browser says"; }
+	.menu-interface-language-system::after { content: "As the system"; }
+	:is(.menu-interface-look-everyone, .menu-interface-side-everyone)::after { content: "As set for everyone"; }
 	.menu-interface-looks::after { content: "Look"; }
 	.menu-interface-sides::after { content: "Side of the menu"; }
 	.menu-interface-side-end::after { content: "Right"; }

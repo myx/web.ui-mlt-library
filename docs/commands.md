@@ -116,7 +116,7 @@ model.addEventListener("change", () => menu.draw());
 | `id`, `label` | As of a menu. `value` is a second text, such as the choice made |
 | `command`, `argument` | What a click raises, and the `data-arg` of its element. The command is the `id` where none is given |
 | `entries` | A function that gives the entries inside, to any depth. It is asked only while the entry is open |
-| `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is its picture, as `data-icon` |
+| `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is its picture, as `data-icon`. That of a choice stands beside its ring |
 | `isAsking` | It opens a box first. The entry ends with three dots, and a screen reader is told of the box |
 | `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
 | `isHeading` | A line of text over the entries after it, such as the name over the choices of one block. `icon` is its picture |
@@ -157,15 +157,21 @@ menu.show(() => [...hallMenus(), readInterface()]);
 | Option | Meaning |
 |---|---|
 | `keptValues` | Keeps the choices: `get(name)`, `undefined` for none, and `set(name, text)`. `KeptValues` of MPA has both. The names are `language`, `look`, `menu-side` and `text-size` |
+| `keptNames` | Other names for these, such as `{ language: "lang", "menu-side": "side" }`, where an application kept them before |
 | `drawMenu` | Draws the menus again after a choice |
-| `language`, `look` | `channels` are the sheets that change together, each a `StyleChannel`, see [styles.md](styles.md). `labels` has the choices by name, in their order. With fewer than two, there is no such block |
+| `onApplied` | Called after each setting that took hold, at the start too. A page gives its `theme-color` the new colour of the head there |
+| `language`, `look` | `channels` are the sheets that change together, each a `StyleChannel`, see [styles.md](styles.md), or an object with `apply(name)` that gives a promise. `labels` has the choices by name, in their order. With fewer than two, there is no such block |
+| `labels` of `look` | May be a function, where the looks on offer change while the page stands. A look with `null` for its label has the class `menu-interface-look-<name>`, and its word from the stylesheet |
+| `everyone` of `look` and of `side` | A function that gives what is set for everyone, or `undefined`. The menu then has the choice `As set for everyone`, which is kept as an empty text. A side is `start` or `end` |
 | `blocks` | Entries of your own, after the others |
 
 - Call it once for a plane, at the start: it brings back what was chosen before. The function it gives makes the menu at each drawing.
-- The first choice of a language is `As the browser says`. It takes the first language of the person that `labels` has, else the first of `labels`. The `lang` of the page follows.
+- **Call `readInterface.refresh()` when a thing changes that you give**: the looks on offer, or what is set for everyone. It applies what is different, and the menu shows it at its next drawing. A person who chose nothing follows, and an own choice holds.
+- A look that is no longer on offer gives way to the one of everyone, else to the first. It stays kept, and comes back when it is on offer again.
+- A language may be `As the browser says`, kept as `browser`, which holds for a new person, or `As the system`, kept as `system`. Each takes the first language that `labels` has, else the first of `labels`. Some browsers give their own language as that of the system. The `lang` of the page follows.
 - **Name each language in itself**, such as `Deutsch`, so that a person finds it in a page of any language.
-- The first look is the one of a new person. The link in the page names the same one.
-- Nobody has chosen a side: then the style decides it.
+- With nothing set for everyone, the first look is the one of a new person. The link in the page names the same one.
+- Where nobody has set a side, the style decides it.
 - The size of the text goes from 80 to 150 percent, beside the zoom of the browser. It is the property `--lt-text-size`, a factor, see [page.md](page.md).
 - A sheet that does not load is no choice: the earlier one comes back, and the error goes to the page as an `unhandledrejection`.
 - The commands are `interface-language`, `interface-look`, `interface-side` and `interface-size`. Do not use these names for others: the menu takes them, and no other `onCommand` hears them.
