@@ -923,7 +923,9 @@ const testCases = {
 			const settingButtons = [...hostNode.querySelectorAll("button:has(> menu-value)")];
 			assertEqual(settingButtons.map((settingButton) => settingButton.scrollWidth <= settingButton.clientWidth && settingButton.querySelector("menu-value").getBoundingClientRect().right <= settingButton.getBoundingClientRect().right).join(), "true,true", "nothing runs out of its line");
 			const zoneWord = settingButtons[1].querySelector("menu-words"), zoneValue = settingButtons[1].querySelector("menu-value"), lineHeight = zoneValue.getBoundingClientRect().height;
-			hostNode.style.inlineSize = `${zoneWord.offsetWidth + zoneValue.offsetWidth}px`;
+			const wordRange = document.createRange();
+			wordRange.selectNodeContents(zoneWord);
+			hostNode.style.inlineSize = `${wordRange.getBoundingClientRect().width + zoneValue.offsetWidth}px`;
 			assertEqual([zoneValue.getBoundingClientRect().height === lineHeight, zoneValue.getBoundingClientRect().top >= zoneWord.getBoundingClientRect().bottom].join(), "true,true", "a value with no room beside its word stands under it, unbroken");
 			settingButtons[0].click();
 			await new Promise((turnDone) => { setTimeout(turnDone, 5); });
@@ -2705,6 +2707,17 @@ const testCases = {
 				menu.openCard(() => menuData);
 				assertEqual(readTitle(hostNode.querySelector("menu-title")), `${shownName},flex,""`, `as a card, with the icon ${iconName}`);
 			}
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "menu: a note under the entries is a small line of text with no picture"() {
+		const layoutLink = await addLayout();
+		try {
+			const { hostNode } = createMenu([{ id: "lamps", label: "Lamps", blocks: [[{ id: "open", label: "Open" }, { id: "lamp-source", label: "By the lamp book", isNote: true }, { id: "lamp-source", isNote: true }]] }]), [writtenNote, namedNote] = hostNode.querySelectorAll("menu-note");
+			assertEqual([writtenNote?.textContent, writtenNote?.dataset.icon, namedNote?.className].join(), "By the lamp book,,menu-word menu-lamp-source", "its words");
+			assertEqual([getComputedStyle(writtenNote, "::before").content, parseFloat(getComputedStyle(writtenNote).fontSize) < parseFloat(getComputedStyle(hostNode).fontSize)].join(), "none,true", "how it stands there");
 		} finally {
 			layoutLink.remove();
 		}

@@ -176,6 +176,7 @@ model.addEventListener("change", () => menu.draw());
 | `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
 | `sample` | The name of a style, such as `soft`. The row then ends with a small sample of its head, its pane and a button. For a look of your own, set `--sample-head`, `--sample-pane` and `--sample-button` on `menu-sample[data-look="<name>"]` |
 | `isHeading` | A line of text over the entries after it, such as the name over the choices of one block. `icon` is its picture, as of a menu |
+| `isNote` | A small line of text with no picture, such as where the entries before it come from |
 | `isGauge` | A slider for a number, with `value`, `min`, `max` and `step`. The value stands beside the word, with `unit` after it. Once the person lets go, the command comes with `{ text }` as its `data` |
 
 - **Give every menu that fits what is chosen, the most relevant first**: the chosen item, its group, the view itself, then the rest. One that does not fit is `null`.

@@ -188,6 +188,23 @@ const testCases = {
 		assertEqual(rowPlaces[2].top - rowPlaces[1].bottom >= 2.5 * (rowPlaces[1].top - rowPlaces[0].bottom), true, `${lookName}, ${rowPlaces[2].top - rowPlaces[1].bottom} between groups, ${rowPlaces[1].top - rowPlaces[0].bottom} inside`);
 	}),
 
+	"the head of a menu is hardly higher than its rows": () => eachLook("<menu-section><menu-head><button data-menu-toggle='lamps' data-icon='menu'><menu-label>Lamps</menu-label><menu-arrow></menu-arrow></button><button class='button-clear' data-i='clear'></button></menu-head></menu-section>", (lookStage, styleName, lookName) => {
+		const headNode = lookStage.querySelector("menu-head"), headLetters = headNode.offsetHeight / parseFloat(getComputedStyle(headNode).fontSize);
+		assertEqual(headLetters <= (styleName === "desktop" ? 3.1 : 2.4), true, `${lookName}, ${headLetters} letters high`);
+	}),
+
+	"the value of an entry stands at the end of its row, before an arrow, and under its word where there is no room": () => eachLook("<menu-section style='display: block; width: 300px'><menu-block><button data-icon='open'><menu-label>Inbox</menu-label><menu-value>4</menu-value></button><button><menu-label>Zone</menu-label><menu-value>Riga</menu-value><menu-arrow></menu-arrow></button><button><menu-label>A name of a setting as long as its whole row</menu-label><menu-value>Europe/Riga</menu-value></button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		const [plainEnd, arrowEnd] = [...lookStage.querySelectorAll("button")].map((rowNode) => {
+			const rowStyle = getComputedStyle(rowNode), endNode = rowNode.querySelector("menu-arrow");
+			const endPlace = endNode ? endNode.getBoundingClientRect().left - parseFloat(rowStyle.columnGap) : rowNode.getBoundingClientRect().right - parseFloat(rowStyle.paddingInlineEnd) - parseFloat(rowStyle.borderInlineEndWidth);
+			return endPlace - rowNode.querySelector("menu-value").getBoundingClientRect().right;
+		});
+		// the corner of a turned arrow stands a little out of its box
+		assertEqual([Math.abs(plainEnd) < 1, Math.abs(arrowEnd) < 4], [true, true], `${lookName}, ${plainEnd} and ${arrowEnd} from the end`);
+		const [wordPlace, valuePlace] = [...lookStage.querySelectorAll("button:last-child > *")].map((partNode) => partNode.getBoundingClientRect());
+		assertEqual([valuePlace.top >= wordPlace.bottom, Math.abs(valuePlace.left - wordPlace.left) < 1], [true, true], `${lookName}, under its word`);
+	}),
+
 	"the sample of a look has the colours of its style": () => eachLook("<menu-sample data-look='baseline'></menu-sample><menu-sample data-look='soft'></menu-sample><menu-sample data-look='simple'></menu-sample><menu-sample data-look='boring'></menu-sample><menu-sample data-look='desktop'></menu-sample><p style='color: var(--ui-head); background-color: var(--ui-pane)'></p><button class='command'>Open</button>", (lookStage, styleName, lookName) => {
 		const sampleNode = lookStage.querySelector(`[data-look=${styleName}]`), sampleStyle = getComputedStyle(sampleNode), pageStyle = getComputedStyle(lookStage.querySelector("p"));
 		assertEqual([sampleStyle.borderTopColor, sampleStyle.backgroundColor, getComputedStyle(sampleNode, "::before").backgroundColor, sampleNode.offsetWidth > 10], [pageStyle.color, pageStyle.backgroundColor, getComputedStyle(lookStage.querySelector(".command")).backgroundColor, true], lookName);
@@ -794,7 +811,7 @@ const testCases = {
 	async "what a finger presses is as high as a finger needs, in every style"() {
 		const lookStage = document.getElementById("testStage"), rootStyle = document.documentElement.style, readFinger = async (sheetPath) => new CSSStyleSheet().replace((await fetchText(sheetPath)).replaceAll("(pointer: coarse)", "all").replaceAll("(pointer: fine)", "not all"));
 		const sharedSheets = await Promise.all(["mlt261/mlt.css", "mlt261-blocks/mlt-blocks.css"].map((sheetPath) => readFinger(`../src/${sheetPath}`)));
-		lookStage.innerHTML = "<div><button class='command'>By room</button></div><form-commands><button type='submit'>Send</button></form-commands><block-items><button>Rename</button></block-items><index-menu><button>All</button></index-menu><picked-bar><button>None</button></picked-bar><view-block><a href='#yard'>Yard</a></view-block><form-value><a href='#hall'>Hall</a></form-value><value-copy><a href='#gate'>Gate</a></value-copy><menu-section><menu-block><button role='radio'>Soft</button></menu-block></menu-section>";
+		lookStage.innerHTML = "<menu-section><menu-head><button data-menu-toggle='lamps'><menu-label>Lamps</menu-label></button><button class='button-clear'></button></menu-head></menu-section><div><button class='command'>By room</button></div><form-commands><button type='submit'>Send</button></form-commands><block-items><button>Rename</button></block-items><index-menu><button>All</button></index-menu><picked-bar><button>None</button></picked-bar><view-block><a href='#yard'>Yard</a></view-block><form-value><a href='#hall'>Hall</a></form-value><value-copy><a href='#gate'>Gate</a></value-copy><menu-section><menu-block><button role='radio'>Soft</button></menu-block></menu-section>";
 		// the sizes on a phone, where the letters are half as high as a finger needs
 		rootStyle.setProperty("--lt-clickable-sz", "30px");
 		rootStyle.setProperty("--lt-readable-sz", "15px");
@@ -802,6 +819,7 @@ const testCases = {
 			for (const [styleName] of styleRows) {
 				document.adoptedStyleSheets = [...sharedSheets, await readFinger(`${libraryPath}/mlt-style-${styleName}.css`)];
 				assertEqual([...lookStage.querySelectorAll("button, a")].filter((buttonNode) => buttonNode.offsetHeight < 29).map((buttonNode) => `${buttonNode.textContent} ${buttonNode.offsetHeight}`), [], `${styleName}: too low`);
+				assertEqual([...lookStage.querySelectorAll("menu-head > button")].map((buttonNode) => buttonNode.offsetHeight >= 44), [true, true], `${styleName}: the buttons of the head of a menu`);
 				assertEqual(lookStage.querySelector("[role=radio]").offsetHeight >= 44, true, `${styleName}: a choice of ${lookStage.querySelector("[role=radio]").offsetHeight}`);
 				assertEqual([...lookStage.querySelectorAll(".command, form-commands > button")].filter((buttonNode) => parseFloat(getComputedStyle(buttonNode).paddingInlineStart) + parseFloat(getComputedStyle(buttonNode).paddingInlineEnd) < .95 * parseFloat(getComputedStyle(buttonNode).fontSize)).map((buttonNode) => buttonNode.textContent), [], `${styleName}: no room beside the words`);
 			}
