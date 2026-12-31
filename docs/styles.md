@@ -108,6 +108,18 @@ A brand may also set a colour of the style by its property on the root element, 
 | `--ui-pick` | What is chosen |
 | `--ui-ok`, `--ui-ask`, `--ui-bad`, `--ui-calm`, each also with `-back` | The text and the ground of a state |
 
+### The colours of a brand before a script runs
+
+`styles/brand-style.awk` of the project writes the same properties into a built style, for `BRAND_BACK`, `BRAND_FRONT`, `BRAND_PANE` and `BRAND_INK`:
+
+```sh
+BRAND_BACK="#102030" BRAND_FRONT="#ffcc00" awk -f styles/brand-style.awk < src/mlt261-styles/mlt-style-baseline.css > mlt-style-baseline-own.css
+```
+
+- The page has the colours of the brand from its first moment, and with no JavaScript too. A script that sets `brandProperties` of the same colours changes nothing then.
+- They stand in the file of that style alone. A person who takes another style gets it as it was made, and no script has to take them away.
+- To have a paler style as well, make it paler first. The colours of a brand stay as they were entered.
+
 ## Density of the colours
 
 `styles/saturate-style.awk` of the project makes a paler style out of a built one. `STYLE_SATURATION` is the per cent of the colour that is left: `100` is the style as it is, and `0` is all greys.
