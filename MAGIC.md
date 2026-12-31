@@ -15,6 +15,7 @@ Maintainer notes for this package: what matters when you change the code, and th
 - A comment in the source names a page and its heading. A heading that is renamed is searched for in `src` first.
 - The test of what `src/` says about the browser floor is `mlt-check.js`: a new feature that nothing works without is added there and in `docs/page.md`.
 - `src/mlt261/library-files.txt` is built by `build-library-files.py` from every file of `src`, and a worker of an application refuses a file that does not fit it. A change in `src` is not done until it has run, after every other build. The whole test run fails on a list that does not fit. The program has a copy in the other library, and a repair of one goes into both.
+- A place that takes text alone, such as an `option` or an accessible name, gets the words of an element from `src/mlt261/option-words.js`. Nothing else reads the name of an option out of a stylesheet.
 
 ## MLT and MPA
 

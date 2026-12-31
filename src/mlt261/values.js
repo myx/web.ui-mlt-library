@@ -1,7 +1,7 @@
 // How a value is written for a person, by the kind of its field. Views, tables and forms write it here.
 
 import { isKnownPoint, linePlot, linePoints } from "./line-plot.js";
-import { el, safeUrl } from "./markup.js";
+import { el, frag, safeUrl } from "./markup.js";
 import { phoneFormat, plainPhone } from "./phone-groups.js";
 import { pictureNode } from "./picture.js";
 
@@ -69,9 +69,13 @@ export const PHONE_SHAPE = /^(?=(?:\D*\d){3})[\d +().-]+$/;
 /** An address that a link takes, whole and with its scheme. */
 export const LINK_SHAPE = /^(?:https?:\/\/[^\s/?#]+\S*|(?:mailto|tel):[^\s?]+\S*)$/i;
 
-/** An option is a text, or a record with `id` and `name`. One with no name shows its id. */
+/** An option is a text, or a record with `id` and `name`. One with no name shows its id. A name is a text, an element, or a list of both. */
 export const optionId = (optionData) => String(optionData?.id ?? optionData);
-export const optionName = (optionData) => String(optionData?.name ?? optionId(optionData));
+export const hasNodeName = (optionData) => typeof optionData?.name === "object" && optionData.name !== null;
+/** The name as it is shown. An element is copied, so an option may be drawn many times. */
+export const nameNodes = (optionData) => [optionData?.name ?? optionId(optionData)].flat().map((namePart) => namePart instanceof Node ? namePart.cloneNode(true) : String(namePart));
+/** The name as a text. An element whose words stand in a stylesheet has none, and gives the id. */
+export const optionName = (optionData) => hasNodeName(optionData) ? nameNodes(optionData).map((namePart) => namePart.textContent ?? namePart).join("") || optionId(optionData) : String(optionData?.name ?? optionId(optionData));
 
 /** A moment is `{ time }` or a number, both in seconds since 1970, or a text such as `2026-05-04T09:30:00.000Z` or `2026-05-04 11:30 +0200`. */
 export function momentDate(momentValue) {
@@ -116,7 +120,7 @@ const fieldOption = (chosenValue, fieldData) => fieldData.options?.find((optionD
 
 function choiceText(chosenId, fieldData) {
 	const chosenOption = fieldOption(chosenId, fieldData);
-	return chosenOption === undefined ? plainText(chosenId) : optionName(chosenOption);
+	return chosenOption === undefined ? plainText(chosenId) : hasNodeName(chosenOption) ? frag(nameNodes(chosenOption)) : optionName(chosenOption);
 }
 
 /** Short marks, each whole on hover. With `commandName` each is a button that raises it with its text. The blanks between them keep the words apart for a search and a screen reader. */
@@ -128,10 +132,13 @@ export function tagsNode(tagList, commandName = null) {
 }
 
 /** One value in place of a list is a list of one. */
-const listText = (listValues, fieldData) => [listValues].flat().map((listValue) => choiceText(listValue, fieldData)).join(", ");
+function listText(listValues, fieldData) {
+	const shownParts = [listValues].flat().map((listValue) => choiceText(listValue, fieldData));
+	return shownParts.some((shownPart) => shownPart instanceof Node) ? frag(shownParts.flatMap((shownPart, partIndex) => partIndex > 0 ? [", ", shownPart] : shownPart)) : shownParts.join(", ");
+}
 
 /** A person or a team by name: that of the option, else the one the value carries, else the value. */
-const partyNode = (iconName, partyValue, fieldData) => el("value-name", { "data-icon": iconName }, optionName(fieldOption(partyValue, fieldData) ?? partyValue.name ?? optionId(partyValue)));
+const partyNode = (iconName, partyValue, fieldData) => el("value-name", { "data-icon": iconName }, nameNodes(fieldOption(partyValue, fieldData) ?? partyValue));
 
 function bytesText(byteCount) {
 	if (typeof byteCount !== "number") {

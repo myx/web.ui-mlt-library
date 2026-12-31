@@ -78,7 +78,7 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `autocomplete` | Of `text`, `password` and `mail`: what the browser may fill in, such as `one-time-code`. With none it fills in nothing |
 | `isTyped` | Of `period`: it is typed. Of `code`: it is typed in a field of fixed width, which scrolls inside itself. The key Tab leaves it as any other. Of `link`: the address is typed, and a link beside it opens it |
 | `language` | Of `code`: the `data-language` of the field and of the written `code`, for the application's own stylesheet or drawing |
-| `options` | Of `choice`, `several` and `icon`: texts, or records with `id` and `name`, see the next table |
+| `options` | Of `choice`, `several` and `icon`: texts, or records with `id` and `name`, see the next table. A name may be an element, see "A name that is an element" |
 | `shows` | Of `choice`, `record`, `person` and `team`: `menu`, `tabs`, `radio` or `search`. With none it is `search` where there are more than 20 options, else `radio` where an option has a `hint` or `fields` and there are at most seven options, else `menu`. Of `several`: `search`, which it also is with none and more than 20 options, see "Options found by typing" |
 | `columns` | Of `choice` and `several`: the options are the rows of a table, see "Options in a table". `shows` then holds nothing, and no number of options makes it a search |
 | `isRemote` | Of `choice`, `several`, `record`, `person` and `team`: the options are found at the service, see "Options found at the service" |
@@ -133,6 +133,21 @@ While the list is closed, Down and Up open it, and Enter and Escape do what they
 The page's own stylesheet of the language gives the words of `list-option.option-none > option-name` and of `search-none`.
 
 `foldText(plainText)` gives a text as this search compares it, with case and accents left out, for a search of the page’s own.
+
+## A name that is an element
+
+The `name` of an option may be an element, or a list of elements and texts. So its words can stand in the stylesheet of the language, and change with it:
+
+```js
+{ name: "measure", kind: "choice", label: "Measure", options: [{ id: "runs", name: el("span", { "data-t": "runs" }) }, { id: "cost", name: "Cost" }] }
+```
+
+- It works in every form of `choice` and `several`, in the `timeSpan` of a chart, in a view, and in the filter of a table.
+- Each drawing gets a copy, so the same options may be drawn many times. A listener on the element is not copied.
+- A menu, the input of a search and the accessible name of a row take text alone. They get the words as the page shows them, with what `::before` and `::after` write. They get them anew after each stylesheet that a `<link>` loads. A search finds an option by those words.
+- While there are no words yet, the `id` stands there.
+- Give such an option a `shortName` only where the short text tells enough: it has no full name on hover. The same holds for an `icon`, whose name on hover is the `id`.
+- A table orders by the text inside the element, and with none by the `id`.
 
 ## Options found at the service
 

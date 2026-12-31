@@ -1,0 +1,4 @@
+/* The words of the names in option-words.test.js, as the stylesheet of a language has them. */
+[data-t="runs"]::after { content: "Runs"; }
+[data-t="tokens"]::after { content: "Tokens"; }
+[data-t="lost"]::after { content: "Lost"; }

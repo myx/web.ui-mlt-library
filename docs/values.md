@@ -54,7 +54,7 @@ Any other kind is a plain text, and so is a value that is not what its kind take
 | `momentDate(moment)` | The `Date` of a moment |
 | `textNodes(text)` | The text, with each full timestamp in it as such a moment |
 | `linkNode(address, ...content)` | See [controls.md](controls.md) |
-| `optionId(option)`, `optionName(option)` | The ID and the name of an option, which is a text or a record |
+| `optionId(option)`, `optionName(option)` | The ID and the name of an option, which is a text or a record. Of a name that is an element, the text inside it, and with none the ID |
 
 ## A small line
 
