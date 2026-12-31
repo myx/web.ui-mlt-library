@@ -197,6 +197,21 @@ const testCases = {
 		assertEqual(getComputedStyle(cardPage.firstChild).borderTopStyle, "solid", `${lookName}: the edge`);
 	}),
 
+	"commands in words in the head of a list stand apart with an edge, and go under the name where there is no room": () => eachLook("<div style='font-size: 16px'><index-list><index-header><span>Work times of the hall, of the kitchen and of all the rooms on the second floor of the house</span><button class='worded'>Set the hours</button><button class='worded'>Overtime of all</button></index-header></index-list></div>", (lookStage, styleName, lookName) => {
+		const headNode = lookStage.querySelector("index-header"), nameNode = headNode.querySelector("span"), buttonNodes = [...headNode.querySelectorAll("button")];
+		const placesAt = (stageWidth) => {
+			headNode.closest("div").style.inlineSize = stageWidth;
+			return [headNode, nameNode, ...buttonNodes].map((partNode) => partNode.getBoundingClientRect());
+		};
+		const [wideHead, wideName, firstButton, secondButton] = placesAt("700px");
+		assertEqual([firstButton.left >= wideName.right, secondButton.left - firstButton.right >= 4, wideHead.right - secondButton.right < 20, Math.abs(firstButton.top - secondButton.top) < 1], [true, true, true, true], `${lookName}: one row, at its end`);
+		assertEqual(buttonNodes.map((commandNode) => [getComputedStyle(commandNode).borderTopStyle, parseFloat(getComputedStyle(commandNode).paddingInlineStart) > 4, getComputedStyle(commandNode).opacity, getComputedStyle(commandNode, "::after").fontSize !== "0px"]), [["solid", true, "1", true], ["solid", true, "1", true]], `${lookName}: a button with an edge, never faint, with its word`);
+		assertEqual(firstButton.height >= 2.4 * parseFloat(getComputedStyle(headNode).fontSize) - .5, true, `${lookName}: as high as a button in the head of a page`);
+		const [narrowHead, narrowName, ...narrowButtons] = placesAt("220px");
+		assertEqual([narrowName.width > 100, narrowButtons[0].top >= narrowName.bottom - 1, ...narrowButtons.flatMap((buttonPlace) => [Math.max(0, Math.round(buttonPlace.right - narrowHead.right)), Math.max(0, Math.round(buttonPlace.bottom - narrowHead.bottom))])], [true, true, 0, 0, 0, 0], `${lookName}: under the name, inside the head`);
+		assertEqual(narrowHead.right - narrowButtons.at(-1).right < 20, true, `${lookName}: the last one at the end of its row`);
+	}),
+
 	"the head of a menu is hardly higher than its rows": () => eachLook("<menu-section><menu-head><button data-menu-toggle='lamps' data-icon='menu'><menu-label>Lamps</menu-label><menu-arrow></menu-arrow></button><button class='button-clear' data-i='clear'></button></menu-head></menu-section>", (lookStage, styleName, lookName) => {
 		const headNode = lookStage.querySelector("menu-head"), headLetters = headNode.offsetHeight / parseFloat(getComputedStyle(headNode).fontSize);
 		assertEqual(headLetters <= (styleName === "desktop" ? 3.1 : 2.4), true, `${lookName}, ${headLetters} letters high`);

@@ -848,6 +848,17 @@ const testCases = {
 		assertEqual(sent, [["confirm", { weight: 1.25, count: null, plain: 1.2345, kept: 7 }]], "sent");
 	},
 
+	"short options of several stand in columns, as many as there is room for"() {
+		const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], { form } = createForm([{ name: "days", kind: "several", label: "Days", shows: "grid", options: dayNames, value: ["Friday"] }]);
+		const optionNodes = [...form.node.querySelectorAll("form-options > label")], columnsAt = (formWidth) => {
+			form.node.style.inlineSize = formWidth;
+			return new Set(optionNodes.map((optionNode) => Math.round(optionNode.getBoundingClientRect().left))).size;
+		};
+		assertEqual([columnsAt("640px") > 2, columnsAt("150px")], [true, 1], "the columns of a wide form and of a narrow one");
+		assertEqual(form.node.scrollWidth <= form.node.clientWidth, true, "nothing goes over the edge of a narrow form");
+		assertEqual([optionNodes.length, form.values().days], [7, ["Friday"]], "the options and the value are those of any several");
+	},
+
 	"the word of a switch stands as far from its box as the word of an option"() {
 		const { form: { node: formNode } } = createForm([{ name: "isLit", kind: "flag", label: "Lit" }, { name: "rooms", kind: "several", label: "Rooms", options: ["Hall"] }]);
 		const gapOf = (boxNode, wordNode) => Math.round(wordNode.getBoundingClientRect().left - boxNode.getBoundingClientRect().right), switchRow = formNode.querySelector("form-row[data-kind=flag]"), optionNode = formNode.querySelector("form-options > label");
