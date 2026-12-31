@@ -354,6 +354,19 @@ buildOutput.show(lines, firstNumber);
 - An output that takes the place of another one is told from it by a gap in the numbers, or by a number that goes back. For one that starts at the same number make a new `output-view`.
 - With a `findLabel` a search stands above the lines. It marks each line that holds the words, in any case, and says how many there are. `Enter` goes to the next one, and with Shift to the one before.
 
+### A line for commands
+
+```js
+const consoleOutput = new OutputView(outputNode, { label: "Console", onSend: (text) => runCommand(text), readSent: () => sentTexts, readOffers: () => ["help", "clear"] });
+```
+
+With `onSend` a line to type in stands below the lines, with the button `run`.
+
+- `onSend(text)` gives a promise, as in a conversation: the text stays in the line until it is taken, and a failure is said below it. The application adds what was typed to the lines, if it is to stand there.
+- `Enter` runs the line, on a phone too.
+- `readSent()` gives the texts of before, the newest first, and the application keeps them. The arrow up brings them back one by one. The arrow down goes the other way, and ends at what was half typed.
+- `readOffers()` gives the words that the browser offers while a person types. It is asked each time a person comes to the line.
+
 ### A task that runs
 
 ```js
@@ -512,7 +525,7 @@ Call it again with the whole list as the work goes on. With this `stamp` a step 
 
 ## A page in a frame
 
-`frameNode(address, title)` shows the page of another address inside the application. It fills its place, and a picture stands there until the page has come. An address that `el` refuses loads nothing. With `frameNode(address, title, { command: "menu" })` a half-round button stands at its edge on a plane narrower than 800 px, where the menus are behind the page, and raises that command. Put it into a screen with `isKept`, and it does not load again when a person returns, see "Windows" in [page.md](page.md).
+`frameNode(address, title)` shows the page of another address inside the application. It fills its place, and a picture stands there until the page has come. An address that `el` refuses loads nothing. `frameNode(address, title, { sandbox: "allow-scripts allow-forms" })` gives its page these rights and no others, in the words of the attribute `sandbox` of an `iframe`. Without `allow-top-navigation` the page cannot lead the application away. With no `sandbox` the page has the rights of any framed page. With `frameNode(address, title, { command: "menu" })` a half-round button stands at its edge on a plane narrower than 800 px, where the menus are behind the page, and raises that command. Put it into a screen with `isKept`, and it does not load again when a person returns, see "Windows" in [page.md](page.md).
 
 ## Small elements
 

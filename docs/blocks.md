@@ -48,7 +48,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `link` | `address`, `name`, `icon`, `hint`, `hasCopy` | A link. With `hasCopy` the address is shown, with the button that copies it |
 | `video` | `address`, `name`, `poster` | A film, played in its place, see below |
 | `value` | `value`, `field` | One value alone, written as its `field` declares |
-| `list` | `items`, `isNumbered` | A list, plain or numbered. An item is a value or a block |
+| `list` | `items`, `isNumbered`, `maxShown` | A list, plain or numbered. An item is a value or a block. What is over `maxShown` folds under its number, and with no `maxShown` nothing folds. Newer data leaves an open rest open |
 | `card` | `item`, `menu`, `fields`, `values`, `pages` | One person or thing whole: a head, a row of buttons, facts and tabs, see below |
 | `day-bars` | `rows`, `groupings`, `measure`, `label` | Amounts by day as a chart, stacked by what a person chooses, see below |
 | `compare` | `before`, `after`, `beforeName`, `afterName`, `around` | Two texts line beside line, see below |

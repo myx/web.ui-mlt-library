@@ -100,6 +100,16 @@ const SAMPLES = [
 		findNode.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
 		return screenNode("", outputNode);
 	}],
+	["Lists that fold their rest, one of them open", () => {
+		const [plainList, numberedList] = [false, true].map((isNumbered) => blockNode({ kind: "list", title: isNumbered ? "Steps" : "Changed files", isNumbered, maxShown: 2, items: ["hall.txt", "yard.txt", "gate.txt", "roof.txt"] }, "list", {}));
+		numberedList.querySelector("details").open = true;
+		return screenNode("", plainList, numberedList);
+	}],
+	["A console: an output, and a line for commands", () => {
+		const outputNode = el("output-view");
+		new OutputView(outputNode, { label: "Console", readSent: () => ["dim yard", "lit hall"], readOffers: () => ["help", "dim", "lit"], onSend: () => Promise.reject(new Error("There is no such lamp")) }).show(["lit hall", "The lamp of the hall is on.", { text: "dim yard: there is no such lamp", level: "error" }]);
+		return screenNode("", outputNode);
+	}],
 	["What was said, and a line to write in", () => {
 		const talkNode = el("talk-view");
 		new TalkView(talkNode, { label: "House", onSend: () => Promise.reject(new Error("No connection")) }).show([{ id: 1, writer: "Ann", moment: "2026-12-29T10:00:00Z", text: "Is the lamp of the hall on?" }, { id: 2, writer: "Bob", moment: "2026-12-29T10:01:00Z", text: "It is. I left it on for the guests, who come late.", isOwn: true }]);

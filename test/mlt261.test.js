@@ -1050,6 +1050,61 @@ const testCases = {
 		assertEqual(readList(), "2000, line 1000, line 2999, true", "with a number of the first line given");
 	},
 
+	async "a line under an output is run, brings back what was run before, and offers words"() {
+		const layoutLink = await addLayout(), outputNode = createPlane().enter(new PlainScreen()).screen.appendChild(el("output-view", { style: { "block-size": "300px" } }));
+		const sentTexts = ["dim yard", "lit hall"], waitTurn = () => new Promise((waitDone) => setTimeout(waitDone, 50));
+		let refusalText = "", offerCount = 0;
+		new OutputView(outputNode, { label: "Console", readSent: () => sentTexts, readOffers: () => ["help", `offer ${offerCount += 1}`], onSend: async (sentText) => {
+			if (refusalText) { throw new Error(refusalText); }
+			sentTexts.unshift(sentText);
+		} });
+		const fieldNode = outputNode.querySelector("talk-line input"), runButton = outputNode.querySelector("talk-line > .button-run"), faultNode = outputNode.querySelector("[role='alert']");
+		const pressKey = (keyName, keyParts = {}) => fieldNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true, ...keyParts })) ? "free" : "taken";
+		const typeText = (typedText) => { fieldNode.value = typedText; fieldNode.dispatchEvent(new InputEvent("input", { bubbles: true })); };
+		try {
+			assertEqual([fieldNode.getAttribute("autocapitalize"), fieldNode.spellcheck, fieldNode.autocomplete, runButton.dataset.i, runButton.hasAttribute("aria-disabled"), fieldNode.closest("label").className].join(), "none,false,off,run,true,label-command", "a line for commands");
+			assertEqual([pressKey("ArrowDown"), fieldNode.value].join(), "free,", "down, with nothing brought back");
+			typeText("half a");
+			assertEqual([pressKey("ArrowUp"), fieldNode.value, pressKey("ArrowUp"), fieldNode.value, pressKey("ArrowUp"), fieldNode.value].join(), "taken,dim yard,taken,lit hall,taken,lit hall", "up, to the oldest one");
+			assertEqual([pressKey("ArrowDown"), fieldNode.value, pressKey("ArrowDown"), fieldNode.value, pressKey("ArrowDown")].join(), "taken,dim yard,taken,half a,free", "down, to what was half typed");
+			pressKey("ArrowUp");
+			assertEqual([pressKey("Enter", { isComposing: true }), sentTexts.length].join(), "free,2", "a key of an input method runs nothing");
+			typeText("dim gate");
+			assertEqual([pressKey("Enter"), runButton.hasAttribute("aria-busy")].join(), "taken,true", "run");
+			await waitTurn();
+			assertEqual([sentTexts.join("+"), fieldNode.value, runButton.hasAttribute("aria-disabled"), pressKey("ArrowUp"), fieldNode.value].join(), "dim gate+dim yard+lit hall,,true,taken,dim gate", "it is gone from the line, and up begins with the last one");
+			refusalText = "No connection";
+			runButton.click();
+			await waitTurn();
+			assertEqual([faultNode.textContent, fieldNode.value].join(), "No connection,dim gate", "what failed stays, with its reason");
+			const offerTexts = () => [...fieldNode.list.options].map((offerNode) => offerNode.value).join();
+			fieldNode.dispatchEvent(new FocusEvent("focus"));
+			assertEqual(offerTexts(), "help,offer 1", "words of the application");
+			fieldNode.dispatchEvent(new FocusEvent("focus"));
+			assertEqual(offerTexts(), "help,offer 2", "read anew when a person comes to the line");
+			const [viewBox, listBox, lineBox] = [outputNode, outputNode.querySelector("output-list"), outputNode.querySelector("talk-line")].map((boxNode) => boxNode.getBoundingClientRect());
+			assertEqual([fieldNode.offsetHeight >= 24, runButton.offsetWidth > 0, listBox.height > 0, Math.abs(lineBox.top - listBox.bottom) < 1, lineBox.bottom <= viewBox.bottom].join(), "true,true,true,true,true", "its place under the lines");
+			typeText("dim the lamp of the yard ".repeat(20));
+			assertEqual([fieldNode.getBoundingClientRect().right <= runButton.getBoundingClientRect().left, runButton.getBoundingClientRect().right <= viewBox.right].join(), "true,true", "a long command stays inside its line");
+			const plainNode = el("output-view"), twoNode = el("output-view");
+			new OutputView(plainNode, { label: "Plain" });
+			new OutputView(twoNode, { label: "Two", onSend: () => {} });
+			assertEqual([plainNode.querySelector("talk-line"), twoNode.querySelector("datalist"), twoNode.querySelector("input").hasAttribute("list")].join(), ",,false", "no line without `onSend`, and no list without words");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "the word in a line to type in is of that line alone, and a field of a form with its name has none"() {
+		const layoutLinks = [await addLayout(), await addLayout("mlt-lang-en.css")], hostNode = createPlane().enter(new PlainScreen()).screen;
+		const wordsOf = (parentName) => ["message", "command"].map((lineName) => getComputedStyle(hostNode.appendChild(el(parentName, null, el("label", { class: `label-${lineName}` }))).firstElementChild, "::after").content);
+		try {
+			assertEqual([...wordsOf("talk-line"), ...wordsOf("form-row")].join(), '"Message","Command",none,none', "in a line, and in a form");
+		} finally {
+			layoutLinks.forEach((layoutLink) => layoutLink.remove());
+		}
+	},
+
 	async "an output follows its end, stays where a person reads, drops its oldest lines, and is searched"() {
 		const layoutLink = await addLayout(), outputNode = createPlane().enter(new PlainScreen()).screen.appendChild(el("output-view", { style: { "block-size": "300px" } }));
 		const makeLines = (firstNumber, lineCount) => Array.from({ length: lineCount }, (emptySlot, lineIndex) => `Line ${firstNumber + lineIndex}${(firstNumber + lineIndex) % 20 === 5 ? " Failed" : ""}`);
@@ -1760,6 +1815,10 @@ const testCases = {
 		innerFrame.dispatchEvent(new Event("load"));
 		assertEqual(madeFrame.hasAttribute("aria-busy"), false, "once it is there");
 		assertEqual(frameNode("javascript:alert(1)", "Bad").firstElementChild.hasAttribute("src"), false, "an address that nothing loads");
+	},
+
+	"the page in a frame gets the rights that are named, and with none named those of any page"() {
+		assertEqual(["allow-scripts allow-forms", "", undefined].map((givenRights) => String(frameNode("https://rig.example/", "Rig", { sandbox: givenRights }).firstElementChild.getAttribute("sandbox"))).join("|"), "allow-scripts allow-forms||null", "its rights");
 	},
 
 	async "motion: an animation of its own inside a screen or a row holds no move, and a move that starts again runs to its end"() {

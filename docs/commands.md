@@ -49,7 +49,7 @@ A button is known by its name alone. The set gives its icon, and the stylesheet 
 | `question` | `help` |
 | `turn` | `turn-order` |
 | `more` | `show-more` |
-| The name of the button | `add`, `install`, `menu`, `newest`, `open`, `open-tab`, `remove`, `reset`, `send`, `stop` |
+| The name of the button | `add`, `install`, `menu`, `newest`, `open`, `open-tab`, `remove`, `reset`, `run`, `send`, `stop` |
 
 ```js
 addButtons({ lamp: ["light-lamp"] });

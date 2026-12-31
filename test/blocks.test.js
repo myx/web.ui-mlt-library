@@ -455,6 +455,20 @@ const testCases = {
 		const listNode = drawBlock({ kind: "list", isNumbered: true, items: ["Hall", 1200, { kind: "menu", items: [{ name: "Off" }] }, { kind: "text", text: "Two" }] });
 		assertEqual([textsOf(listNode, ":scope > ol > li"), listNode.querySelector("[data-path]").dataset.path], [["Hall", "1,200", "Off", "Two"], "4/2/0"], "numbered");
 		assertEqual(textsOf(drawBlock({ kind: "list", items: ["Hall", { kind: "menu", items: [{ name: "Off" }] }] }, { ...testTools, itemNode: () => null }), ":scope > ul > li"), ["Hall"], "plain, and what nobody may do is left out");
+		const readFold = (listData, blockTools) => {
+			const drawnList = drawBlock({ kind: "list", ...listData }, blockTools), foldNode = drawnList.querySelector(":scope > details");
+			return [textsOf(drawnList, ":scope > :is(ul, ol) > li"), foldNode && [foldNode.open, foldNode.querySelector(":scope > summary.more-items").dataset.count, textsOf(foldNode, ":scope > :is(ul, ol) > li"), foldNode.lastElementChild.getAttribute("start")]];
+		};
+		assertEqual(readFold({ maxShown: 2, items: ["a", "b", "c", "d", "e"] }), [["a", "b"], [false, "3", ["c", "d", "e"], null]], "what is over the number folds, and is counted");
+		assertEqual(readFold({ maxShown: 2, isNumbered: true, items: ["a", "b", "c"] }), [["a", "b"], [false, "1", ["c"], "3"]], "a numbered list goes on with its numbers");
+		assertEqual([readFold({ maxShown: 2, items: ["a", "b"] }), readFold({ items: ["a", "b", "c"] })], [[["a", "b"], null], [["a", "b", "c"], null]], "as many as fit, and with no number given, nothing folds");
+		assertEqual(readFold({ maxShown: 1, items: ["a", { kind: "menu", items: [{ name: "Off" }] }] }, { ...testTools, itemNode: () => null }), [["a"], null], "what nobody may do is not counted");
+		const longList = { kind: "list", maxShown: 1, items: ["a", "b"] }, standingList = drawBlock(longList), isOpen = () => standingList.querySelector(":scope > details").open;
+		updateBlock(standingList, longList, 4, testTools);
+		const openStates = [isOpen()];
+		standingList.querySelector(":scope > details").open = true;
+		updateBlock(standingList, { ...longList, items: ["a", "b", "c"] }, 4, testTools);
+		assertEqual([...openStates, isOpen(), textsOf(standingList, "li")], [false, true, ["a", "b", "c"]], "what a person opened stays open under newer data");
 	},
 
 	"a message carries its icon, its reason and its code, and folds a long detail"() {
