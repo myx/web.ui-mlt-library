@@ -74,7 +74,7 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - Plant a fault only in a copy of the whole project outside the repository, with a run of the untouched copy as its control. A fault planted here can be committed with the work.
 - Before a publish that touches menus, forms or tables, run the sample page of the Hub in a copy that has the new files. Its cases read texts and elements that no case here reads.
 - A counted time (`elapsed`) that left the page is held by `values.js` until its next count, a second later at most, and then let go. So a list drawn many times without a pause takes more memory for a moment, and that is no leak.
-- A number or a time is written by script, so it stays in the old language when the `lang` of the page changes. What keeps a drawn part while its data is the same must compare the language too, as `syncList` does, or write its values again at each update, as the blocks do.
+- A number is written by script as a plain text, so it stays in the old language when the `lang` of the page changes. A `time` of `values.js` is written again by its one watcher of `lang`, and only while it stands in the page. What keeps a drawn part while its data is the same must compare the language too, as `syncList` does, or write its values again at each update, as the blocks do.
 
 ## Open
 

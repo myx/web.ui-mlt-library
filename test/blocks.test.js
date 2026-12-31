@@ -1,6 +1,6 @@
 // Runs in blocks.html. A test passes when its function returns, and fails when it throws.
 
-import { addCommands, el, entryButton, itemNode, stepNode, syncList, valueNode } from "../src/mlt261/index.js";
+import { addCommands, el, entryButton, itemNode, stepNode, syncList, toolItemReader, valueNode } from "../src/mlt261/index.js";
 
 const { addBlockKinds, blockNode, showPart, updateBlock } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`
@@ -36,6 +36,12 @@ const markupOf = (markdownText) => {
 };
 
 const testCases = {
+	"an item of a tool with `isMore` stands behind More in the bar, and one that nobody declared stands nowhere"() {
+		const readItem = toolItemReader([{ id: "rename", words: { en: "Rename" } }, { id: "remove", words: { en: "Take away" } }]), blockTools = { itemNode: (toolItem, itemPath) => { const itemEntry = readItem(toolItem); return itemEntry && entryButton({ ...itemEntry, id: "tool-item", argument: itemPath }); } };
+		const barNode = testStage.appendChild(blockNode({ kind: "record", fields: [["Lamps", 4]], commands: [{ button: "rename" }, { button: "burn" }, { button: "remove", isMore: true }] }, "0", blockTools)).querySelector("block-items");
+		assertEqual([textsOf(barNode, ":scope > button"), textsOf(barNode, "details button"), barNode.querySelectorAll("button").length, barNode.querySelector("details button").dataset.arg], [["Rename"], ["Take away"], 2, "0/commands/2"], "where each stands, by its place in the answer");
+	},
+
 	"a refused button in the bar of a block has its reason under its word, which stays on one line, and takes no press"() {
 		const drawnBlock = testStage.appendChild(blockNode({ kind: "record", fields: [["Lamps", 4]], commands: ["Rename", "Take away"] }, "0", { itemNode: (buttonLabel, itemPath) => entryButton({ id: "tool-item", icon: "remove", label: buttonLabel, argument: itemPath, refusal: buttonLabel === "Take away" && "Others use it" }) }));
 		const [freeButton, refusedButton] = drawnBlock.querySelectorAll("block-items > button"), [freeLabel, refusedLabel, reasonBox] = [freeButton.querySelector("menu-label"), refusedButton.querySelector("menu-label"), refusedButton.querySelector("menu-refusal")].map((partNode) => partNode.getBoundingClientRect());
