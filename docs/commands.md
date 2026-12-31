@@ -174,6 +174,7 @@ model.addEventListener("change", () => menu.draw());
 | `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is its picture, as `data-icon`. That of a choice stands beside its ring. **Where each choice of a block has a picture, each stands alone, with its ring at the end.** Otherwise they share one box, under a title |
 | `isAsking` | It opens a box first. The entry ends with three dots, and a screen reader is told of the box |
 | `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
+| `sample` | The name of a style, such as `soft`. The row then ends with a small sample of its head, its pane and a button. For a look of your own, set `--sample-head`, `--sample-pane` and `--sample-button` on `menu-sample[data-look="<name>"]` |
 | `isHeading` | A line of text over the entries after it, such as the name over the choices of one block. `icon` is its picture, as of a menu |
 | `isGauge` | A slider for a number, with `value`, `min`, `max` and `step`. The value stands beside the word, with `unit` after it. Once the person lets go, the command comes with `{ text }` as its `data` |
 
@@ -230,7 +231,7 @@ menu.show(() => [...hallMenus(), readInterface()]);
 | `everyone` of `look` and of `side` | A function that gives what is set for everyone, or `undefined`. The menu then has the choice `As set for everyone`, which is kept as an empty text. A side is `start` or `end` |
 | `blocks` | Entries of your own, after the others, such as a `Reset` with the picture `power` |
 
-- The menu lies open and flat. The languages come first, then those of the browser and of the system, the looks, the sides and the size, with a gap between them. Each language and side has its own picture, so only the looks have a title.
+- The menu lies open and flat. The languages come first, then those of the browser and of the system, the looks, the sides and the size, with a gap between them. Each language and side has its own picture, so only the looks have a title. Each look shows a small sample of itself, see `sample` above.
 - Call it once for a plane, at the start: it brings back what was chosen before. The function it gives makes the menu at each drawing.
 - **Wait for `readInterface.ready`** before you read a word out of a stylesheet: this promise is kept when the choices of the start are in place. It fails when a sheet does not come, as with no connection, so go on in both cases.
 - **Call `readInterface.refresh()` when a thing changes that you give**: the looks on offer, or what is set for everyone. It applies what is different, gives a promise too, and the menu shows it at its next drawing. A person who chose nothing follows, and an own choice holds.

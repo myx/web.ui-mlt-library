@@ -134,6 +134,22 @@ const testCases = {
 		assertEqual([parseFloat(ringStyle.inlineSize) >= parseFloat(getComputedStyle(choiceNode).fontSize), parseFloat(ringStyle.paddingTop) > 1], [true, true], `${lookName}, ${ringStyle.inlineSize}`);
 	}),
 
+	"the chosen row of a menu has a ground of its own over its whole width, in every style": () => eachLook("<menu-section><menu-block><button role='radio' aria-checked='false'>Soft</button><button role='radio' aria-checked='true'>Plain</button></menu-block><menu-block class='choice-cards'><button role='radio' aria-checked='false'>English</button><button role='radio' aria-checked='true'>Deutsch</button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		const rowGrounds = [...lookStage.querySelectorAll("[role=radio]")].map((rowNode) => getComputedStyle(rowNode).backgroundColor);
+		assertEqual([rowGrounds[0] !== rowGrounds[1], rowGrounds[2] !== rowGrounds[3]], [true, true], `${lookName}, ${rowGrounds.join(" ")}`);
+	}),
+
+	"a choice in a menu has letters of the menu's size, and groups stand clearly apart, in every style": () => eachLook("<menu-section><menu-block class='choice-cards'><button role='radio'>English</button><button role='radio'>Deutsch</button></menu-block><menu-block class='choice-cards'><button role='radio'>Browser</button></menu-block><menu-block><button role='radio'>Soft</button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		const rowPlaces = [...lookStage.querySelectorAll("button")].map((rowNode) => rowNode.getBoundingClientRect());
+		assertEqual([...lookStage.querySelectorAll("button")].map((rowNode) => getComputedStyle(rowNode).fontSize === getComputedStyle(rowNode.closest("menu-section")).fontSize), [true, true, true, true], `${lookName}, the letters`);
+		assertEqual(rowPlaces[2].top - rowPlaces[1].bottom >= 2.5 * (rowPlaces[1].top - rowPlaces[0].bottom), true, `${lookName}, ${rowPlaces[2].top - rowPlaces[1].bottom} between groups, ${rowPlaces[1].top - rowPlaces[0].bottom} inside`);
+	}),
+
+	"the sample of a look has the colours of its style": () => eachLook("<menu-sample data-look='baseline'></menu-sample><menu-sample data-look='soft'></menu-sample><menu-sample data-look='simple'></menu-sample><menu-sample data-look='boring'></menu-sample><menu-sample data-look='desktop'></menu-sample><p style='color: var(--ui-head); background-color: var(--ui-pane)'></p><button class='command'>Open</button>", (lookStage, styleName, lookName) => {
+		const sampleNode = lookStage.querySelector(`[data-look=${styleName}]`), sampleStyle = getComputedStyle(sampleNode), pageStyle = getComputedStyle(lookStage.querySelector("p"));
+		assertEqual([sampleStyle.borderTopColor, sampleStyle.backgroundColor, getComputedStyle(sampleNode, "::before").backgroundColor, sampleNode.offsetWidth > 10], [pageStyle.color, pageStyle.backgroundColor, getComputedStyle(lookStage.querySelector(".command")).backgroundColor, true], lookName);
+	}),
+
 	"a thing with no name has a faded word in its place, in every style": () => eachLook("<index-list><button class='tile'><b></b></button><button class='tile'><b>Hall</b></button></index-list><pane-block><b></b></pane-block>", (lookStage, styleName, lookName) => {
 		const [emptyName, fullName, paneName] = [...lookStage.querySelectorAll("b")].map((nameNode) => getComputedStyle(nameNode, "::after"));
 		assertEqual([emptyName.content, fullName.content, paneName.content], ['"No name"', "none", '"No name"'], lookName);
@@ -713,7 +729,7 @@ const testCases = {
 			Math.abs(sizeOf("modal-body > view-text") / sizeOf("modal-body") - 1.2) < .01,
 			parseFloat(styleOf("screen-body > view-image").inlineSize) > 8 * sizeOf("screen-body"),
 			Math.abs(parseFloat(fieldStyle.borderRadius) / parseFloat(fieldStyle.fontSize) - .5) < .01 && fieldStyle.borderTopColor !== fieldStyle.borderBottomColor,
-			blockStyle.boxShadow !== "none" && styleOf("menu-block > button").boxShadow === "none" && styleOf("menu-block > button").backgroundColor === "rgba(0, 0, 0, 0)"
+			blockStyle.boxShadow !== "none" && styleOf("menu-block > button").boxShadow === "none" && styleOf("menu-block > [aria-checked=false]").backgroundColor === "rgba(0, 0, 0, 0)"
 		], Array(5).fill(styleName === "baseline"), lookName);
 		lookName === "baseline light" && assertEqual([blockStyle.backgroundColor, blockStyle.color], ["rgb(255, 255, 204)", "rgb(85, 85, 51)"], "the box of the choices");
 	}),
@@ -736,7 +752,7 @@ const testCases = {
 	async "what a finger presses is as high as a finger needs, in every style"() {
 		const lookStage = document.getElementById("testStage"), rootStyle = document.documentElement.style, readFinger = async (sheetPath) => new CSSStyleSheet().replace((await fetchText(sheetPath)).replaceAll("(pointer: coarse)", "all").replaceAll("(pointer: fine)", "not all"));
 		const sharedSheets = await Promise.all(["mlt261/mlt.css", "mlt261-blocks/mlt-blocks.css"].map((sheetPath) => readFinger(`../src/${sheetPath}`)));
-		lookStage.innerHTML = "<div><button class='command'>By room</button></div><form-commands><button type='submit'>Send</button></form-commands><block-items><button>Rename</button></block-items><index-menu><button>All</button></index-menu><picked-bar><button>None</button></picked-bar><view-block><a href='#yard'>Yard</a></view-block><form-value><a href='#hall'>Hall</a></form-value><value-copy><a href='#gate'>Gate</a></value-copy>";
+		lookStage.innerHTML = "<div><button class='command'>By room</button></div><form-commands><button type='submit'>Send</button></form-commands><block-items><button>Rename</button></block-items><index-menu><button>All</button></index-menu><picked-bar><button>None</button></picked-bar><view-block><a href='#yard'>Yard</a></view-block><form-value><a href='#hall'>Hall</a></form-value><value-copy><a href='#gate'>Gate</a></value-copy><menu-section><menu-block><button role='radio'>Soft</button></menu-block></menu-section>";
 		// the sizes on a phone, where the letters are half as high as a finger needs
 		rootStyle.setProperty("--lt-clickable-sz", "30px");
 		rootStyle.setProperty("--lt-readable-sz", "15px");
@@ -744,6 +760,7 @@ const testCases = {
 			for (const [styleName] of styleRows) {
 				document.adoptedStyleSheets = [...sharedSheets, await readFinger(`${libraryPath}/mlt-style-${styleName}.css`)];
 				assertEqual([...lookStage.querySelectorAll("button, a")].filter((buttonNode) => buttonNode.offsetHeight < 29).map((buttonNode) => `${buttonNode.textContent} ${buttonNode.offsetHeight}`), [], `${styleName}: too low`);
+				assertEqual(lookStage.querySelector("[role=radio]").offsetHeight >= 44, true, `${styleName}: a choice of ${lookStage.querySelector("[role=radio]").offsetHeight}`);
 				assertEqual([...lookStage.querySelectorAll(".command, form-commands > button")].filter((buttonNode) => parseFloat(getComputedStyle(buttonNode).paddingInlineStart) + parseFloat(getComputedStyle(buttonNode).paddingInlineEnd) < .95 * parseFloat(getComputedStyle(buttonNode).fontSize)).map((buttonNode) => buttonNode.textContent), [], `${styleName}: no room beside the words`);
 			}
 		} finally {
