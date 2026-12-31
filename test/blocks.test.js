@@ -524,6 +524,16 @@ const testCases = {
 		assertEqual(textsOf(drawBlock({ kind: "gauges", items: [{ id: "load-1", name: wordNode("one"), value: 1 }, { id: "load-2", name: wordNode("two"), value: 1, limit: 8, badEnd: "odd" }] }), "[role=alert]").map((alertText) => alertText.match(/gauge (\S+)/)[1]), ["load-1", "load-2"], "an error names its ID");
 	},
 
+	"the states of narrow gauges stand below one another at the end of their line"() {
+		const drawnNode = drawBlock({ kind: "gauges", drawAs: "bars", items: [
+			{ id: "disk", name: "Disk", value: 27, limit: 32, warnFrom: 26, badFrom: 30 },
+			{ id: "load", name: "Load", value: 18, limit: 8, limitName: "Limit: 8 lamps in the hall", warnFrom: 8, badFrom: 16 }
+		] });
+		drawnNode.style.inlineSize = "11em";
+		const lineEnd = Math.round(drawnNode.querySelector("gauge-text").getBoundingClientRect().right);
+		assertEqual([...drawnNode.querySelectorAll(".gauge-level")].map((levelNode) => [levelNode.getBoundingClientRect().top >= levelNode.parentNode.querySelector("gauge-name").getBoundingClientRect().bottom, Math.round(levelNode.getBoundingClientRect().right) === lineEnd]), [[true, true], [true, true]], "below its name, at the end");
+	},
+
 	"a gauge that is not known, old or failed does not look like zero"() {
 		const drawnNode = drawBlock({ kind: "gauges", measure: { kind: "number" }, items: [{ id: "none", name: "None", value: null, limit: 8, warnFrom: 6 }, { id: "old", name: "Old", value: 4, limit: 8, warnFrom: 6, isOld: true, countedAt: "2026-05-04T10:00:00Z" }, { id: "fault", name: "Fault", value: null, problem: "No answer" }, { id: "zero", name: "Zero", value: 0, limit: 8 }] });
 		const gaugeItems = [...drawnNode.querySelectorAll("gauge-item")];

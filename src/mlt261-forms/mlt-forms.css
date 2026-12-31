@@ -37,6 +37,7 @@
 
 	form-row[data-kind="flag"]:has(> input) {
 		grid-template-columns: auto 1fr;
+		column-gap: var(--lt-gap);
 		align-items: center;
 	}
 

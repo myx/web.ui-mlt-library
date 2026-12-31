@@ -2014,8 +2014,10 @@
 		flex-direction: column;
 	}
 
+	/* what does not fit beside the name gathers at the end, so the states stand below one another */
 	.bars gauge-text {
 		order: -1;
+		justify-content: flex-end;
 	}
 
 	.bars gauge-name {

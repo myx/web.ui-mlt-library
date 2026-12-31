@@ -848,6 +848,13 @@ const testCases = {
 		assertEqual(sent, [["confirm", { weight: 1.25, count: null, plain: 1.2345, kept: 7 }]], "sent");
 	},
 
+	"the word of a switch stands as far from its box as the word of an option"() {
+		const { form: { node: formNode } } = createForm([{ name: "isLit", kind: "flag", label: "Lit" }, { name: "rooms", kind: "several", label: "Rooms", options: ["Hall"] }]);
+		const gapOf = (boxNode, wordNode) => Math.round(wordNode.getBoundingClientRect().left - boxNode.getBoundingClientRect().right), switchRow = formNode.querySelector("form-row[data-kind=flag]"), optionNode = formNode.querySelector("form-options > label");
+		const switchGap = gapOf(switchRow.querySelector("input"), switchRow.querySelector("label"));
+		assertEqual([switchGap > 0, switchGap], [true, gapOf(optionNode.querySelector("input"), optionNode.querySelector("option-name"))], "the two gaps");
+	},
+
 	async "a flag that is open has Yes and No and no answer at the start, and No is an answer"() {
 		const { form, sent } = createForm([
 			{ name: "answer", kind: "flag", isOpen: true, label: "Answer", required: true },
