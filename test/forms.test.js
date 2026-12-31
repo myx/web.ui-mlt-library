@@ -1214,16 +1214,12 @@ testCases["the picture of an option is seen beside its name, and an option with 
 	for (const fieldData of [{ kind: "icon", options: ["person1"] }, { kind: "choice", shows: "radio" }, { kind: "choice", shows: "tabs" }, { kind: "choice", shows: "search" }, { kind: "several" }]) {
 		const { form } = createForm([{ name: "who", label: "Who", required: true, options: nameOptions, ...fieldData }]);
 		fieldData.shows === "search" && typeText(form, "Who", "ada");
-		const nameNodes = [...rowOf(form, "Who").querySelectorAll("option-name")], textWidth = (nameNode) => {
+		assertEqual([...rowOf(form, "Who").querySelectorAll("option-name")].map((nameNode) => {
 			const textRange = document.createRange();
 			textRange.selectNodeContents(nameNode);
-			return textRange.getBoundingClientRect().width;
-		};
-		const pictureRooms = nameNodes.map((nameNode) => {
 			nameNode.style.justifySelf = "start";
-			return Math.round((nameNode.getBoundingClientRect().width - textWidth(nameNode)) / parseFloat(getComputedStyle(nameNode).fontSize));
-		});
-		assertEqual(pictureRooms, fieldData.kind === "icon" ? [2] : [2, 0], `${fieldData.kind} ${fieldData.shows ?? ""}, in letters`);
+			return Math.round((nameNode.getBoundingClientRect().width - textRange.getBoundingClientRect().width) / parseFloat(getComputedStyle(nameNode).fontSize));
+		}), fieldData.kind === "icon" ? [2] : [2, 0], `${fieldData.kind} ${fieldData.shows ?? ""}, in letters`);
 	}
 };
 
