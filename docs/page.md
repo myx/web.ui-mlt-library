@@ -94,6 +94,7 @@ A plane is one root with one stack of screens.
 | `openDialog(id, data)`, `addDialogs({ <id>: open })` | See [dialogs.md](dialogs.md) |
 | `openState(name)`, `addStates({ <name>: open })` | See "States" |
 | `showConnection(word)` | See "The connection" |
+| `showLine(id, { text, level, command, argument })` | See "A line that stays" |
 | `command(name, node, data)`, `onCommand(handler)` | Raises a command, and hears each one. See [commands.md](commands.md) |
 | `waitFor(node, promise)` | Marks what was pressed with `aria-busy` until the promise settles. The same press raises nothing meanwhile, until something else is pressed |
 | `say(...parts)` | Tells shortly that something is done, for the eye and for a screen reader. Texts or elements, for four seconds or until the next press or key, which does its own work too |
@@ -176,6 +177,22 @@ A screen with `isKept = true` is a window. It stays in the page, out of sight, w
 ### The connection
 
 `plane.showConnection(word)` puts the word on the plane as `data-net`. While it is `offline` or `connecting`, a line at the foot of the screen says so, with a button that raises `retry`. The screen ends above the line, so nothing is covered, and the head keeps its place and its buttons. The line stays away while the screen of that state is open.
+
+### A line that stays
+
+`plane.showLine(id, data)` puts a line at the foot of every screen, the one for nobody signed in too. It stays until it is closed, so use it for what a person must see and may answer later. The screen ends above it, and nothing is covered.
+
+```js
+plane.showLine("new-version", { level: "info", command: "new-version" });
+const closeLine = plane.showLine("look", { text: "You see the page as Ada", command: "look-end" });
+```
+
+- Its words stand in the language file, `net-line.<id> > span::after`. `text` is data, such as a name. Those of `new-version` come with MLT.
+- `level` is one of the [levels](controls.md#levels). With none it has the colour of the line of the connection, and no picture.
+- `command` gives it one button, which raises that command with `argument`. With none it has no button.
+- The same `id` again takes the place of its line. Lines of other names stand one under another, with that of the connection the lowest. Keep them few, because each takes room from the page.
+- The call gives a function that closes the line. A press on its button does not close it.
+- A text longer than two rows is cut.
 
 ### The line of the organisation
 

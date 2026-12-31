@@ -218,6 +218,44 @@ const testCases = {
 		layoutLinks.forEach((layoutLink) => layoutLink.remove());
 	},
 
+	async "a line that stays stands on every screen, beside that of the connection, until it is closed"() {
+		const layoutLinks = [await addLayout(), await addLayout("mlt-lang-en.css")], testPlane = createPlane(), raisedCommands = [], stackNode = testPlane.element.querySelector("line-stack");
+		assertEqual(stackNode?.getAttribute("role"), "status", "its place stands there from the start, for a screen reader");
+		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => raisedCommands.push(`${commandName} ${pressedNode.dataset.arg ?? ""}`));
+		const screenEnd = () => { const { offsetTop, offsetHeight } = testPlane.view.screen; return offsetTop + offsetHeight; };
+		const shownLines = () => [...testPlane.element.querySelectorAll("net-line")].filter((lineNode) => lineNode.getClientRects().length === 1);
+		const lineTops = () => shownLines().map((lineNode) => Math.round(lineNode.getBoundingClientRect().top - testPlane.element.getBoundingClientRect().top)).sort((oneTop, otherTop) => oneTop - otherTop);
+		testPlane.openState("error");
+		const wholeEnd = screenEnd();
+		const closeVersion = testPlane.showLine("new-version", { level: "info", command: "new-version" });
+		const versionLine = stackNode.querySelector("net-line.new-version");
+		assertEqual([versionLine.dataset.level, ...["span", "button.button-new-version"].map((partName) => getComputedStyle(versionLine.querySelector(partName), "::after").content.length > 4)].join(), "info,true,true", "its level, its words and those of its button");
+		assertEqual([screenEnd() < wholeEnd, screenEnd() <= lineTops()[0]].join(), "true,true", "the screen ends above it");
+		testPlane.openState("unknown");
+		assertEqual([shownLines().length, screenEnd() <= lineTops()[0]].join(), "1,true", "on the next screen too");
+		const closeFirst = testPlane.showLine("look", { text: "Ada", command: "look-end", argument: "ada" }), closeLook = testPlane.showLine("look", { text: "Bob", command: "look-end", argument: "bob" });
+		assertEqual(shownLines().length, 2, "one line for each name");
+		closeFirst();
+		assertEqual([shownLines().length, stackNode.querySelector("net-line.look > span").textContent].join(), "2,Bob", "the same name again is the same line");
+		testPlane.showConnection("offline");
+		const lineBoxes = shownLines().map((lineNode) => lineNode.getBoundingClientRect()).sort((oneBox, otherBox) => oneBox.top - otherBox.top);
+		assertEqual([lineBoxes.length, lineBoxes.slice(1).every(({ top: lineTop }, boxIndex) => Math.abs(lineTop - lineBoxes[boxIndex].bottom) < .1), screenEnd() <= lineTops()[0]].join(), "3,true,true", "with that of the connection, one right under another");
+		testPlane.showConnection("member");
+		stackNode.querySelectorAll("button").forEach((lineButton) => lineButton.click());
+		assertEqual(raisedCommands.join(), "new-version ,look-end bob", "their buttons");
+		stackNode.querySelector("net-line.look > button").focus();
+		closeLook();
+		assertEqual([shownLines().length, testPlane.view.screen.contains(document.activeElement)].join(), "1,true", "closed, and the focus goes on to the screen");
+		closeVersion();
+		assertEqual([shownLines().length, screenEnd()].join(), `0,${wholeEnd}`, "the screen has its whole room again");
+		testPlane.showLine("plain", { text: "Read only ".repeat(200) });
+		const plainLine = stackNode.querySelector("net-line.plain");
+		assertEqual([plainLine.querySelectorAll("button").length, plainLine.firstElementChild.offsetHeight <= plainLine.offsetHeight].join(), "0,true", "no command, no button, and a long text stays inside");
+		testPlane.destroy();
+		assertEqual([testPlane.element.querySelector("line-stack"), testPlane.element.style.getPropertyValue("--lt-lines")].join(), ",", "nothing of it is left");
+		layoutLinks.forEach((layoutLink) => layoutLink.remove());
+	},
+
 	async "a command is declared once, and a menu, a box and a head get what fits the subject"() {
 		addButtons({ remove: ["break-lamp"], check: ["light-lamp"] });
 		addCommands({

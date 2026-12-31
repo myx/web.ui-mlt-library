@@ -53,6 +53,9 @@ const SAMPLES = [
 		el("div", null, el("dt", null, "Tags"), el("dd", null, tagsNode(["Kids", "Second floor", "Guests"], "find-tag"))),
 		el("div", null, el("dt", null, "Marks"), el("dd", null, tagsNode(["Kids", "Second floor"])))))],
 	["The line of the organisation at the foot", () => screenNode("", el("p", { style: { margin: "auto" } }, "The sign-in stands in the middle"), el("screen-foot", { style: { "--ui-foot-line": "'Lamps and Sons, for all that shines'" } }))],
+	["Lines that stay at the foot", () => screenNode("", el("line-stack", { style: { position: "static" } },
+		...[["info", "info", "new-version", null, "new-version"], [null, null, "look", "You see the lamps as Bob", "stop"], ["error", "error", "failed", "The lamp of the hall does not answer, and nobody in the house knows for how long it will be so", "open"], ["done", "check", "saved", "All is saved", null]]
+			.map(([levelName, iconName, lineId, lineText, commandName]) => el("net-line", { class: lineId, "data-level": levelName, "data-i": iconName }, el("span", null, lineText), commandName && buttonNode(commandName)))))],
 	["Balloons", () => screenNode("", el("balloon-stack", { style: { position: "static", display: "grid" } },
 		...[["error", "stop", "The lamp in the hall does not answer", buttonNode("open", "open-lamp")], ["warn", "warn", "The key ends today"], ["done", "check", "Kitchen has connected"], ["info", "info", "A longer line of the service, to see how it stands where the place is narrow"]]
 			.map(([levelName, iconName, toldText, actNode = null]) => el("balloon-note", { "data-level": levelName, "data-i": iconName }, el("balloon-text", null, toldText), actNode, buttonNode("close")))))],

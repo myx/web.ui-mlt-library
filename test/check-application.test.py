@@ -38,6 +38,7 @@ def an_element_with_a_control_is_named_with_it():
         ("el(`img`);\n", "shop.js:1 img: pictureNode"),
         ('el( "iframe" );\n', "shop.js:1 iframe: frameNode"),
         ("html`<p><select></select></p>`;\n", "shop.js:1 select: a field of a form"),
+        ('el("net-line");\n', "shop.js:1 net-line: Plane.showLine"),
     ):
         exitStatus, shownLines, _ = check_files({"shop.js": scriptText})
         check_equal((exitStatus, shownLines), (1, ["FAIL 1 element made by hand, 1 script", "  " + expectedLine]), scriptText)

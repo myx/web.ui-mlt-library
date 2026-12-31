@@ -17,6 +17,7 @@ controlByElement = {
     "iframe": "frameNode",
     "img": "pictureNode",
     "input": "a field of a form, or FindBox",
+    "net-line": "Plane.showLine",
     "select": "a field of a form",
     "table": "the block `table`, or RecordTable",
     "textarea": "a field of a form",
@@ -37,7 +38,7 @@ guideElements = set(re.findall(r"[`<]([a-z][a-z0-9]*-[a-z0-9-]+)", guideText))
 for scriptPath in glob.glob(os.path.join(projectFolder, "src/**/*.js"), recursive=True):
     for calledName, _ in madeElement.findall(read_text(scriptPath)):
         if "-" in calledName and calledName not in guideElements:
-            controlByElement[calledName] = "MLT draws this itself"
+            controlByElement.setdefault(calledName, "MLT draws this itself")
 
 libraryFolders = set(os.listdir(os.path.join(projectFolder, "src")))
 ## each script with the name it is shown by

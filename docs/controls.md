@@ -165,7 +165,7 @@ const closeBalloon = plane.showBalloon({ text: "Kitchen has connected", level: "
 - Its cross closes it, and so does Escape while the focus is in it. The call gives a function that closes it too, for a news that is no longer true.
 - A screen reader reads it politely, with the word of its level.
 - `plane.clearBalloons()` takes all of them away. `Application` of MPA does it at a sign-out.
-- What a person must answer or must not miss is a box or a problem, and "Saved" after a press is `plane.say`.
+- What a person must answer or must not miss is a box or a problem, and "Saved" after a press is `plane.say`. What stays in sight and may wait is a line, see [page.md](page.md), "A line that stays".
 
 ## A link, and a text to copy
 
