@@ -11,15 +11,7 @@ assertSame(){ ## what is asserted, got, want
 assertSame "a style with no colour of a brand stays as it is" "$( awk -f styles/brand-style.awk <<< 'a { color: red; }' )" 'a { color: red; }'
 assertSame "the rule stands behind the style" "$( BRAND_PANE="#ffee00" awk -f styles/brand-style.awk <<< 'a { color: red; }' )" $'a { color: red; }\n:root { --ui-pane: #ffee00; --ui-pane-ink: #000000; --ui-pane-stripe: #fff129; }'
 
-## back, front, pane and ink of each brand, `-` for one left out. The greys and the blues go through both limits of brightness, step by step
-brandRows="$( awk 'BEGIN {
-	for (partLevel = 0; partLevel < 256; partLevel++) {
-		greyCode = sprintf("#%02X%02x%02x", partLevel, partLevel, partLevel);
-		blueCode = sprintf("#%02x%02x%02x", partLevel * 7 % 256, partLevel, 255 - partLevel);
-		print greyCode, blueCode, blueCode, "-" ; print "-", greyCode, greyCode, blueCode ; print blueCode, "-", "-", greyCode ;
-	}
-	print "#767676", "#949494", "#777777", "#757575" ; print "#757675", "-", "#757675", "-" ; print "-", "-", "-", "#224466" ; print "-", "#ffee00", "-", "-" ;
-}' )"
+brandRows="$( awk -f test/brand-rows.awk )"
 gotRules="$( while read -r brandBack brandFront brandPane brandInk ; do
 	BRAND_BACK="${brandBack#-}" BRAND_FRONT="${brandFront#-}" BRAND_PANE="${brandPane#-}" BRAND_INK="${brandInk#-}" awk -f styles/brand-style.awk < /dev/null
 done <<< "$brandRows" )"
