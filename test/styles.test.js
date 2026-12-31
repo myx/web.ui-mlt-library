@@ -154,6 +154,24 @@ const testCases = {
 		assertEqual(parseFloat(getComputedStyle(cardRow, "::before").marginLeft) > 5 * letterSize, true, `${lookName}, the ring at the end`);
 	}),
 
+	"the reason of an entry begins under its word, in every style": () => eachLook("<menu-section style='display: block; width: 300px'><menu-block><button data-icon='stop' aria-disabled='true'><menu-label>Stop</menu-label><menu-refusal>Others use it</menu-refusal></button><button aria-disabled='true'><menu-label>Go</menu-label><menu-refusal>Nothing to do</menu-refusal></button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		const wordRange = document.createRange(), startOf = (partNode) => { wordRange.selectNodeContents(partNode); return wordRange.getBoundingClientRect().left; };
+		const wordSteps = [...lookStage.querySelectorAll("button")].map((rowNode) => Math.abs(startOf(rowNode.querySelector("menu-refusal")) - startOf(rowNode.querySelector("menu-label"))));
+		assertEqual(wordSteps.map((wordStep) => wordStep < 1 || wordStep), [true, true], lookName);
+	}),
+
+	"the word of a heading stands over the words of the entries under it, in every style": () => eachLook("<menu-section style='display: block; width: 300px'><menu-block><menu-heading data-icon='open'><span>Tools</span></menu-heading><button data-icon='stop'><span>Stop</span></button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		const [headingStart, entryStart] = [...lookStage.querySelectorAll("span")].map((wordNode) => wordNode.getBoundingClientRect().left);
+		assertEqual(Math.abs(headingStart - entryStart) < 1.5 || headingStart - entryStart, true, lookName);
+		const headingNode = lookStage.querySelector("menu-heading");
+		assertEqual(getComputedStyle(headingNode, "::before").color, getComputedStyle(headingNode).color, `${lookName}, the picture has the colour of its word`);
+	}),
+
+	"a heading of a menu breaks a long word": () => eachLook(`<menu-section style='display: block; width: 240px'><menu-block><menu-heading>${"long".repeat(30)}</menu-heading></menu-block></menu-section>`, (lookStage, styleName, lookName) => {
+		const headingNode = lookStage.querySelector("menu-heading");
+		assertEqual(headingNode.scrollWidth <= headingNode.clientWidth, true, lookName);
+	}),
+
 	"the ring of a choice is as high as its letters, with a dot in it when chosen, in every style": () => eachLook("<menu-section><menu-block><button role='radio' aria-checked='true'>Plain</button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
 		const choiceNode = lookStage.querySelector("[role=radio]"), ringStyle = getComputedStyle(choiceNode, "::before");
 		assertEqual([parseFloat(ringStyle.inlineSize) >= parseFloat(getComputedStyle(choiceNode).fontSize), parseFloat(ringStyle.paddingTop) > 1], [true, true], `${lookName}, ${ringStyle.inlineSize}`);
