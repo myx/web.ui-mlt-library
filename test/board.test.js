@@ -359,6 +359,40 @@ const testCases = {
 		assertEqual([heardErrors, boardNode.classList.contains("packed")], [[], true], "it is drawn, narrower, wider, with a higher panel and with one more");
 	},
 
+	async "a part that leaves the page as its sizes are told raises no error, and is watched again once it is back"() {
+		const heardErrors = [], hearError = ({ message: errorMessage }) => heardErrors.push(errorMessage), someFrames = () => new Promise((framesDone) => setTimeout(framesDone, 100));
+		const partMakers = {
+			"board-panel": (hostNode) => new mlt.PanelBoard(hostNode.appendChild(el("panel-board")), { drawContent: () => el("p", null, "All") }).show(housePanels),
+			"side-split": (hostNode) => new mlt.SidePane(hostNode, { label: "Notes" }),
+			"item-calendar": (hostNode) => new mlt.ItemCalendar(hostNode, { label: "Routines", zone: "UTC", readEntries: async () => [] }),
+			"output-list": (hostNode) => new mlt.OutputView(hostNode.appendChild(el("output-view")), { label: "Output" }).show([{ id: 1, text: "A line" }]),
+			"talk-list": (hostNode) => new mlt.TalkView(hostNode.appendChild(el("talk-view")), { label: "Talk" })
+		};
+		window.addEventListener("error", hearError);
+		try {
+			for (const [partName, makePart] of Object.entries(partMakers)) {
+				const hostNode = testStage.appendChild(el("div", { style: { "inline-size": "600px", "block-size": "300px" } }));
+				makePart(hostNode);
+				let toldWidth = 0;
+				const firstTold = new ResizeObserver(([{ contentRect: toldBox }]) => { toldWidth = toldBox.width; firstTold.disconnect(); hostNode.remove(); });
+				firstTold.observe(hostNode.querySelector(partName));
+				await someFrames();
+				assertEqual([toldWidth > 0, hostNode.isConnected, heardErrors], [true, false, []], partName);
+			}
+			const { boardNode } = drawBoard(), rowsNow = () => Number(boardNode.firstChild.style.getPropertyValue("--panel-rows"));
+			await someFrames();
+			const rowsBefore = rowsNow();
+			boardNode.remove();
+			boardNode.querySelector("p").style.height = "500px";
+			await someFrames();
+			testStage.append(boardNode);
+			await someFrames();
+			assertEqual([rowsBefore < 500, rowsNow() > 500], [true, true], "a panel that grew while it was away has its rows");
+		} finally {
+			window.removeEventListener("error", hearError);
+		}
+	},
+
 	async "a list whose lines get room, so that its end is in view, raises no error on the page"() {
 		const heardErrors = [], hearError = ({ message: errorMessage }) => heardErrors.push(errorMessage), someFrames = () => new Promise((framesDone) => setTimeout(framesDone, 100));
 		const hostNode = testStage.appendChild(el("div", { style: { display: "flex", "flex-direction": "column", "block-size": "200px", "inline-size": "150px" } })), listNode = el("div", { style: { flex: "1 1 0", "min-block-size": "0", overflow: "hidden auto", "line-height": "20px" } });
