@@ -100,7 +100,8 @@ export class Plane {
 				this.#shadeNode = rootElement.appendChild(el("pane-shade"));
 				this.#shadeNode.mltClick = () => this.closeContext();
 				// a window that turns puts the pane beside the page, and never lets one that stood there fall over it
-				const sizeObserver = new ResizeObserver(() => this.isContextOver && !this.#wasOver ? this.closeContext() : this.checkContext());
+				// put off, because a size changed while sizes are told is an error of the page
+				const sizeObserver = new ResizeObserver(() => setTimeout(() => this.isContextOver && !this.#wasOver ? this.closeContext() : this.checkContext()));
 				sizeObserver.observe(rootElement);
 				this.signal.addEventListener("abort", () => sizeObserver.disconnect());
 			}

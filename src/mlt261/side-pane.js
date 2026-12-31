@@ -64,12 +64,13 @@ export class SidePane {
 			});
 		});
 		// one that stood beside the content never falls over it as the window gets narrow
-		new ResizeObserver(() => {
+		// put off, because a size changed while sizes are told is an error of the page
+		new ResizeObserver(() => setTimeout(() => {
 			if (this.isOpen && this.isOver && !this.#wasOver) {
 				this.close();
 			}
 			this.#holdContent();
-		}).observe(splitNode);
+		})).observe(splitNode);
 	}
 
 	get isOpen() {

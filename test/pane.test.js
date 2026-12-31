@@ -157,6 +157,22 @@ const testCases = {
 		});
 	},
 
+	async "a pane that goes with the width of the window raises no error on the page, also where the page changes its size with it"() {
+		const { planeNode, testPlane } = drawPlane("narrow", 1000), sizeStyle = testStage.appendChild(el("style", null, "plane:has(> context-screen.-lt-open) { block-size: 400px !important; }"));
+		const heardErrors = [], hearError = ({ message: errorMessage }) => heardErrors.push(errorMessage), someFrames = () => new Promise((framesDone) => setTimeout(framesDone, 100));
+		window.addEventListener("error", hearError);
+		try {
+			testPlane.openContext();
+			await someFrames();
+			planeNode.style.inlineSize = "360px";
+			await someFrames();
+			assertEqual([heardErrors, testPlane.context.classList.contains("-lt-open"), planeNode.offsetHeight], [[], false, 300], "the pane is gone, and the page has its other size");
+		} finally {
+			window.removeEventListener("error", hearError);
+			sizeStyle.remove();
+		}
+	},
+
 	"its width follows the letters and the place, and is a tenth more where it lies over the page"() {
 		const letterSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
 		for (const [planeWidth, wantedWidth] of [[390, letterSize * 5.5 + 390 * .088], [780, letterSize * 5.5 + 780 * .088], [800, letterSize * 5 + 64], [1280, letterSize * 5 + 102.4]]) {

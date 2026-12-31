@@ -1,6 +1,7 @@
 // Runs in board.html. A test passes when its function returns, and fails when it throws.
 
 const mlt = await import(`${new URLSearchParams(location.search).get("library") ?? "../src"}/mlt261/index.js`);
+const { EndList } = await import(`${new URLSearchParams(location.search).get("library") ?? "../src"}/mlt261/end-list.js`);
 
 const { el } = mlt, testReport = document.getElementById("testReport"), testStage = document.getElementById("testStage");
 let failedCount = 0;
@@ -356,6 +357,27 @@ const testCases = {
 		window.removeEventListener("error", hearError);
 		outerObserver.disconnect();
 		assertEqual([heardErrors, boardNode.classList.contains("packed")], [[], true], "it is drawn, narrower, wider, with a higher panel and with one more");
+	},
+
+	async "a list whose lines get room, so that its end is in view, raises no error on the page"() {
+		const heardErrors = [], hearError = ({ message: errorMessage }) => heardErrors.push(errorMessage), someFrames = () => new Promise((framesDone) => setTimeout(framesDone, 100));
+		const hostNode = testStage.appendChild(el("div", { style: { display: "flex", "flex-direction": "column", "block-size": "200px", "inline-size": "150px" } })), listNode = el("div", { style: { flex: "1 1 0", "min-block-size": "0", overflow: "hidden auto", "line-height": "20px" } });
+		const endList = new EndList(hostNode, listNode), newestButton = hostNode.querySelector(".button-newest"), drawLines = (lineCount) => endList.show(lineCount, (seenId) => lineCount - seenId, () => listNode.replaceChildren(...Array.from({ length: lineCount }, () => el("div", null, "A line that is broken into some more where the list is narrow"))));
+		window.addEventListener("error", hearError);
+		try {
+			drawLines(7);
+			await someFrames();
+			listNode.scrollTop = 0;
+			await someFrames();
+			drawLines(8);
+			await someFrames();
+			assertEqual(newestButton.hidden, false, "away from the end the button leads there");
+			hostNode.style.inlineSize = "900px";
+			await someFrames();
+			assertEqual([heardErrors, newestButton.hidden, listNode.offsetHeight], [[], true, 200], "all lines are in view, and the list has the room of the button");
+		} finally {
+			window.removeEventListener("error", hearError);
+		}
 	},
 
 	"a panel stands right below the other from the first picture on"() {

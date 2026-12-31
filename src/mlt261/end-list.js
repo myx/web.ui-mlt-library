@@ -27,7 +27,11 @@ export class EndList {
 		new ResizeObserver(() => {
 			const wasAtEnd = listNode.scrollHeight - listNode.scrollTop - shownHeight < END_ROOM;
 			shownHeight = listNode.clientHeight;
-			wasAtEnd && this.goToEnd();
+			if (wasAtEnd) {
+				listNode.scrollTop = listNode.scrollHeight;
+				// the button gives its room to the list, and a size changed while sizes are told is an error of the page
+				setTimeout(() => this.#isAtEnd() && this.#noteEnd());
+			}
 		}).observe(listNode);
 	}
 

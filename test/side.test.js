@@ -29,6 +29,21 @@ const pressKey = (targetNode, keyName) => { const keyEvent = new KeyboardEvent("
 const sendPointer = (targetNode, eventName, { across: pointerAcross, down: pointerDown }, splitNode) => { const splitBox = splitNode.getBoundingClientRect(); targetNode.dispatchEvent(new PointerEvent(eventName, { bubbles: true, cancelable: true, button: 0, clientX: splitBox.left + splitBox.width * pointerAcross / 100, clientY: splitBox.top + splitBox.height * pointerDown / 100 })); };
 
 const testCases = {
+	async "a side that goes with the width of the window raises no error on the page, also where the application changes a size then"() {
+		const heardErrors = [], hearError = ({ message: errorMessage }) => heardErrors.push(errorMessage), someFrames = () => new Promise((framesDone) => setTimeout(framesDone, 100));
+		const { hostNode, planeNode, sidePane, splitNode } = drawSide({ onToggle: (isOpen) => { hostNode.style.paddingBlockEnd = isOpen ? "" : "40px"; splitNode.style.maxBlockSize = isOpen ? "" : "200px"; } });
+		window.addEventListener("error", hearError);
+		try {
+			sidePane.open();
+			await someFrames();
+			planeNode.style.inlineSize = "360px";
+			await someFrames();
+			assertEqual([heardErrors, sidePane.isOpen, splitNode.offsetHeight], [[], false, 200], "the side is gone, and the application was told");
+		} finally {
+			window.removeEventListener("error", hearError);
+		}
+	},
+
 	"a side stands at each edge, takes its part, and leaves the rest to the content"() {
 		const seenPlaces = ["start", "end", "top", "bottom"].map((edgeName) => {
 			const drawnSide = drawSide({ edge: edgeName });
