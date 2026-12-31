@@ -17,8 +17,9 @@ const waitUntil = async (isTrue, checkedMatter) => { const lastMoment = Date.now
 /** The pane as `mlt-templates.html` has it, and a box, so no file is read here. */
 const paneTemplates = new mlt.TemplateSet();
 document.body.append(
-	el("template", { id: "mlt-context-pane" }), el("template", { id: "mlt-modal-plane" }), el("template", { id: "mlt-modal-center-box" }));
+	el("template", { id: "mlt-context-pane" }), el("template", { id: "mlt-headed-pane" }), el("template", { id: "mlt-modal-plane" }), el("template", { id: "mlt-modal-center-box" }));
 document.getElementById("mlt-context-pane").content.append(el("context-screen", null, el("context-body", null, el("button", { class: "entry", "mlt-click": "chosen" }, "Entry"))));
+document.getElementById("mlt-headed-pane").content.append(el("context-screen", null, el("menu-head"), el("context-body", null, el("button", { class: "entry", style: { "block-size": "900px" } }, "Entry"))));
 document.getElementById("mlt-modal-plane").content.append(el("modal-plane"));
 document.getElementById("mlt-modal-center-box").content.append(el("modal-screen", null, el("modal-body", null, el("button", null, "OK"))));
 paneTemplates.adopt(document);
@@ -31,9 +32,9 @@ class NextScreen extends mlt.ScreenFullView {
 	}
 }
 
-const drawPlane = (contextOver, planeWidth = 360) => {
+const drawPlane = (contextOver, planeWidth = 360, contextTemplate = "context-pane") => {
 	const planeNode = testStage.appendChild(el("plane", { style: { position: "relative", "block-size": "300px", "inline-size": `${planeWidth}px` } }, el("screen", { class: "initial" }, el("button", { class: "opener", "mlt-click": "menu" }, "Menu"))));
-	const testPlane = new mlt.Plane(planeNode, { templates: paneTemplates, contextTemplate: "context-pane", contextOver }), heardCommands = [];
+	const testPlane = new mlt.Plane(planeNode, { templates: paneTemplates, contextTemplate, contextOver }), heardCommands = [];
 	testPlane.onCommand(({ detail: { command: commandName } }) => { heardCommands.push(commandName); });
 	return { planeNode, testPlane, heardCommands, screenNode: planeNode.querySelector("screen"), openerNode: planeNode.querySelector(".opener"), shadeNode: planeNode.querySelector("pane-shade") };
 };
@@ -112,6 +113,26 @@ const testCases = {
 		assertEqual([layerOf(shadeNode) > layerOf(screenNode), layerOf(testPlane.context) > layerOf(shadeNode)], [true, true], "the cover lies over the page and under the pane");
 		testPlane.closeContext();
 		assertEqual(placesNow().filter((placeData, placeIndex) => placeIndex !== 2), [false, false, "screen", false, "0px", "0px"], "closed again");
+	},
+
+	async "a pane over the page has a head with a title and a button that closes it, and one beside the page has none"() {
+		const { testPlane, heardCommands, openerNode } = drawPlane("narrow", 360, "headed-pane"), headNode = testPlane.context.querySelector("menu-head"), closeButton = headNode.querySelector("button.button-close");
+		const motionEnds = () => waitUntil(() => document.getAnimations().length === 0, "the end of the motion");
+		openerNode.focus();
+		testPlane.openContext();
+		await motionEnds();
+		const [paneBox, headBox, bodyBox] = [testPlane.context, headNode, testPlane.contextBody].map((partNode) => partNode.getBoundingClientRect());
+		assertEqual([headBox.top - paneBox.top, headBox.height > 20, bodyBox.top - headBox.bottom, bodyBox.bottom - paneBox.bottom], [0, true, 0, 0], "the head at the top, and the menus in the rest");
+		assertEqual([getComputedStyle(headNode.querySelector("menu-title"), "::after").content, getComputedStyle(closeButton, "::after").content], ['"Menu"', '"Close"'], "its words");
+		const pictureStyle = getComputedStyle(closeButton, "::before");
+		assertEqual([pictureStyle.maskImage.includes("close.svg"), pictureStyle.display], [true, "block"], "the picture of the button, which shows only as a box");
+		closeButton.click();
+		await motionEnds();
+		assertEqual([testPlane.isContextOver, document.activeElement === openerNode, heardCommands], [false, true, []], "closed, the focus back, and no command raised");
+		const widePlane = drawPlane("narrow", 1000, "headed-pane").testPlane;
+		assertEqual(widePlane.context.querySelector("menu-head").checkVisibility(), false, "beside the page");
+		assertEqual(Math.round(widePlane.contextBody.getBoundingClientRect().height - widePlane.context.getBoundingClientRect().height), 0, "the menus have the whole pane there");
+		assertEqual(drawPlane(null, 360, "headed-pane").testPlane.context.querySelector("menu-head").checkVisibility(), false, "a plane whose pane never lies over the page");
 	},
 
 	"the cover is a button with a name for a screen reader, which the eye does not see"() {
