@@ -16,6 +16,19 @@ const menuEntries = [[{ id: "add", icon: "add", label: "Add" }, { id: "retry", i
 const tileNode = (itemName, itemData) => itemNode({ icon: "info", name: itemName, lines: ["In the hall"], command: "show", ...itemData });
 const boxNode = (boxKind) => el("modal-screen", { "data-kind": boxKind }, el("modal-head", null, el("header-body", null, boxKind ?? "a plain box"), el("header-side", null, buttonNode("close"))),
 	el("modal-body", null, el("view-image", { "data-i": "warn" }), el("view-text", null, "Some words of the box."), el("view-commands", null, buttonNode("cancel"), Object.assign(buttonNode("ok"), { className: "button-ok main" }))));
+const sampleTools = {
+	itemNode: ({ name }) => buttonNode(name, null, { look: "command" }),
+	menuNode: () => buttonNode("menu"),
+	formNode: () => new Form({ id: "sample", fields: [{ name: "name", kind: "text", label: "Name", value: "Hall" }] }, { send: async () => {} }).node
+};
+/** A picture as data, since no drawing and no plain `http:` address is loaded. */
+const pictureAddress = () => {
+	const canvasNode = Object.assign(document.createElement("canvas"), { width: 160, height: 90 }), canvasPen = canvasNode.getContext("2d");
+	canvasPen.fillStyle = "#c80";
+	canvasPen.fillRect(0, 0, 160, 90);
+	return canvasNode.toDataURL();
+};
+const fromNow = (hourCount) => new Date(Date.now() + hourCount * 3600000).toISOString();
 const fieldNode = (labelText, fieldInput) => el("form-row", null, el("label", null, labelText), fieldInput);
 
 const SAMPLES = [
@@ -154,6 +167,35 @@ const SAMPLES = [
 		hostNode.querySelector("stage-card").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true }));
 		return screenNode("", hostNode);
 	}],
+	["Fields to type and to pick", () => screenNode("", new Form({ id: "picked", fields: [
+		{ name: "mail", kind: "mail", label: "Mail", value: "ada@lamps.example" }, { name: "word", kind: "password", label: "Password", value: "lamp" }, { name: "note", kind: "long", label: "Note", value: "Two lamps.\nBoth are on." },
+		{ name: "rule", kind: "code", isTyped: true, label: "Rule", value: "lamp on hall" }, { name: "from", kind: "clock", label: "From", value: "08:30" }, { name: "at", kind: "moment", label: "At", value: "2026-05-04T09:30:00Z" },
+		{ name: "colour", kind: "colour", label: "Colour", value: "#cc8800" }, { name: "plan", kind: "file", label: "Plan" }, { name: "way", kind: "choice", label: "Way", shows: "tabs", options: ["Day", "Night"], value: "Day" },
+		{ name: "level", kind: "choice", label: "Light", options: [{ id: "low", name: "Low", hint: "For the night" }, { id: "full", name: "Full", refusal: "The fuse is weak" }], value: "low" }, { name: "rooms", kind: "several", label: "Rooms", options: ["Hall", "Yard", "Roof"], value: ["Hall", "Roof"] },
+		{ name: "keeper", kind: "person", label: "Keeper", value: "ada" }, { name: "crew", kind: "team", label: "Crew", shows: "search", value: "ada" }, { name: "lamp", kind: "record", label: "Lamp", collection: "lamps" }, { name: "mark", kind: "icon", label: "Mark", options: ["info", "group1", "device-mesh"], value: "group1" }
+	] }, { send: async () => {}, records: () => [{ id: "ada", name: "Ada" }, { id: "bo", name: "Bo" }] }).node)],
+	["Fields inside fields, and values that nobody types", () => screenNode("", new Form({ id: "shown", fields: [
+		{ name: "site", kind: "group", label: "Site", fields: [{ name: "street", kind: "text", label: "Street", value: "North 4" }] }, { name: "ports", kind: "rows", label: "Doors", value: [{ name: "Gate", width: 3 }, { name: "Hall", width: 1 }], fields: [{ name: "name", kind: "text", label: "Name" }, { name: "width", kind: "number", label: "Width", unit: "m" }] },
+		{ name: "tags", kind: "map", label: "Tags", value: { floor: "Ground" } }, { name: "size", kind: "bytes", label: "Size", value: 1500 }, { name: "since", kind: "elapsed", label: "Seen", value: fromNow(-5) }, { name: "names", kind: "list", label: "Names", value: ["Hall", "Yard"] },
+		{ name: "shop", kind: "link", label: "Shop", value: "https://lamps.example/" }, { name: "photo", kind: "image", label: "Picture", value: { address: pictureAddress(), text: "The hall" } }, { name: "key", kind: "copy", label: "Key", value: "lamp-1234" }
+	] }, { send: async () => {} }).node)],
+	["Messages of each level, one with its detail", () => screenNode("", ...["info", "done", "warn", "error", "danger"].map((levelName, levelIndex) => blockNode({ kind: "message", level: levelName, text: "The lamp of the hall was changed", ...(levelName === "error" && { reason: "No answer", code: "LAMP-7", detail: "The gate was asked twice.\nIt did not answer." }) }, levelIndex, {})))],
+	["A row of buttons, a link with its address, one value", () => screenNode("", blockNode({ kind: "menu", title: "The hall", items: [{ name: "add" }, { name: "copy" }, { name: "remove", isMore: true }] }, "menu", sampleTools), blockNode({ kind: "link", address: "https://lamps.example/hall", name: "The hall", icon: "info", hasCopy: true }, "link", {}), blockNode({ kind: "value", title: "Read by the meter", value: 1500, field: { kind: "bytes" } }, "value", {}))],
+	["Offers of which one opens, and a form that folds", () => screenNode("", blockNode({ kind: "select", title: "Find a lamp", options: [{ name: "By name", block: { kind: "form" } }, { name: "By place", isOpen: true, block: { kind: "form" } }] }, "offers", sampleTools), blockNode({ kind: "form", name: "More", isFolded: true }, "more", sampleTools))],
+	["Pages behind tabs, and blocks side by side", () => screenNode("", blockNode({ kind: "tabs", title: "The hall", pages: [{ name: "Facts", icon: "info", block: { kind: "record", fields: [["Lamps", 4]] } }, { name: "Log", block: { kind: "text", text: "None" } }] }, "tabs", {}), blockNode({ kind: "columns", blocks: [{ kind: "text", title: "Hall", text: "Two lamps" }, { kind: "text", title: "Yard", text: "One lamp" }] }, "columns", {}))],
+	["A table with numbered rows and a common head", () => screenNode("", blockNode({ kind: "table", title: "Lamps", hasNumbers: true, columns: [{ name: "room", label: "Room", kind: "text", icon: "open" }, { name: "day", label: "Day", kind: "number", unit: "h", group: "Light" }, { name: "night", label: "Night", kind: "number", unit: "h", group: "Light" }], rows: [["Hall", 4, 9], ["Yard", null, 11], { cells: ["Roof", 2, 0], menu: [{ name: "open" }] }] }, "table", sampleTools))],
+	["Steps as a block", () => screenNode("", blockNode({ kind: "steps", title: "New lamps", items: [{ name: "Order", state: "done" }, { name: "Hang", state: "now", hint: "3 rooms" }, { name: "Check" }] }, "steps", {}))],
+	["Gauges: well, near the limit, past it, not known", () => screenNode("", blockNode({ kind: "gauges", title: "The house", measure: { kind: "bytes" }, items: [{ id: "a", name: "Memory", value: 21e9, limit: 32e9, warnFrom: 26e9, badFrom: 30e9 }, { id: "b", name: "Disk", value: 27e9, limit: 32e9, warnFrom: 26e9, badFrom: 30e9 }, { id: "c", name: "Load", value: 18, limit: 8, limitName: "8 lamps", measure: { kind: "number" }, warnFrom: 8, badFrom: 16 }, { id: "d", name: "Yard", value: null, limit: 32e9 }] }, "gauges", {}))],
+	["What fills a whole, and the largest few", () => screenNode("", blockNode({ kind: "parts", title: "Disk", measure: { kind: "bytes" }, whole: 460e9, parts: [{ id: "a", name: "Pictures", value: 120e9 }, { id: "b", name: "Plans", value: 41e9 }], leftOut: { count: 12, value: 6e9 } }, "parts", {}), blockNode({ kind: "ranked", title: "Largest folders", measure: { kind: "bytes" }, items: [{ id: "a", name: "Pictures", value: 120e9, menu: [{ name: "open" }] }, { id: "b", name: "Plans", value: 86e9 }], leftOut: { count: 40, value: 12e9 } }, "ranked", sampleTools))],
+	["A tile for each host, the worst first", () => screenNode("", blockNode({ kind: "states", title: "Hosts", items: [{ id: "a", name: "north", state: "check-well" }, { id: "b", name: "south", state: "check-failed", note: "No answer since noon", menu: [{ name: "open" }] }, { id: "c", name: "west", state: "check-warning" }, { id: "d", name: "east" }] }, "states", sampleTools))],
+	["The states of hosts over a day", () => screenNode("", blockNode({ kind: "state-bands", title: "Hosts today", label: "Hosts", eachLasts: "hour", moments: Array.from({ length: 12 }, (emptySlot, hourIndex) => `2026-05-04T${String(hourIndex).padStart(2, "0")}:00:00Z`), items: [
+		{ id: "a", name: "north", changes: [{ at: "2026-05-03T18:00:00Z", state: "check-well" }, { at: "2026-05-04T06:10:00Z", state: "check-failed", note: "No answer" }, { at: "2026-05-04T08:00:00Z", state: "check-well" }] }, { id: "b", name: "south", changes: [{ at: "2026-05-04T03:00:00Z", state: "check-warning" }] }] }, "bands", {}))],
+	["A cell for each day, and for each hour of a week", () => screenNode("", blockNode({ kind: "heat-calendar", title: "Lamps a day", label: "Lamps", measure: { kind: "number" }, moments: Array.from({ length: 90 }, (emptySlot, dayIndex) => new Date(Date.UTC(2026, 2, 1 + dayIndex)).toISOString().slice(0, 10)), values: Array.from({ length: 90 }, (emptySlot, dayIndex) => dayIndex % 17 === 5 ? null : dayIndex * 7 % 13) }, "days", {}),
+		blockNode({ kind: "heat-calendar", title: "Hours of light", label: "Light", measure: { kind: "number" }, weekHours: Array.from({ length: 7 }, (emptySlot, dayIndex) => Array.from({ length: 24 }, (otherSlot, hourIndex) => hourIndex < 6 ? 0 : (dayIndex + 1) * hourIndex % 11)) }, "hours", {}))],
+	["What was, runs and comes today", () => screenNode("", blockNode({ kind: "day-strip", title: "Today", label: "Today", from: fromNow(-8), until: fromNow(8), items: [{ id: "a", name: "Night lamps", at: fromNow(-7), state: "done" }, { id: "b", name: "Clean the hall", at: fromNow(-1), until: fromNow(1), state: "running" }, { id: "c", name: "Evening lamps", at: fromNow(5), state: "queued", menu: [{ name: "open" }] }] }, "strip", sampleTools))],
+	["A calendar of a month", () => screenNode("", blockNode({ kind: "calendar", label: "Routines", zone: "UTC", view: "month", day: "2026-05-06", entries: [{ id: "a", moment: "2026-05-04T02:00:00Z", name: "Night lamps", state: "failed" }, { id: "b", moment: "2026-05-06T02:00:00Z", name: "Night lamps", state: "done" }, { id: "c", moment: "2026-05-20T16:00:00Z", name: "Clean the hall" }] }, "calendar", {}))],
+	["A chart of three sources over time", () => screenNode("", blockNode({ kind: "chart", title: "Visits", label: "Visits by place", measure: { kind: "number", addsUp: "always" }, eachLasts: "day", moments: Array.from({ length: 10 }, (emptySlot, dayIndex) => `2026-05-${String(dayIndex + 1).padStart(2, "0")}`),
+		sources: ["Hall", "Yard", "Roof"].map((roomName, roomIndex) => ({ id: roomName, name: roomName, values: Array.from({ length: 10 }, (emptySlot, dayIndex) => 20 + (dayIndex * 7 + roomIndex * 5) % 23) })) }, "chart", {}))],
 	["Before the script runs", () => stateNode("loading", "connect")],
 	["Connecting", () => stateNode("connecting", "connect")],
 	["Offline", () => stateNode("offline", "offline")],
@@ -165,7 +207,7 @@ const SAMPLES = [
 ];
 
 const [styleChoice, schemeChoice] = ["styleChoice", "schemeChoice"].map((choiceId) => document.getElementById(choiceId));
-styleChoice.append(...(await (await fetch("../../styles/styles.list")).text()).trim().split("\n").map((listLine) => el("option", null, listLine.split(" ")[0])));
+styleChoice.append(...(await (await fetch(new URL("../../styles/styles.list", import.meta.url))).text()).trim().split("\n").map((listLine) => el("option", null, listLine.split(" ")[0])));
 styleChoice.addEventListener("change", () => { document.getElementById("look").setAttribute("href", `../../src/mlt261-styles/mlt-style-${styleChoice.value}.css`); });
 schemeChoice.addEventListener("change", () => { document.documentElement.style.colorScheme = schemeChoice.value; });
 document.documentElement.style.colorScheme = "light";
