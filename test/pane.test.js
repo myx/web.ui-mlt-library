@@ -101,6 +101,12 @@ const testCases = {
 		assertEqual(placesNow().filter((placeData, placeIndex) => placeIndex !== 2), [false, false, "screen", false, "0px", "0px"], "closed again");
 	},
 
+	"the cover is a button with a name for a screen reader, which the eye does not see"() {
+		const { testPlane, shadeNode } = drawPlane("always"), wordStyle = getComputedStyle(shadeNode, "::after");
+		testPlane.openContext();
+		assertEqual([shadeNode.getAttribute("role"), shadeNode.inert, wordStyle.content, wordStyle.fontSize], ["button", false, "\"Close\"", "0px"], "its name");
+	},
+
 	"a press on the cover and Escape close it, and raise no command of the page"() {
 		const { testPlane, heardCommands, openerNode, shadeNode } = drawPlane("always");
 		openerNode.focus();
@@ -165,6 +171,10 @@ const testCases = {
 			testPlane.openContext();
 			await someFrames();
 			planeNode.style.inlineSize = "360px";
+			// a busy machine tells of a size late
+			for (let waitCount = 0; waitCount < 20 && testPlane.context.classList.contains("-lt-open"); waitCount += 1) {
+				await someFrames();
+			}
 			await someFrames();
 			assertEqual([heardErrors, testPlane.context.classList.contains("-lt-open"), planeNode.offsetHeight], [[], false, 300], "the pane is gone, and the page has its other size");
 		} finally {

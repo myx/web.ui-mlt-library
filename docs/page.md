@@ -273,7 +273,7 @@ The option `contextOver` of `Plane` says where the pane stands:
 A pane that lies over the page:
 
 - Dims the page behind a cover, `pane-shade`, and keeps the pointer and the keyboard out of it.
-- Closes by a press on the cover, by Escape, by `closeContext()` and by a new screen. A box opens over it and leaves it open.
+- Closes by a press on the cover, which a screen reader names as the button "Close", by Escape, by `closeContext()` and by a new screen. A box opens over it and leaves it open.
 - Takes the focus, and gives it back as it closes.
 - Has the width `--lt-pane-size`, which an application may set. It follows the size of the letters and of the plane, and is a tenth more where the pane lies over the page.
 
