@@ -1912,6 +1912,27 @@ const testCases = {
 		}
 	},
 
+	async "a menu that a person unfolds by its head shows its rows with a motion, and a row that comes later has none"() {
+		const layoutLink = await addLayout(), motionNode = forceMotion(layoutLink);
+		try {
+			const homeBlocks = [[{ id: "leave" }]], { menu, hostNode, key } = createMenu([{ id: "home", facts: [{ id: "address", value: "Hall" }], blocks: homeBlocks }]);
+			const rowMoves = () => [...hostNode.querySelector("menu-section").children].slice(1).map((rowNode) => rowNode.getAnimations().map((rowMotion) => rowMotion.animationName ?? "a transition").join("+")).join();
+			await finishMotion();
+			key("home").click();
+			assertEqual(rowMoves(), "", "folded");
+			key("home").click();
+			assertEqual(rowMoves(), "mlt-unfold,mlt-unfold", "unfolded");
+			assertEqual(getComputedStyle(hostNode.querySelector(".card")).transitionProperty, "none", "the card moves with the rows, not on its own");
+			await finishMotion();
+			homeBlocks.push([{ id: "edit" }]);
+			menu.draw();
+			assertEqual(rowMoves(), ",,", "a new block");
+		} finally {
+			motionNode.remove();
+			layoutLink.remove();
+		}
+	},
+
 	/** `visibility` waits only as the pane closes: one that is hidden while it opens takes no focus. */
 	async "styles: the context pane opens in 165ms and closes in 225ms"() {
 		const layoutLink = await addLayout();

@@ -179,7 +179,7 @@ model.addEventListener("change", () => menu.draw());
 
 - **Give every menu that fits what is chosen, the most relevant first**: the chosen item, its group, the view itself, then the rest. One that does not fit is `null`.
 - **The place of a menu says whether it starts folded.** The first three stand open, as far as they begin on the screen. A later one stands open only where it fits whole. A menu with `hasNoHead`, and one that is not shown, have no place.
-- What a person unfolds, a menu or an entry with entries, comes into view: the pane scrolls just far enough to show its rows. Where they do not all fit, its head stands at the top. Folding, `open` and `draw` do not do that.
+- What a person unfolds, a menu or an entry with entries, comes into view: the pane scrolls just far enough to show its rows. Where they do not all fit, its head stands at the top. The rows slide in, unless the person asked for less motion. Folding, `open` and `draw` do not scroll.
 - A press on a head folds or unfolds its menu. That is kept until the place of the menu gives the same by itself: then the choice is forgotten.
 - `keepOpen` gets the keys that differ from the start, and `openKeys` brings them back: an entry that is open, a menu that the person folded, and `+<id>` for one that the person unfolded. Keep them for the session of the browser.
 - **Settings of the interface that belong to this client stand in a menu of their own, near the end.** `interfaceMenu` makes it, see "The menu of the interface".
