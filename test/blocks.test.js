@@ -462,6 +462,17 @@ const testCases = {
 		assertEqual([textsOf(drawBlock({ kind: "value", value: 0 }), "block-value"), textsOf(drawBlock({ kind: "value", value: null }), "block-value")], [["0"], [""]], "with no field");
 	},
 
+	"changes stand the removed first, each with its sign, and a removed one never folds"() {
+		const readChanges = (listNode) => [...listNode.querySelectorAll(":scope > li")].map((rowNode) => { const signNode = rowNode.querySelector(":scope > .state"); return [rowNode.querySelector(":scope > b").textContent, signNode && `${signNode.dataset.state} ${signNode.dataset.i}`, rowNode.querySelector("del") !== null, textsOf(rowNode, ":scope > small")]; });
+		const changeItems = [{ name: "new.txt", change: "added" }, { name: "plain.txt" }, { name: "hall", change: "changed", lines: ["dns", el("i", null, "target")] }, { name: "old.txt", change: "removed" }, { name: "odd.txt", change: "moved" }, { name: "gone.txt", change: "removed" }];
+		const allRows = [["old.txt", "removed remove", true, []], ["gone.txt", "removed remove", true, []], ["hall", "changed edit", false, ["dns", "target"]], ["new.txt", "added add", false, []], ["plain.txt", null, false, []], ["odd.txt", null, false, []]];
+		const wholeNode = drawBlock({ kind: "changes", items: changeItems });
+		assertEqual([readChanges(wholeNode.querySelector("ul")), wholeNode.querySelector("details")], [allRows, null], "all of them, with nothing folded");
+		const foldedNode = drawBlock({ kind: "changes", items: changeItems, maxShown: 3 });
+		assertEqual([readChanges(foldedNode.querySelector("ul")), foldedNode.querySelector("summary.more-items").dataset.count, readChanges(foldedNode.querySelector("details > ul"))], [allRows.slice(0, 3), "3", allRows.slice(3)], "the rest folds under its number");
+		assertEqual(readChanges(drawBlock({ kind: "changes", items: changeItems, maxShown: 1 }).querySelector("ul")), allRows.slice(0, 2), "both removed ones stay open");
+	},
+
 	"a list holds values and blocks, plain or numbered"() {
 		const listNode = drawBlock({ kind: "list", isNumbered: true, items: ["Hall", 1200, { kind: "menu", items: [{ name: "Off" }] }, { kind: "text", text: "Two" }] });
 		assertEqual([textsOf(listNode, ":scope > ol > li"), listNode.querySelector("[data-path]").dataset.path], [["Hall", "1,200", "Off", "Two"], "4/2/0"], "numbered");

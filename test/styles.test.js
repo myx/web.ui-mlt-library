@@ -373,6 +373,19 @@ const testCases = {
 		});
 	},
 
+	async "a change has its word, its colour and its place beside the name, in every style"() {
+		const { blockNode } = await import("../src/mlt261-blocks/index.js"), blocksSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261-blocks/mlt-blocks.css"));
+		const changesBlock = blockNode({ kind: "changes", items: ["removed", "changed", "added"].map((changeName) => ({ name: `${"a long name of a file/".repeat(6)}hall.txt`, change: changeName, lines: ["dns"] })) }, "0", {});
+		return eachLook(`<screen><screen-body>${changesBlock.outerHTML}</screen-body></screen>`, (lookStage, styleName, lookName) => {
+			document.adoptedStyleSheets.includes(blocksSheet) || (document.adoptedStyleSheets = [...document.adoptedStyleSheets, blocksSheet]);
+			const rowLooks = [...lookStage.querySelectorAll("li")].map((rowNode) => {
+				const signNode = rowNode.querySelector(".state"), signStyle = getComputedStyle(signNode), [nameBox, signBox, lineBox] = ["b", ".state", "small"].map((partSelector) => rowNode.querySelector(partSelector).getBoundingClientRect());
+				return { signColour: signStyle.color, partLooks: [getComputedStyle(signNode, "::after").content, signBox.left >= nameBox.right, lineBox.top >= nameBox.bottom - 1, rowNode.scrollWidth <= rowNode.clientWidth, contrastOf(colourParts(signStyle.color), colourParts(signStyle.backgroundColor)) >= 4.5] };
+			});
+			assertEqual([rowLooks.map(({ partLooks }) => partLooks), new Set(rowLooks.map(({ signColour }) => signColour)).size], [['"Removed"', '"Changed"', '"Added"'].map((signWord) => [signWord, true, true, true, true]), 3], lookName);
+		});
+	},
+
 	async "the ring of the focus is there and whole, also in a place that scrolls, in every style"() {
 		const blocksSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261-blocks/mlt-blocks.css")), oneButton = "<button type='button'>Hall</button>";
 		// no window is in front of this page, so a class stands for the focus of the keys

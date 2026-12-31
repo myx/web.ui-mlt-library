@@ -105,6 +105,9 @@ const SAMPLES = [
 		numberedList.querySelector("details").open = true;
 		return screenNode("", plainList, numberedList);
 	}],
+	["What changed, with its rest folded", () => screenNode("", blockNode({ kind: "changes", title: "Changed since the last run", maxShown: 4, items: [
+		{ name: "lamps/new-lamp.txt", change: "added" }, { name: "yard.example.org", change: "changed", lines: ["targets", "dns, location"] }, { name: "lamps/old-lamp.txt", change: "removed", lines: ["It goes off the router."] },
+		{ name: "a/very/long/way/to/a/file/that/does/not/fit/in/one/line/of/a/phone.txt", change: "changed" }, { name: "readme.txt" }] }, "changes", {}))],
 	["A console: an output, and a line for commands", () => {
 		const outputNode = el("output-view");
 		new OutputView(outputNode, { label: "Console", readSent: () => ["dim yard", "lit hall"], readOffers: () => ["help", "dim", "lit"], onSend: () => Promise.reject(new Error("There is no such lamp")) }).show(["lit hall", "The lamp of the hall is on.", { text: "dim yard: there is no such lamp", level: "error" }]);
