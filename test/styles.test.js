@@ -713,6 +713,12 @@ const testCases = {
 		], Array(3).fill(styleName === "baseline"), lookName);
 	}),
 
+	"the card at the head of a menu stands in line with the entries under it, and baseline has it see-through with a large pale picture": () => eachLook("<menu-section><pane-block data-i='person'><b>Ada</b></pane-block><menu-block><button data-icon='edit'>Edit</button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		const cardNode = lookStage.querySelector("pane-block"), cardBox = cardNode.getBoundingClientRect(), entryBox = lookStage.querySelector("button").getBoundingClientRect(), pictureStyle = getComputedStyle(cardNode, "::before");
+		assertEqual([Math.abs(cardBox.left - entryBox.left) < 1, Math.abs(cardBox.right - entryBox.right) < 1], [true, true], `${lookName}: in line`);
+		assertEqual([/\/ 0?\.\d+\)$|^rgba/.test(getComputedStyle(cardNode).backgroundColor), parseFloat(pictureStyle.inlineSize) > 2 * parseFloat(getComputedStyle(cardNode).fontSize), pictureStyle.opacity !== "1"], Array(3).fill(styleName === "baseline"), `${lookName}: see-through, a large picture, a pale one`);
+	}),
+
 	"baseline sets letters closer and list heads lighter where the plane is narrow, and draws the name of an item taller, and no other style does": () => eachLook("<plane><screen><index-list><index-header><span>Rooms</span></index-header><button class='tile'><b>Hall</b></button></index-list></screen></plane>", (lookStage, styleName, lookName) => {
 		const readLetters = (planeWidth) => {
 			lookStage.querySelector("plane").style.inlineSize = planeWidth;

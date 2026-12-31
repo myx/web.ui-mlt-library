@@ -36,6 +36,7 @@
 	.tile:where(:not(div)):hover { box-shadow: -.1em -.1em .15em light-dark(#fff, #444), .25em .25em .4em rgb(0 0 0 / .66); }
 	.tile:where(:not(div)):active { box-shadow: -.1em -.1em .15em light-dark(#fff, #444), .05em .05em .1em rgb(0 0 0 / .66); }
 	.tile[aria-pressed=true] { border-radius: .25em; box-shadow: var(--look-chosen); }
+	menu-section > pane-block { border-style: solid; border-width: 1px; }
 	pane-block, .card { border-radius: .4em; box-shadow: .1em .1em .2em rgb(0 0 0 / .45); }
 	modal-screen { border-style: solid; border-width: .1em; border-radius: .4rem .4rem .075rem .4rem; box-shadow: inset -.25rem -.25rem .5rem -.25rem #fff, inset .125rem .25rem .5rem -.25rem #000, inset -.35rem -.35rem .2rem -.3rem rgb(255 255 255 / .5), .25rem .25rem .25rem rgb(0 0 0 / .5); }
 	modal-head { border-start-start-radius: .4rem; border-start-end-radius: .4rem; }
