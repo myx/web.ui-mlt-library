@@ -377,6 +377,7 @@ const testCases = {
 	},
 
 	"one value stands on its own, of any kind"() {
+		assertEqual(drawBlock({ kind: "value", value: "person1", field: { kind: "icon" } }).querySelector("value-icon").offsetWidth > 9, true, "an icon is seen");
 		assertEqual(["bytes", "flag", "icon"].map((fieldKind) => drawBlock({ kind: "value", value: 1500, field: { kind: fieldKind } }).querySelector("block-value").firstChild.nodeName), ["#text", "INPUT", "VALUE-ICON"], "as its kind writes it");
 		assertEqual([textsOf(drawBlock({ kind: "value", value: 0 }), "block-value"), textsOf(drawBlock({ kind: "value", value: null }), "block-value")], [["0"], [""]], "with no field");
 	},

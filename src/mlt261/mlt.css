@@ -562,6 +562,12 @@
 		block-size: 100%;
 	}
 
+	/* the picture is the whole value, so it stands in the line as a letter does */
+	value-icon::before {
+		display: inline-block;
+		vertical-align: text-bottom;
+	}
+
 	/* the page of another address fills its place, and a picture stands there until it comes */
 	view-frame {
 		position: relative;

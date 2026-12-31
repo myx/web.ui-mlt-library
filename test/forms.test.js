@@ -1209,6 +1209,24 @@ testCases["an option with no cells is a row of its name, else of its id"] = () =
 	assertEqual(rowsOf(form, "Table").map((rowNode) => [...rowNode.cells].slice(1).map((cellNode) => cellNode.textContent)), [["First", ""], ["b", ""], ["c", ""]]);
 };
 
+testCases["the picture of an option is seen beside its name, and an option with none has no room for one"] = () => {
+	const nameOptions = [{ id: "a", name: "Ada", icon: "person1" }, { id: "b", name: "Ada" }];
+	for (const fieldData of [{ kind: "icon", options: ["person1"] }, { kind: "choice", shows: "radio" }, { kind: "choice", shows: "tabs" }, { kind: "choice", shows: "search" }, { kind: "several" }]) {
+		const { form } = createForm([{ name: "who", label: "Who", required: true, options: nameOptions, ...fieldData }]);
+		fieldData.shows === "search" && typeText(form, "Who", "ada");
+		const nameNodes = [...rowOf(form, "Who").querySelectorAll("option-name")], textWidth = (nameNode) => {
+			const textRange = document.createRange();
+			textRange.selectNodeContents(nameNode);
+			return textRange.getBoundingClientRect().width;
+		};
+		const pictureRooms = nameNodes.map((nameNode) => {
+			nameNode.style.justifySelf = "start";
+			return Math.round((nameNode.getBoundingClientRect().width - textWidth(nameNode)) / parseFloat(getComputedStyle(nameNode).fontSize));
+		});
+		assertEqual(pictureRooms, fieldData.kind === "icon" ? [2] : [2, 0], `${fieldData.kind} ${fieldData.shows ?? ""}, in letters`);
+	}
+};
+
 testCases["an option with an id alone shows its id, in a menu, among radios and in a search"] = () => {
 	assertEqual([["menu", "select > option:last-child"], ["radio", "label:last-child > option-name"], ["search", "list-option:last-child > option-name"]].map(([showsAs, namePlace]) => {
 		const { form } = createForm([{ name: "rig", kind: "choice", label: "Rig", required: true, shows: showsAs, options: [{ id: "a", name: "First" }, { id: "b" }] }]);

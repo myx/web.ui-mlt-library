@@ -91,7 +91,7 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `id`, `name` | The value, and the text shown |
 | `hint` | Shown under the name. In a `menu` it is the `title` |
 | `refusal` | Why it cannot be chosen now. The option is disabled, and the text stands in place of the hint. In a `menu` it follows the name in brackets. A value that is chosen already stays chosen |
-| `icon` | The `data-icon` of `option-name`, for the application's stylesheet. Not in a `menu`, and not in a table. In a field of the kind `icon`, an option with none has its `id` as the icon |
+| `icon` | A picture before the name, by its name as in [commands.md](commands.md), "The set of buttons". Not in a `menu`, and not in a table. In a field of the kind `icon`, an option with none has its `id` as the icon |
 | `shortName` | What `tabs` show, with the name as `title` |
 | `fields` | Of `choice` alone: see "Fields inside fields" |
 | `cells` | With `columns`: the values of its row, a list in the order of the columns or a record by their names |
