@@ -2,6 +2,7 @@
 
 import { buttonIcon } from "./buttons.js";
 import { el } from "./markup.js";
+import { isKeptWritten } from "./values.js";
 
 /** So many menus start unfolded. The height of a row, in letters, says whether the screen has room for more or fewer. */
 const OPEN_PLACES = 3, ROW_LETTERS = 2.75;
@@ -30,6 +31,10 @@ function mergeNodes(hostNode, wantedNodes) {
 		}
 		placeNode = keptNode.nextSibling;
 		if (keptNode.isEqualNode(wantedNode)) {
+			continue;
+		}
+		if (isKeptWritten(keptNode) || isKeptWritten(wantedNode)) {
+			keptNode.replaceWith(wantedNode);
 			continue;
 		}
 		if (keptNode.nodeType === Node.TEXT_NODE) {

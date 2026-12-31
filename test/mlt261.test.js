@@ -140,7 +140,7 @@ class PlainScreen extends ScreenFullView {
 /** A value as its field writes it: the markup of an element, or the text. */
 const writtenValue = (shownValue, fieldData) => {
 	const writtenNode = valueNode(shownValue, fieldData);
-	return writtenNode.outerHTML ?? writtenNode;
+	return writtenNode.outerHTML ?? writtenNode.textContent ?? writtenNode;
 };
 
 const testCases = {
@@ -1383,7 +1383,7 @@ const testCases = {
 		}
 		// a service may send one value where a list is due
 		assertEqual(["several", "list", "tags"].map((fieldKind) => el("div", null, valueNode("h", { kind: fieldKind, options: lampOptions })).textContent.trim()).join(), "Hall,Hall,h", "one value in place of a list");
-		assertEqual(valueNode(1200, { kind: "list" }), "1,200", "one number in place of a list");
+		assertEqual(writtenValue(1200, { kind: "list" }), "1,200", "one number in place of a list");
 		for (const fieldKind of [undefined, "number", "moment", "flag", "choice", "several", "link", "code", "bytes", "period", "list", "password"]) {
 			assertEqual(writtenValue(null, { kind: fieldKind }), "", `no value of ${fieldKind}`);
 		}
@@ -1552,6 +1552,22 @@ const testCases = {
 		const russianTexts = [writtenValue(1500, { kind: "bytes" }), writtenValue(5400, { kind: "period" }), writtenValue(["а", 1.5], { kind: "list" })];
 		document.documentElement.lang = "en";
 		assertEqual(russianTexts.join("; ").replaceAll("\u00a0", " "), "1,5 кБ; 1 ч 30 мин; а, 1,5", "in Russian");
+	},
+
+	async "a number that stands in the page follows its language, and is a text with no element of its own"() {
+		const shownValues = [[1234.5], [1234.5, { kind: "number", digits: 1, unit: "kg" }], [{ amount: 1234.5, currency: "EUR" }, { kind: "money" }], [12.5, { kind: "percent" }], [1500, { kind: "bytes" }], [5400, { kind: "period" }], [["a", 1.5], { kind: "list" }], ["lamp", { kind: "text" }]];
+		const shownNodes = shownValues.map((valueAndField) => testStage.appendChild(el("p", null, valueNode(...valueAndField)))), weekNode = testStage.appendChild(valueNode([{ day: 1, from: "09:00", to: "17:00" }], { kind: "week" }));
+		const readTexts = () => [...shownNodes, weekNode.querySelector("b")].map((shownNode) => shownNode.textContent), keptTexts = shownNodes.map((shownNode) => shownNode.firstChild), englishTexts = readTexts();
+		try {
+			document.documentElement.lang = "ru";
+			await new Promise((shortWait) => setTimeout(shortWait));
+			assertEqual(readTexts().join("; ").replace(/[\u00a0\u202f]/gu, " "), "1 234,5; 1 234,5 kg; 1 234,50 €; 12,5 %; 1,5 кБ; 1 ч 30 мин; a, 1,5; lamp; понедельник", "in Russian");
+			assertEqual([shownNodes.some((shownNode) => shownNode.firstElementChild), shownNodes.every((shownNode, nodeIndex) => shownNode.firstChild === keptTexts[nodeIndex])].join(), "false,true", "texts alone, and the same ones");
+		} finally {
+			document.documentElement.lang = "en";
+		}
+		await new Promise((shortWait) => setTimeout(shortWait));
+		assertEqual(readTexts().join("; "), englishTexts.join("; "), "and back");
 	},
 
 	"the version is the name of its folder"() {
@@ -2409,6 +2425,24 @@ const testCases = {
 		assertEqual(placeAfter(() => { menuList.pop(); }), 30, "one subject less");
 		menu.openCard(() => ({ id: "card", subject: "c1", blocks: [[{ id: "a" }, { id: "b" }, { id: "c" }]] }));
 		assertEqual(placeAfter(() => menu.back()), 30, "the way back from a card");
+	},
+
+	async "menu: a value that a redraw changed is still the new one after a change of the language"() {
+		const factList = [], menuList = [{ id: "lamp", facts: factList, blocks: [[{ id: "close" }]] }], { menu, hostNode } = createMenu(menuList);
+		testStage.append(hostNode);
+		for (const [shownShare, shownDay] of [[10, "2026-05-04"], [12.5, "2026-06-07"]]) {
+			factList.splice(0, 2, { id: "share", value: valueNode(shownShare, { kind: "percent" }) }, { id: "since", value: valueNode(shownDay, { kind: "day" }) });
+			menu.draw();
+		}
+		const readFacts = () => [...hostNode.querySelectorAll("dd")].map((factNode) => factNode.textContent.replaceAll("\u00a0", " ")).join("; ");
+		assertEqual(readFacts(), "12.5%; Jun 7, 2026", "as redrawn");
+		try {
+			document.documentElement.lang = "de";
+			await new Promise((shortWait) => setTimeout(shortWait));
+			assertEqual(readFacts(), "12,5 %; 07.06.2026", "in German");
+		} finally {
+			document.documentElement.lang = "en";
+		}
 	},
 
 	"menu: a redraw keeps every element that stands for the same thing"() {
