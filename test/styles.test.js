@@ -249,6 +249,8 @@ const testCases = {
 				ringNode.localName === "button" && ringNode.classList.add("keyed");
 				const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(ringNode), ringRoom = Math.max(0, parseFloat(outlineWidth) + parseFloat(outlineOffset)), ringBox = ringNode.getBoundingClientRect(), placeName = `${lookName}, ${ringNode.parentNode.localName}`;
 				assertEqual([outlineStyle, parseFloat(outlineWidth) >= 2], ["solid", true], placeName);
+				// a glow outside is cut there, and one inside drowns pale letters
+				assertEqual(ringNode.localName === "button" && getComputedStyle(ringNode).boxShadow.includes("rgb(119, 255, 255)"), false, `${placeName}, it glows`);
 				for (let placeNode = ringNode.parentNode; placeNode !== lookStage; placeNode = placeNode.parentNode) {
 					if (getComputedStyle(placeNode).overflow !== "visible") {
 						const placeBox = placeNode.getBoundingClientRect();
@@ -722,14 +724,14 @@ const testCases = {
 	async "what a finger presses is as high as a finger needs, in every style"() {
 		const lookStage = document.getElementById("testStage"), rootStyle = document.documentElement.style, readFinger = async (sheetPath) => new CSSStyleSheet().replace((await fetchText(sheetPath)).replaceAll("(pointer: coarse)", "all").replaceAll("(pointer: fine)", "not all"));
 		const sharedSheets = await Promise.all(["mlt261/mlt.css", "mlt261-blocks/mlt-blocks.css"].map((sheetPath) => readFinger(`../src/${sheetPath}`)));
-		lookStage.innerHTML = "<div><button class='command'>By room</button></div><form-commands><button type='submit'>Send</button></form-commands><block-items><button>Rename</button></block-items><index-menu><button>All</button></index-menu><picked-bar><button>None</button></picked-bar>";
+		lookStage.innerHTML = "<div><button class='command'>By room</button></div><form-commands><button type='submit'>Send</button></form-commands><block-items><button>Rename</button></block-items><index-menu><button>All</button></index-menu><picked-bar><button>None</button></picked-bar><view-block><a href='#yard'>Yard</a></view-block><form-value><a href='#hall'>Hall</a></form-value><value-copy><a href='#gate'>Gate</a></value-copy>";
 		// the sizes on a phone, where the letters are half as high as a finger needs
 		rootStyle.setProperty("--lt-clickable-sz", "30px");
 		rootStyle.setProperty("--lt-readable-sz", "15px");
 		try {
 			for (const [styleName] of styleRows) {
 				document.adoptedStyleSheets = [...sharedSheets, await readFinger(`${libraryPath}/mlt-style-${styleName}.css`)];
-				assertEqual([...lookStage.querySelectorAll("button")].filter((buttonNode) => buttonNode.offsetHeight < 29).map((buttonNode) => `${buttonNode.textContent} ${buttonNode.offsetHeight}`), [], `${styleName}: too low`);
+				assertEqual([...lookStage.querySelectorAll("button, a")].filter((buttonNode) => buttonNode.offsetHeight < 29).map((buttonNode) => `${buttonNode.textContent} ${buttonNode.offsetHeight}`), [], `${styleName}: too low`);
 				assertEqual([...lookStage.querySelectorAll(".command, form-commands > button")].filter((buttonNode) => parseFloat(getComputedStyle(buttonNode).paddingInlineStart) + parseFloat(getComputedStyle(buttonNode).paddingInlineEnd) < .95 * parseFloat(getComputedStyle(buttonNode).fontSize)).map((buttonNode) => buttonNode.textContent), [], `${styleName}: no room beside the words`);
 			}
 		} finally {

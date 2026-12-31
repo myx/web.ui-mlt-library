@@ -140,4 +140,4 @@ STYLE_SATURATION=17 awk -f styles/saturate-style.awk < src/mlt261-styles/mlt-sty
 
 A style outside this project is one file with the same layers. The library needs no change for it.
 
-`--lt-ring-gap` is the room between an element and the ring of the focus around it. In a place of yours that scrolls, such as a strip of buttons, set it to `-.2em`: the ring then lies inside each button, and nothing cuts it. A style that draws a ring of its own takes it too: `outline-offset: var(--lt-ring-gap, .1em)`.
+`--lt-ring-gap` is the room between an element and the ring of the focus around it. In a place of yours that scrolls, such as a strip of buttons, set it to `-.2em`: the ring then lies inside each button, and nothing cuts it. Set `--lt-ring-glow` to `none` there too, for a style whose ring glows. A style that draws a ring of its own takes both: `outline-offset: var(--lt-ring-gap, .1em)` and `box-shadow: var(--lt-ring-glow, 0 0 .5em #7ff)`.
