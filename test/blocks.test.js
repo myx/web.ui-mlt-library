@@ -2,7 +2,7 @@
 
 import { addCommands, el, itemNode, stepNode, syncList, valueNode } from "../src/mlt261/index.js";
 
-const { addBlockKinds, blockNode, showPart } = await import(
+const { addBlockKinds, blockNode, showPart, updateBlock } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`
 );
 
@@ -36,6 +36,36 @@ const markupOf = (markdownText) => {
 };
 
 const testCases = {
+	"a block that changes in place has its numbers and times in the language the page has now, also with the same data"() {
+		const tenDays = Array.from({ length: 10 }, (emptySlot, dayIndex) => `2026-05-${String(dayIndex + 1).padStart(2, "0")}`), bigMeasure = { kind: "number", digits: 1 }, bigFigures = tenDays.map((dayText, dayIndex) => 1234567.5 + dayIndex);
+		const textsWithin = (blockNodes) => [...blockNodes.querySelectorAll("*")].flatMap((partNode) => [partNode.getAttribute("aria-label"), partNode.title, partNode.getAttribute("aria-valuetext"), ...[...partNode.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE).map(({ data }) => data)]).filter(Boolean).join("|");
+		const staleKinds = [], blockList = [
+			{ kind: "figures", items: [{ id: "a", name: "Power", value: 1234567.5, countedAt: "2026-05-04T11:00:00Z", compareWith: { name: "Before", value: 1000000.5 } }] },
+			{ kind: "gauges", measure: bigMeasure, items: [{ id: "a", name: "Power", value: 1234567.5, limit: 2345678.5, warnFrom: 2000000.5, badFrom: 2200000.5 }] },
+			{ kind: "parts", measure: bigMeasure, whole: 2345678.5, parts: [{ id: "a", name: "Hall", value: 1234567.5 }] },
+			{ kind: "ranked", measure: bigMeasure, items: [{ id: "a", name: "Hall", value: 1234567.5 }] },
+			{ kind: "state-bands", label: "Hosts", eachLasts: "day", moments: tenDays, items: [{ id: "a", name: "north", changes: [{ at: "2026-05-02", state: "done" }] }] },
+			{ kind: "heat-calendar", label: "Lamps", measure: bigMeasure, moments: tenDays, values: bigFigures },
+			{ kind: "day-strip", label: "Today", from: "2026-05-04T00:00:00Z", until: "2026-05-05T00:00:00Z", items: [{ id: "a", name: "Night lamps", at: "2026-05-04T15:00:00Z", state: "done" }] },
+			{ kind: "day-bars", label: "Power", measure: bigMeasure, groupings: [{ name: "room", label: "By room" }], rows: [{ day: "2026-05-04", room: "Hall", value: 1234567.5 }] },
+			{ kind: "chart", label: "Power", measure: { ...bigMeasure, addsUp: "always" }, eachLasts: "day", moments: tenDays, sources: [{ id: "hall", name: "Hall", values: bigFigures }] }
+		];
+		try {
+			for (const blockData of blockList) {
+				document.documentElement.lang = "en";
+				const drawnBlock = testStage.appendChild(drawBlock(blockData)), englishTexts = textsWithin(drawnBlock);
+				document.documentElement.lang = "ru";
+				updateBlock(drawnBlock, blockData, "0", testTools);
+				const russianTexts = textsWithin(testStage.appendChild(drawBlock(blockData)));
+				assertEqual(russianTexts === englishTexts, false, `${blockData.kind} says something of a language`);
+				textsWithin(drawnBlock) === russianTexts || staleKinds.push([blockData.kind, textsWithin(drawnBlock).slice(0, 160), russianTexts.slice(0, 160)]);
+			}
+		} finally {
+			document.documentElement.lang = "en";
+		}
+		assertEqual(staleKinds, [], "those that stay in the old one");
+	},
+
 	"a block carries its kind and its title"() {
 		const drawnNode = drawBlock({ kind: "text", title: "Lamps", text: "Two" });
 		assertEqual([drawnNode.localName, drawnNode.dataset.kind, textsOf(drawnNode, "h2"), textsOf(drawnNode, "p")], ["view-block", "text", ["Lamps"], ["Two"]], "the block");

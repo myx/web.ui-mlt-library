@@ -69,6 +69,24 @@ const testCases = {
 		assertEqual([...listNode.children].every((node, index) => node === oldNodes[index]), true, "same elements");
 	},
 
+	"list: a row that was drawn in another language is drawn again, and is not lit as a change"() {
+		const fieldList = createList(), plainList = createList({ update: null, stamp: ({ name }) => name }), classWatch = new MutationObserver(() => {});
+		// a row that nothing moves has the class for a moment only
+		const countLit = () => classWatch.takeRecords().filter(({ oldValue: oldClass }) => oldClass === "ui-row-light").length;
+		[fieldList, plainList].forEach(({ listNode }) => classWatch.observe(listNode, { subtree: true, attributeFilter: ["class"], attributeOldValue: true }));
+		const drawBoth = (itemList) => [fieldList, plainList].forEach(({ draw, counts }) => { counts.built.length = counts.updated.length = 0; draw(itemList); });
+		drawBoth([ONE, TWO]);
+		try {
+			document.documentElement.lang = "de";
+			drawBoth([ONE, TWO]);
+			assertEqual([fieldList.counts, plainList.counts, countLit()], [{ built: [], updated: ["a", "b"] }, { built: ["a", "b"], updated: [] }, 0], "in the new language");
+			drawBoth([ONE, { ...TWO, name: "Second" }]);
+			assertEqual([fieldList.counts, plainList.counts, countLit()], [{ built: [], updated: ["b"] }, { built: ["b"], updated: [] }, 2], "a change of a name in the same language");
+		} finally {
+			document.documentElement.lang = "en";
+		}
+	},
+
 	"list: focus, selection, scroll and typed text stay when a row changes and others come and go"() {
 		const { draw, listNode, names } = createList();
 		draw([ONE, TWO, THREE]);

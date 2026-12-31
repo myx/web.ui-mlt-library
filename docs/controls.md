@@ -191,6 +191,7 @@ model.addEventListener("change", () => syncList(document.querySelector("index-li
 ```
 
 - `syncList` draws a row only where it is new or its stamp changed. Every other row keeps its element, with its focus, its scroll and its typed text.
+- **A row that was drawn in another language counts as changed**, so its numbers and times are written in the new one. Call `syncList` again when the `lang` of the page changes. `PanelBoard` draws its panels anew then too.
 - Give `update` where a row holds a field or scrolls. Without it, a changed row is built again: the focus returns to the same place in it, and a typed text is lost.
 - A child that `syncList` did not make stays where it is.
 - Two items with one key are an error, because one of them would vanish.
