@@ -459,6 +459,12 @@ const testCases = {
 			sendAnswers.pop().sendDone();
 			await waitTurn();
 			assertEqual([fieldNode.value, sentTexts.length, document.activeElement === fieldNode].join(), ",3,true", "a sent text goes, and the focus is on the next");
+			typeText("Again");
+			sendButton.click();
+			talkNode.closest("screen").focus();
+			sendAnswers.pop().sendDone();
+			await waitTurn();
+			assertEqual(document.activeElement === fieldNode, true, "also where the screen has it, as after a press beside the talk");
 			const recordNode = el("talk-view");
 			new TalkView(recordNode, { label: "Record", drawText: (messageData) => el("em", null, messageData.text) }).show([makeMessage(0)]);
 			assertEqual([recordNode.querySelector("textarea"), recordNode.querySelector("em").textContent].join(), ",Message 0\nin two lines", "a talk that is only read has no line to write in, and the application may draw a text");
@@ -2018,6 +2024,29 @@ const testCases = {
 		assertEqual(testedPlane.screen, plainScreen, "current screen");
 		assertEqual(modalScreen.parent instanceof ScreenBlocker, true, "blocker below the modal");
 		assertEqual(modalScreen.parent.parent, plainScreen, "screen below the blocker");
+	},
+
+	"plane: a new screen takes the focus, unless a part of it has it already"() {
+		const testedPlane = createPlane(), firstScreen = testedPlane.enter(new PlainScreen()), pressedButton = el("button");
+		firstScreen.screen.append(pressedButton);
+		pressedButton.focus();
+		const nextScreen = testedPlane.enter(new PlainScreen());
+		assertEqual(document.activeElement === nextScreen.screen, true, "the screen itself, so the next Tab goes into it");
+		const formScreen = new PlainScreen(), fieldNode = el("input");
+		formScreen.insert = function (ownerPlane) {
+			PlainScreen.prototype.insert.call(this, ownerPlane);
+			this.screen.append(fieldNode);
+			fieldNode.focus();
+		};
+		testedPlane.enter(formScreen);
+		assertEqual(document.activeElement === fieldNode, true, "a field that has it keeps it");
+		const paneButton = el("button");
+		testedPlane.element.append(paneButton);
+		paneButton.focus();
+		testedPlane.enter(new ScreenModal(pageTemplates));
+		testedPlane.closeModal();
+		assertEqual(document.activeElement === paneButton, true, "after a box it is back beside the screen, as on an entry of the pane");
+		testedPlane.destroy();
 	},
 
 	"plane: a box keeps the keyboard, and gives it back to what opened it"() {

@@ -88,7 +88,7 @@ A plane is one root with one stack of screens.
 
 | Member | What it does |
 |---|---|
-| `enter(screen)` | Opens a screen. Every open one with the same priority or a lower one goes first |
+| `enter(screen)` | Opens a screen. Every open one with the same priority or a lower one goes first. The new one takes the focus, unless a part of it has it already, so the next Tab goes to its first control |
 | `closeModal()` | Closes the box on top, with no question |
 | `view`, `screen` | The screen on top, a box included. The full screen, below any box |
 | `openDialog(id, data)`, `addDialogs({ <id>: open })` | See [dialogs.md](dialogs.md) |
