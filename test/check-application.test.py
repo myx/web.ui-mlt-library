@@ -20,14 +20,14 @@ def check_equal(actualValue, expectedValue, checkedMatter):
 
 
 ## the status, the lines and the errors of a run over an application of these files
-def check_files(fileTexts):
+def check_files(fileTexts, *givenOptions):
     shutil.rmtree(workFolder, ignore_errors=True)
     os.makedirs(workFolder)
     for fileName, fileText in fileTexts.items():
         os.makedirs(os.path.dirname(os.path.join(workFolder, fileName)), exist_ok=True)
         with open(os.path.join(workFolder, fileName), "w", encoding="utf-8") as writtenFile:
             writtenFile.write(fileText)
-    checkRun = subprocess.run([sys.executable, "-B", checkFile, workFolder], capture_output=True, text=True)
+    checkRun = subprocess.run([sys.executable, "-B", checkFile, *givenOptions, workFolder], capture_output=True, text=True)
     return checkRun.returncode, checkRun.stdout.splitlines(), checkRun.stderr
 
 
@@ -77,6 +77,14 @@ def the_libraries_beside_the_scripts_are_not_read():
     check_equal((exitStatus, shownLines), (0, ["PASS 0 elements made by hand, 1 script"]), "a copy of MLT")
 
 
+def a_script_that_is_left_out_is_not_read():
+    fileTexts = {"shop.js": 'el("p");\n', "cart.js": 'el("input");\n', "maker/sign-in.js": 'el("iframe");\n', "maker/cart.js": 'el("a");\n'}
+    exitStatus, shownLines, _ = check_files(fileTexts, "--leave-out", "maker/sign-in.js", "--leave-out", "cart.js")
+    check_equal((exitStatus, shownLines), (1, ["FAIL 1 element made by hand, 2 scripts", "  maker/cart.js:1 a: linkNode"]), "two of four, by the names they are shown by")
+    exitStatus, _, errorText = check_files(fileTexts, "--leave-out", "sign-in.js")
+    check_equal((exitStatus, "sign-in.js" in errorText, "Traceback" in errorText), (2, True, False), "a name that no script has")
+
+
 def a_check_that_reads_nothing_fails():
     exitStatus, _, errorText = check_files({"index.html": "<p></p>\n"})
     check_equal((exitStatus, "no script" in errorText), (2, True), "a folder with no script")
@@ -85,7 +93,7 @@ def a_check_that_reads_nothing_fails():
 
 
 try:
-    for testCase in (an_element_with_a_control_is_named_with_it, an_element_that_the_library_draws_is_named, each_of_a_line_is_named_in_every_script, an_element_over_several_lines_is_named_by_its_first, what_an_application_may_write_passes, a_line_with_its_reason_passes, the_libraries_beside_the_scripts_are_not_read, a_check_that_reads_nothing_fails):
+    for testCase in (an_element_with_a_control_is_named_with_it, an_element_that_the_library_draws_is_named, each_of_a_line_is_named_in_every_script, an_element_over_several_lines_is_named_by_its_first, what_an_application_may_write_passes, a_line_with_its_reason_passes, the_libraries_beside_the_scripts_are_not_read, a_script_that_is_left_out_is_not_read, a_check_that_reads_nothing_fails):
         try:
             testCase()
             reportLines.append("PASS " + testCase.__name__.replace("_", " "))

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-## check-application.py <folder or script>... -- prints each element that the scripts of an application make by hand while MLT has a control for it, as `<script>:<line> <element>: <control>`.
+## check-application.py [--leave-out <script>]... <folder or script>... -- prints each element that the scripts of an application make by hand while MLT has a control for it, as `<script>:<line> <element>: <control>`.
 ## A line that needs an element of its own says why, in a comment: `// mlt-own: <reason>`. Folders named as those of MLT, and pages, are not read.
-## Exit 0 with none found, 1 with one, 2 where there was no script to read.
+## `--leave-out` takes the name that a script is shown by, for one of another maker or one that runs with no library.
+## Exit 0 with none found, 1 with one, 2 where there was no script to read or none of a name that is left out.
 
+import argparse
 import glob
 import os
 import re
@@ -40,15 +42,24 @@ for scriptPath in glob.glob(os.path.join(projectFolder, "src/**/*.js"), recursiv
         if "-" in calledName and calledName not in guideElements:
             controlByElement.setdefault(calledName, "MLT draws this itself")
 
+argumentReader = argparse.ArgumentParser(usage="check-application.py [--leave-out <script>]... <folder or script>...")
+argumentReader.add_argument("--leave-out", action="append", default=[])
+argumentReader.add_argument("givenPaths", nargs="*")
+givenArguments = argumentReader.parse_args()
 libraryFolders = set(os.listdir(os.path.join(projectFolder, "src")))
 ## each script with the name it is shown by
 scriptRows = []
-for givenPath in sys.argv[1:]:
+for givenPath in givenArguments.givenPaths:
     if os.path.isfile(givenPath):
         scriptRows.append((os.path.basename(givenPath), givenPath))
     for folderPath, folderNames, fileNames in os.walk(givenPath):
         folderNames[:] = [folderName for folderName in folderNames if folderName not in libraryFolders and not folderName.startswith(".")]
         scriptRows += [(os.path.relpath(os.path.join(folderPath, fileName), givenPath), os.path.join(folderPath, fileName)) for fileName in fileNames if fileName.endswith(".js")]
+unknownNames = set(givenArguments.leave_out) - {shownName for shownName, _ in scriptRows}
+if scriptRows and unknownNames:
+    print("check-application.py: no script %s to leave out" % ", ".join(sorted(unknownNames)), file=sys.stderr)
+    sys.exit(2)
+scriptRows = [scriptRow for scriptRow in scriptRows if scriptRow[0] not in givenArguments.leave_out]
 if not scriptRows:
     print("check-application.py: no script to read, give the folder of an application", file=sys.stderr)
     sys.exit(2)

@@ -136,6 +136,8 @@ It reads the scripts there and names each element that they make by hand while M
 
 A control of your own, such as one in a kind of field, may need a plain element. Its line then says why: `// mlt-own: a slider for the kind of field "stars"`.
 
+Leave out a whole script with `--leave-out <script>`, once for each, by the name the check shows: `--leave-out maker/sign-in.js`. This is for a script of another maker, and for one that runs with no library, such as that of a page for a fault. A name that no script has stops the check, so a script that was renamed is read again.
+
 ## Test
 
 One command runs every test page in the WebKit of macOS, and exits non-zero on a failure:
