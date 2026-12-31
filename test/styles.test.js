@@ -188,6 +188,15 @@ const testCases = {
 		assertEqual(rowPlaces[2].top - rowPlaces[1].bottom >= 2.5 * (rowPlaces[1].top - rowPlaces[0].bottom), true, `${lookName}, ${rowPlaces[2].top - rowPlaces[1].bottom} between groups, ${rowPlaces[1].top - rowPlaces[0].bottom} inside`);
 	}),
 
+	"a page of cards is one column in the middle, each card with room inside and an edge, and an empty page takes no place": () => eachLook("<div style='inline-size: 1200px; font-size: 16px'><page-cards><div class='card'><p>One</p><p>Two</p></div><div class='card'><p>Three</p></div></page-cards><page-cards></page-cards></div>", (lookStage, styleName, lookName) => {
+		const [cardPage, emptyPage] = lookStage.querySelectorAll("page-cards"), [firstCard, secondCard] = [...cardPage.children].map((cardNode) => cardNode.getBoundingClientRect());
+		const pagePlace = cardPage.getBoundingClientRect(), stagePlace = cardPage.parentNode.getBoundingClientRect(), textPlaces = [...cardPage.querySelectorAll("p")].map((textNode) => textNode.getBoundingClientRect());
+		assertEqual([pagePlace.width < 1100, Math.abs((pagePlace.left - stagePlace.left) - (stagePlace.right - pagePlace.right)) < 1, getComputedStyle(emptyPage).display], [true, true, "none"], `${lookName}: the column`);
+		assertEqual([secondCard.top - firstCard.bottom > 5, firstCard.width === secondCard.width], [true, true], `${lookName}: the cards under each other`);
+		assertEqual([textPlaces[0].left - firstCard.left > 8, textPlaces[0].top - firstCard.top > 5, textPlaces[1].top - textPlaces[0].bottom > 3], [true, true, true], `${lookName}: the room inside`);
+		assertEqual(getComputedStyle(cardPage.firstChild).borderTopStyle, "solid", `${lookName}: the edge`);
+	}),
+
 	"the head of a menu is hardly higher than its rows": () => eachLook("<menu-section><menu-head><button data-menu-toggle='lamps' data-icon='menu'><menu-label>Lamps</menu-label><menu-arrow></menu-arrow></button><button class='button-clear' data-i='clear'></button></menu-head></menu-section>", (lookStage, styleName, lookName) => {
 		const headNode = lookStage.querySelector("menu-head"), headLetters = headNode.offsetHeight / parseFloat(getComputedStyle(headNode).fontSize);
 		assertEqual(headLetters <= (styleName === "desktop" ? 3.1 : 2.4), true, `${lookName}, ${headLetters} letters high`);
