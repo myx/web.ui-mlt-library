@@ -31,7 +31,7 @@ A button is known by its name alone. The set gives its icon, and the stylesheet 
 
 **The picture stands in `::before`, and the words in `::after`.** `mlt.css` draws the picture of an element with `data-i` or `data-icon`, in the colour of its text. A stylesheet of a language that writes the words of a button in `::before` loses them behind the picture.
 
-- The library has these pictures, in the folder `i`: `add`, `back`, `check`, `close`, `connect`, `copy`, `danger`, `edit`, `error`, `info`, `install`, `key`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `question`, `remove`, `reset`, `retry`, `run`, `search`, `send`, `stop`, `to-do`, `turn` and `warn`. For persons and devices there are `account`, `person`, `person1` to `person4`, `group`, `group1` to `group4`, `device`, `device-ceiling`, `device-server`, `device-wifi2` and `device-wifi4`. A kind of group, device or person with no picture of its own has that of its family. `drag` is the handle, and `unknown` the neutral one.
+- The library has these pictures, in the folder `i`: `add`, `back`, `check`, `close`, `connect`, `copy`, `danger`, `edit`, `error`, `info`, `install`, `interface`, `key`, `language`, `letters`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `palette`, `question`, `remove`, `reset`, `retry`, `run`, `search`, `send`, `stop`, `to-do`, `turn` and `warn`. For persons and devices there are `account`, `person`, `person1` to `person4`, `group`, `group1` to `group4`, `device`, `device-ceiling`, `device-server`, `device-wifi2` and `device-wifi4`. A kind of group, device or person with no picture of its own has that of its family. `drag` is the handle, and `unknown` the neutral one.
 - An application adds its own in a later layer: `[data-i="lamp"]::before { mask-image: url(i/lamp.svg); }`. A name with no picture shows a neutral one, a dot in a ring, so nothing is ever drawn as a hole.
 - A button in a head shows its picture alone, and its word stays its accessible name. The class `worded` shows both.
 
@@ -95,7 +95,7 @@ group, the index, the account. The application describes them as data, and the s
 const menu = new MenuStack(plane.contextBody, { openKeys: readKept(), keepOpen: writeKept });
 menu.show(() => [
 	selected && { id: "session", subject: selected.id, clearCommand: "unpick", about: describe(selected), blocks: [[{ id: "stop", argument: selected.id, isDanger: true }]] },
-	{ id: "account", blocks: [[{ id: "language", icon: "globe", entries: () => [{ id: "set-language", argument: "en", label: "English", isChosen: true }] }]] }
+	{ id: "account", blocks: [[{ id: "language", icon: "language", entries: () => [{ id: "set-language", argument: "en", label: "English", isChosen: true }] }]] }
 ]);
 model.addEventListener("change", () => menu.draw());
 ```
@@ -120,15 +120,16 @@ model.addEventListener("change", () => menu.draw());
 | `isAsking` | It opens a box first. The entry ends with three dots, and a screen reader is told of the box |
 | `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
 | `isHeading` | A line of text over the entries after it, such as the name over the choices of one block. `icon` is its picture |
+| `isGauge` | A slider for a number, with `value`, `min`, `max` and `step`. The value stands beside the word, with `unit` after it. Once the person lets go, the command comes with `{ text }` as its `data` |
 
 - **Give every menu that fits what is chosen, the most relevant first**: the chosen item, its group, the view itself, then the rest. One that does not fit is `null`.
 - **The place of a menu says whether it starts folded.** The first three stand open, as far as they begin on the screen. A later one stands open only where it fits whole. A menu with `hasNoHead`, and one that is not shown, have no place.
 - A press on a head folds or unfolds its menu. That is kept until the place of the menu gives the same by itself: then the choice is forgotten.
 - `keepOpen` gets the keys that differ from the start, and `openKeys` brings them back: an entry that is open, a menu that the person folded, and `+<id>` for one that the person unfolded. Keep them for the session of the browser.
-- **Settings of the interface that belong to this client stand in a menu of their own, near the end**: the language, the look, the side of the menu. Give the choices as entries in `blocks`, a heading over each kind, so that nothing in it is to be opened first.
+- **Settings of the interface that belong to this client stand in a menu of their own, near the end.** `interfaceMenu` makes it, see "The menu of the interface".
 - `openCard` puts one menu over the whole pane, with a way back. A card whose function returns `null` is gone.
 - `draw` touches nothing where nothing changed, and keeps the focus where something did. The scroll stays too, but for a new `subject`.
-- Up and down go through the entries, right opens one, and left closes it or goes to the one above.
+- Up and down go through the entries, right opens one, and left closes it or goes to the one above. On a slider, left and right move it.
 
 | Call | What it does |
 |---|---|
@@ -138,6 +139,36 @@ model.addEventListener("change", () => menu.draw());
 | `open(entryKey)` | Opens an entry by its key, such as `account/language`, and unfolds its menu |
 | `openCard(readCard)`, `back()` | Puts one menu over the pane, and takes it off |
 | `depth` | How many menus lie over the pane |
+
+### The menu of the interface
+
+`interfaceMenu` makes the menu of what a person sets for this browser: the language, the look, the side of the menu and the size of the text. It works before a sign-in too, and a sign-out leaves the choices.
+
+```js
+const readInterface = interfaceMenu(plane, {
+	keptValues: new KeptValues("shop."),
+	drawMenu: () => menu.draw(),
+	language: { channels: [wordChannel, formWordChannel], labels: { en: "English", de: "Deutsch" } },
+	look: { channels: [lookChannel], labels: { baseline: "Baseline", simple: "Simple" } }
+});
+menu.show(() => [...hallMenus(), readInterface()]);
+```
+
+| Option | Meaning |
+|---|---|
+| `keptValues` | Keeps the choices: `get(name)`, `undefined` for none, and `set(name, text)`. `KeptValues` of MPA has both. The names are `language`, `look`, `menu-side` and `text-size` |
+| `drawMenu` | Draws the menus again after a choice |
+| `language`, `look` | `channels` are the sheets that change together, each a `StyleChannel`, see [styles.md](styles.md). `labels` has the choices by name, in their order. With fewer than two, there is no such block |
+| `blocks` | Entries of your own, after the others |
+
+- Call it once for a plane, at the start: it brings back what was chosen before. The function it gives makes the menu at each drawing.
+- The first choice of a language is `As the browser says`. It takes the first language of the person that `labels` has, else the first of `labels`. The `lang` of the page follows.
+- **Name each language in itself**, such as `Deutsch`, so that a person finds it in a page of any language.
+- The first look is the one of a new person. The link in the page names the same one.
+- Nobody has chosen a side: then the style decides it.
+- The size of the text goes from 80 to 150 percent, beside the zoom of the browser. It is the property `--lt-text-size`, a factor, see [page.md](page.md).
+- A sheet that does not load is no choice: the earlier one comes back, and the error goes to the page as an `unhandledrejection`.
+- The commands are `interface-language`, `interface-look`, `interface-side` and `interface-size`. Do not use these names for others: the menu takes them, and no other `onCommand` hears them.
 
 ## A button with a menu, and a panel
 

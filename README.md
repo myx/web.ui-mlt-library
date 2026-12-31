@@ -98,6 +98,7 @@ One folder is one version, and its name is the version. A published version is n
 | A subsystem and its tasks | `steps`, `OutputView`, the states, `commandButtons` |
 | A person, a product, a contact | The block `card`, `record` |
 | Problems | `problemNode`, the block `message` |
+| Settings of the interface: language, look, side of the menu, size of the text | `interfaceMenu` |
 | Help and manuals | `markdown` with contents and a find, `TreeList`, `FindBox` |
 | Settings | `Form`, the blocks `record` and `settings`, the kind of value `secret` |
 

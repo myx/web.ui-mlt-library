@@ -525,6 +525,105 @@ const testCases = {
 		assertEqual(heardCommands.join(), "clear-kept", "the application hears its own commands alone");
 	},
 
+	async "a gauge in a menu is a slider with its value, and raises its command once the person lets go"() {
+		const testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body")), gaugeMenu = new MenuStack(hostNode), heardTexts = [];
+		let gaugeValue = 100;
+		testPlane.onCommand(({ detail: { command: commandName, data: commandData } }) => heardTexts.push(`${commandName}=${commandData?.text}`));
+		gaugeMenu.show(() => [{ id: "view", blocks: [[{ id: "wide", isGauge: true, value: gaugeValue, unit: "%", min: 80, max: 150, step: 10 }, { id: "last" }]] }]);
+		const sliderNode = hostNode.querySelector("input"), pressKey = (keyName) => sliderNode.dispatchEvent(new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }));
+		assertEqual([sliderNode.type, sliderNode.min, sliderNode.max, sliderNode.step, sliderNode.value, sliderNode.closest("label").className, sliderNode.getAttribute("aria-valuetext"), hostNode.querySelector("menu-value").textContent].join(), "range,80,150,10,100,menu-gauge menu-word menu-wide,100%,100%", "how it stands there");
+		sliderNode.value = "130";
+		sliderNode.dispatchEvent(new Event("input", { bubbles: true }));
+		assertEqual([heardTexts.length, hostNode.querySelector("menu-value").textContent, sliderNode.getAttribute("aria-valuetext")].join(), "0,130%,130%", "while it moves the value alone follows");
+		sliderNode.dispatchEvent(new Event("change", { bubbles: true }));
+		assertEqual(heardTexts.join(), "wide=130", "its command with the value");
+		gaugeValue = 90;
+		gaugeMenu.draw();
+		assertEqual([hostNode.querySelector("input") === sliderNode, sliderNode.value].join(), "true,90", "the drawn value wins over the one that was pulled");
+		assertEqual(["ArrowLeft", "ArrowRight", "ArrowDown"].map((keyName) => pressKey(keyName)).join(), "true,true,false", "left and right are those of the slider");
+	},
+
+	async "the menu of the interface has the language, the look, the side of the menu and the size of the text, and keeps each choice"() {
+		const { interfaceMenu } = await import("../src/mlt261/interface.js"), rootNode = document.documentElement, firstLanguage = rootNode.lang, keptTexts = new Map([["look", "gone"], ["text-size", "120"]]);
+		const keptValues = { get: (keptName, fallbackText) => keptTexts.get(keptName) ?? fallbackText, set: (keptName, keptText) => keptTexts.set(keptName, keptText) };
+		const createChannel = (channelId) => new StyleChannel({ id: channelId, names: ["de", "en", "plain", "soft", "broken", "lost"], href: (sheetName) => sheetName === "broken" || sheetName === "lost" ? "/no/such/sheet.css" : `data:text/css,/*${sheetName}*/` });
+		const wordChannel = createChannel("testWords"), ownWordChannel = createChannel("testOwnWords"), lookChannel = createChannel("testLook");
+		const openInterface = () => {
+			const testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body")), testMenus = new MenuStack(hostNode);
+			const readMenu = interfaceMenu(testPlane, {
+				keptValues, drawMenu: () => testMenus.draw(), blocks: [[{ id: "own-choice", label: "Own" }]],
+				language: { channels: [wordChannel, ownWordChannel], labels: { en: "English", de: "Deutsch" } }, look: { channels: [lookChannel], labels: { plain: "Plain", soft: "Soft", broken: "Broken", lost: "Lost" } }
+			});
+			testMenus.show(() => [readMenu()]);
+			return { hostNode, choose: (entryKey) => hostNode.querySelector(`[data-menu-key="interface/interface-${entryKey}"]`).click(), chosen: () => [...hostNode.querySelectorAll("[aria-checked=true]")].map((entryNode) => entryNode.dataset.menuKey.slice("interface/interface-".length)).join(" ") };
+		};
+		const waitUntil = async (isReady, waitedMatter) => {
+			for (let turnCount = 0; !isReady(); turnCount += 1) {
+				if (turnCount > 200) { throw new Error(`${waitedMatter}: never came`); }
+				await new Promise((turnDone) => { setTimeout(turnDone, 5); });
+			}
+		};
+		try {
+			const { hostNode, choose, chosen } = openInterface(), browserName = navigator.language.startsWith("de") ? "de" : "en";
+			assertEqual(chosen(), "language: look:plain side-end:end", "how it starts: the browser’s language, the first look where the kept one is gone");
+			await waitUntil(() => ownWordChannel.current === browserName, "the language of the browser");
+			assertEqual([rootNode.lang, rootNode.style.getPropertyValue("--lt-text-size"), hostNode.querySelector("input").value, hostNode.querySelectorAll('[data-menu-key="interface/own-choice"]').length].join(), `${browserName},1.2,120,1`, "the kept size holds, and the application adds its own");
+			choose("language:de");
+			assertEqual(chosen(), "language:de look:plain side-end:end", "marked at once");
+			await waitUntil(() => keptTexts.get("language") === "de", "the language");
+			assertEqual([wordChannel.current, ownWordChannel.current, rootNode.lang].join(), "de,de,de", "all sheets of the language, and the page says it");
+			choose("look:soft");
+			await waitUntil(() => keptTexts.get("look") === "soft", "the look");
+			choose("side-start:start");
+			await waitUntil(() => keptTexts.get("menu-side") === "start", "the side");
+			assertEqual([rootNode.style.getPropertyValue("--lt-pane-start"), chosen()].join(), "1,language:de look:soft side-start:start", "the side of the menu");
+			const sliderNode = hostNode.querySelector("input"), refusedChoices = [], hearRefused = (refusedEvent) => { refusedChoices.push(refusedEvent.reason.message); refusedEvent.preventDefault(); };
+			sliderNode.value = "90";
+			sliderNode.dispatchEvent(new Event("change", { bubbles: true }));
+			await waitUntil(() => keptTexts.get("text-size") === "90", "the size");
+			assertEqual([rootNode.style.getPropertyValue("--lt-text-size"), hostNode.querySelector("menu-value").textContent].join(), "0.9,90%", "the size of the text");
+			addEventListener("unhandledrejection", hearRefused);
+			choose("look:broken");
+			await waitUntil(() => refusedChoices.length > 0 && chosen().includes("look:soft"), "the way back");
+			assertEqual([keptTexts.get("look"), refusedChoices.length].join(), "soft,1", "a look that does not come is not kept, and the page says why");
+			choose("look:broken");
+			choose("look:lost");
+			await waitUntil(() => refusedChoices.length > 2 && !chosen().includes("look:lost"), "the way back from two");
+			assertEqual([chosen(), refusedChoices.length].join(), "language:de look:soft side-start:start,3", "after two that do not come, the one in force is marked");
+			removeEventListener("unhandledrejection", hearRefused);
+			rootNode.lang = "";
+			assertEqual(openInterface().chosen(), "language:de look:soft side-start:start", "the next visit begins as this one ended");
+			await waitUntil(() => rootNode.lang === "de", "the kept language");
+			const barePlane = createPlane(), appliedNames = [];
+			const createCounted = (startOptions) => interfaceMenu(barePlane, { keptValues: { get: (keptName) => keptName === "language" ? "" : undefined, set() {} }, drawMenu() {}, ...startOptions });
+			createCounted({});
+			await new Promise((turnDone) => { setTimeout(turnDone, 5); });
+			assertEqual(rootNode.lang, "de", "with no languages the page keeps its own");
+			createCounted({ language: { channels: [{ apply: async (sheetName) => appliedNames.push(sheetName) }], labels: { en: "English" } } });
+			addEventListener("unhandledrejection", hearRefused);
+			barePlane.command("interface-size", null);
+			await new Promise((turnDone) => { setTimeout(turnDone, 20); });
+			removeEventListener("unhandledrejection", hearRefused);
+			assertEqual([rootNode.lang, appliedNames.join("+"), refusedChoices.length].join(), "en,en,3", "a kept choice is applied once, and a command with no value does nothing");
+		} finally {
+			["--lt-pane-start", "--lt-text-size"].forEach((propertyName) => rootNode.style.removeProperty(propertyName));
+			rootNode.lang = firstLanguage;
+			["testWords", "testOwnWords", "testLook"].forEach((linkId) => document.getElementById(linkId)?.remove());
+		}
+	},
+
+	async "one factor sizes the text of the page, and leaves what a finger needs"() {
+		const layoutLink = await addLayout(), rootNode = document.documentElement;
+		try {
+			const readSizes = () => [rootNode, document.body].map((sizedNode) => parseFloat(getComputedStyle(sizedNode).fontSize)), fingerNode = testStage.appendChild(el("div", { style: { width: "var(--lt-clickable-sz)" } })), plainSizes = readSizes(), fingerWidth = getComputedStyle(fingerNode).width;
+			rootNode.style.setProperty("--lt-text-size", "1.5");
+			assertEqual([...readSizes().map((sizeNow, sizeIndex) => Math.abs(sizeNow / plainSizes[sizeIndex] - 1.5) < .01), getComputedStyle(fingerNode).width === fingerWidth].join(), "true,true,true", "both sizes grow, the finger does not");
+		} finally {
+			rootNode.style.removeProperty("--lt-text-size");
+			layoutLink.remove();
+		}
+	},
+
 	async "a brand has a long logo and a small mark: the mark in a narrow head that holds more, the long one wherever there is room"() {
 		const layoutLink = await addLayout(), testPlane = createPlane(), logoNode = el("header-logo"), bodyNode = el("header-body", null, el("search-field")), sideNode = el("header-side");
 		try {

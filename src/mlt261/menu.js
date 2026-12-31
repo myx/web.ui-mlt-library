@@ -43,6 +43,10 @@ function mergeNodes(hostNode, wantedNodes) {
 		for (const attributeName of wantedNode.getAttributeNames()) {
 			keptNode.setAttribute(attributeName, wantedNode.getAttribute(attributeName));
 		}
+		// a slider that was pulled no longer follows its attribute
+		if (keptNode.type === "range") {
+			keptNode.value = wantedNode.value;
+		}
 		mergeNodes(keptNode, [...wantedNode.childNodes]);
 	}
 	while (placeNode) {
@@ -80,6 +84,15 @@ export class MenuStack {
 			}
 		});
 		hostNode.addEventListener("keydown", (keyEvent) => this.#onKeyDown(keyEvent));
+		hostNode.addEventListener("input", ({ target: gaugeNode }) => {
+			if (gaugeNode.dataset.menuGauge) {
+				gaugeNode.parentNode.querySelector("menu-value").textContent = gaugeNode.value + gaugeNode.dataset.unit;
+				gaugeNode.setAttribute("aria-valuetext", gaugeNode.value + gaugeNode.dataset.unit);
+			}
+		});
+		hostNode.addEventListener("change", ({ target: gaugeNode }) => {
+			gaugeNode.dataset.menuGauge && gaugeNode.dispatchEvent(new CustomEvent("mlt:command", { bubbles: true, cancelable: true, detail: { command: gaugeNode.dataset.menuGauge, target: gaugeNode, data: { text: gaugeNode.value } } }));
+		});
 	}
 
 	/** How many cards stand over the stack. */
@@ -196,6 +209,11 @@ export class MenuStack {
 			return el("menu-heading", { ...labelProps(entryData), "data-icon": entryData.icon }, entryData.label);
 		}
 		const entryKey = `${parentKey}/${entryData.id}${entryData.argument === undefined ? "" : `:${entryData.argument}`}`;
+		if (entryData.isGauge) {
+			const { value: gaugeValue, unit: unitText = "" } = entryData;
+			return el("label", { class: `menu-gauge${entryData.label ? "" : ` menu-word menu-${entryData.id}`}`, "data-icon": entryData.icon }, entryData.label ? el("menu-label", null, entryData.label) : null, el("menu-value", null, gaugeValue + unitText),
+				el("input", { type: "range", min: entryData.min, max: entryData.max, step: entryData.step, value: gaugeValue, "aria-valuetext": gaugeValue + unitText, "data-unit": unitText, "data-menu-key": entryKey, "data-menu-gauge": entryData.command ?? entryData.id }));
+		}
 		const isOpen = entryData.entries !== undefined && this.#openKeys.has(entryKey);
 		const buttonNode = el("button", {
 			type: "button",
@@ -222,7 +240,8 @@ export class MenuStack {
 	/** Up and down go through what is shown, right opens, left closes or goes to the entry above. */
 	#onKeyDown(keyEvent) {
 		const focusedNode = keyEvent.target.closest("[data-menu-key]");
-		if (!focusedNode || keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) {
+		const isPulled = focusedNode?.type === "range" && (keyEvent.key === "ArrowLeft" || keyEvent.key === "ArrowRight");
+		if (!focusedNode || isPulled || keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) {
 			return;
 		}
 		const stepSize = { ArrowDown: 1, ArrowUp: -1 }[keyEvent.key];

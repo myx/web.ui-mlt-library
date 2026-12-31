@@ -2,7 +2,7 @@
 @layer mlt.look.layout {
 	index-header { padding-inline: .5em; font-size: .85em; }
 	@media (pointer: fine) and (min-width: 860px) {
-		body { font-size: 14px; }
+		body { font-size: calc(14px * var(--lt-text-size)); }
 		index-list { grid-template-columns: 1fr; gap: 0 1em; padding-block: 0; } index-header { margin-block-start: .6em; }
 		/* not in a table, whose cell gives an entry one column */
 		.tile:not(:where(td *)) { grid-template-columns: 1.4em minmax(0, 2fr) minmax(0, 3fr) auto auto auto; min-block-size: 2.2em; padding: .15em .6em; }

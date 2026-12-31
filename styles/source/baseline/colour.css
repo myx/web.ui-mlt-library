@@ -10,11 +10,11 @@
 	:is(.command, menu-block button, view-commands > :is(button, a)):is([data-i=add], [data-icon=add], [data-i=retry], [data-icon=retry], .main) { --ui-tint-text: light-dark(var(--tint-ink, #050), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #efe), color-mix(in srgb, var(--tint, #efe) 18%, #1c1f29)); }
 	:is(.command, menu-block button, view-commands > :is(button, a)):is([data-i=close], [data-icon=close], [data-i=clear], [data-icon=clear]) { --ui-tint-text: light-dark(var(--tint-ink, #005), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #eef), color-mix(in srgb, var(--tint, #eef) 18%, #1c1f29)); }
 	:is(.command, menu-block button, view-commands > button).button-cancel { --ui-tint-text: light-dark(var(--tint-ink, #333), #f1f2f7); --ui-tint-fill: light-dark(var(--tint, #ccc), color-mix(in srgb, var(--tint, #ccc) 18%, #1c1f29)); }
-	menu-block:has(> [role=radio]) { color: light-dark(#553, #f1f2f7); background-color: light-dark(#ffc, color-mix(in srgb, #ffc 18%, #1c1f29)); } menu-block > [role=radio][aria-checked]:where(:not(:active)) { color: inherit; background-color: transparent; }
+	menu-block:has(> :is([role=radio], .menu-gauge)) { color: light-dark(#553, #f1f2f7); background-color: light-dark(#ffc, color-mix(in srgb, #ffc 18%, #1c1f29)); } menu-block > [role=radio][aria-checked]:where(:not(:active)) { color: inherit; background-color: transparent; }
 	:is(.command, menu-block button, view-commands > button, form-commands > button).danger { color: light-dark(#500, #ffb0a9); background-color: light-dark(#fee, #521614); }
 	@media (hover: hover) {
 		:is(.command, menu-block button, view-commands > button, form-commands > button).danger:not(:active):hover { color: light-dark(#500, #ffb0a9); background-color: light-dark(#fff, #6b211e); }
-		menu-block:has(> [role=radio]):hover { background-color: light-dark(#fff, #4a4a44); }
+		menu-block:has(> :is([role=radio], .menu-gauge)):hover { background-color: light-dark(#fff, #4a4a44); }
 		menu-block > [role=radio][aria-checked]:not(:active):hover { color: inherit; background-color: transparent; }
 	}
 	screen-body input:not([type=checkbox], [type=radio], modal-body *, search-field > *) { background-color: light-dark(#fff, #0d0f14); border-color: light-dark(#777, #8a8fa3) light-dark(#ccc, #4a4e5e) light-dark(#ccc, #4a4e5e) light-dark(#777, #8a8fa3); }

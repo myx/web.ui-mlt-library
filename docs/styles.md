@@ -48,6 +48,7 @@ await languageChannel.applyPreferred();
 
 - A swap changes one stylesheet, and nothing is drawn again. It settles when the new sheet is there, and the old one goes only then. A sheet that does not load rejects it.
 - `names`, `current` and `define(name)` say and extend what there is. `resolve(name)` gives the name that would be applied, and `id` is that of the link. `{ name: "handheld", use: "simple" }` is another name for a style.
+- `interfaceMenu` offers the styles and the languages to a person, and keeps the choice: [commands.md](commands.md), "The menu of the interface".
 - An unknown name gives the `fallback`. With none, it is an error.
 - `looks({ id, base, names, fallback })` is the same for files named `mlt-look-<name>.css`, and `languages({ id, base, names, fallback })` for `mlt-lang-<name>.css`. `applyPreferred()` takes the first language of the person that is there, and writes it as the `lang` of the page.
 

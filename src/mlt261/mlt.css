@@ -78,6 +78,8 @@
 		--lt-mode: "other";
 		--lt-clickable-sz: 10mm;
 		--lt-readable-sz: 6mm;
+		/* The size of the text that a person wants, as a factor. What a finger needs does not follow it. */
+		--lt-text-size: 1;
 
 		--lt-head-height: 2.8em;
 		--lt-right-context-sz: 0;
@@ -119,11 +121,11 @@
 	}
 
 	html {
-		font-size: var(--lt-clickable-sz);
+		font-size: calc(var(--lt-clickable-sz) * var(--lt-text-size));
 	}
 
 	body {
-		font-size: var(--lt-readable-sz);
+		font-size: calc(var(--lt-readable-sz) * var(--lt-text-size));
 		line-height: 1.3;
 	}
 
@@ -322,7 +324,10 @@
 	:is([data-i="edit"], [data-icon="edit"])::before { mask-image: url(i/edit.svg); }
 	:is([data-i="info"], [data-icon="info"])::before { mask-image: url(i/info.svg); }
 	:is([data-i="install"], [data-icon="install"])::before { mask-image: url(i/install.svg); }
+	:is([data-i="interface"], [data-icon="interface"])::before { mask-image: url(i/interface.svg); }
 	:is([data-i="key"], [data-icon="key"])::before { mask-image: url(i/key.svg); }
+	:is([data-i="language"], [data-icon="language"])::before { mask-image: url(i/language.svg); }
+	:is([data-i="letters"], [data-icon="letters"])::before { mask-image: url(i/letters.svg); }
 	:is([data-i="link"], [data-icon="link"])::before { mask-image: url(i/link.svg); }
 	:is([data-i="logout"], [data-icon="logout"])::before { mask-image: url(i/logout.svg); }
 	:is([data-i="menu"], [data-icon="menu"])::before { mask-image: url(i/menu.svg); }
@@ -330,6 +335,7 @@
 	:is([data-i="offline"], [data-icon="offline"])::before { mask-image: url(i/offline.svg); }
 	:is([data-i="open"], [data-icon="open"])::before { mask-image: url(i/open.svg); }
 	:is([data-i="open-tab"], [data-icon="open-tab"])::before { mask-image: url(i/open-tab.svg); }
+	:is([data-i="palette"], [data-icon="palette"])::before { mask-image: url(i/palette.svg); }
 	:is([data-i="question"], [data-icon="question"])::before { mask-image: url(i/question.svg); }
 	:is([data-i="remove"], [data-icon="remove"])::before { mask-image: url(i/remove.svg); }
 	:is([data-i="reset"], [data-icon="reset"])::before { mask-image: url(i/reset.svg); }
@@ -2896,6 +2902,25 @@
 		padding: var(--lt-gap);
 		text-align: start;
 		border-radius: var(--lt-radius);
+	}
+
+	/* the word and its value in one row, the slider under them */
+	.menu-gauge {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: calc(var(--lt-gap) * 1.5);
+		padding: var(--lt-gap);
+	}
+
+	.menu-gauge > input {
+		order: 2;
+		flex: 1 0 100%;
+		min-inline-size: 0;
+		min-block-size: var(--lt-clickable-sz);
+		margin: 0;
+		appearance: auto;
+		accent-color: var(--ui-accent, currentColor);
 	}
 
 	/* the value stands right after the word, and the arrow at the end */

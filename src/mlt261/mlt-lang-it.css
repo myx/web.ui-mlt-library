@@ -186,6 +186,14 @@
 	.menu-test-dialogs::after { content: "Finestre di dialogo"; }
 	.menu-test-connection::after { content: "Connessione"; }
 	.menu-test-page::after { content: "Torna alla pagina"; }
+	.menu-interface::after { content: "Interfaccia"; }
+	.menu-interface-languages::after { content: "Lingua"; }
+	.menu-interface-language::after { content: "Come nel browser"; }
+	.menu-interface-looks::after { content: "Aspetto"; }
+	.menu-interface-sides::after { content: "Lato del menu"; }
+	.menu-interface-side-end::after { content: "A destra"; }
+	.menu-interface-side-start::after { content: "A sinistra"; }
+	.menu-interface-size::after { content: "Dimensione del testo"; }
 
 	/* a calendar */
 	button.button-calendar-back::after { content: "Prima"; }

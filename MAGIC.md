@@ -46,6 +46,7 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - `styles/saturate-style.awk` takes a built style, never a source. It tells a text or a state from a ground by the name of the property: `color`, `-ink` at the end, `--ui-title`, `--ui-ok`, `--ui-ask`, `--ui-bad`, `--tone-danger`, and the state screens by their class. A new property that must keep its colour gets a name of this form, or its place in the program and in its test.
 - **The colours of a chart are measured, not judged by eye.** There are nine for distinct sources and a grey for the rest, in each style, light and dark. `styles.test.js` holds each apart from its neighbour, with protanopia and deuteranopia too. Not every pair of the nine is, so a legend, a label or a table always stands beside the colour. Of the states every pair is held apart, and from the rest.
 - The built files are kept in the project, so an application needs no build to use a style. `styles/build-styles.sh` makes them, and a change to a source is not done until it has run.
+- A size of the text of the whole page, on `html` or `body`, is multiplied by `--lt-text-size`, in the engine and in a style. The test refuses one that is not, because the choice of a person would then do nothing in that style.
 
 ## Traps
 

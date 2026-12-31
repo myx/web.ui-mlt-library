@@ -50,6 +50,7 @@ export { StageBoard } from "./stage-board.js";
 export { ItemCalendar } from "./item-calendar.js";
 export { ItemList } from "./item-list.js";
 export { testerMenu } from "./tester.js";
+export { interfaceMenu } from "./interface.js";
 export { SidePane } from "./side-pane.js";
 export { valueNode, linkNode, tagsNode, momentDate, momentNode, textNodes, optionId, optionName } from "./values.js";
 

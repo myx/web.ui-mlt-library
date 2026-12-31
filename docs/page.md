@@ -29,7 +29,7 @@ const plane = new Plane(document.querySelector("plane"), { templates, contextTem
 - Copy the templates from `src/mlt261/mlt-templates.html` into the page. The library loads no template from an address.
 - An import names the file with its ending `.js`. A bare name such as `"mlt261"` needs an import map.
 - The server sends `.js` with a JavaScript type. A browser refuses a module that comes as `text/plain`.
-- Do not set `html { font-size }`. The sizes of the library count from it.
+- Do not set `html { font-size }`. The sizes of the library count from it. For larger or smaller text set `--lt-text-size` on the root element, a factor such as `1.2`. What a finger needs stays as large as it is.
 
 | Template | Used by |
 |---|---|
@@ -263,5 +263,5 @@ Count `isContextOver` as one step in the `readDepth` of `BackSteps`, so the Back
 
 ## Room on the screen
 
-- The side of the menu pane is one value, so a person may choose it: `document.documentElement.style.setProperty("--lt-pane-start", "1")`. `--lt-pane-start: 1` stands the menu pane at the start of the line, the left in a left-to-right page. It is `0` by default, the end of the line.
+- The side of the menu pane is one value, so a person may choose it, as in the menu of `interfaceMenu` ([commands.md](commands.md)): `document.documentElement.style.setProperty("--lt-pane-start", "1")`. `--lt-pane-start: 1` stands the menu pane at the start of the line, the left in a left-to-right page. It is `0` by default, the end of the line.
 - With `viewport-fit=cover` a page reaches behind the notch of a phone. The head and the body of a screen, and the pane, keep their content clear of it. A `screen-body` with a `padding-inline` of its own adds `--lt-room-start` and `--lt-room-end` to it.
