@@ -96,6 +96,16 @@ const testCases = {
 		assertEqual([shownTitles(boardNode), toldArrangements], [["Lamps", "Doors", "Heat"], [["doors"], []]], "back in its place");
 	},
 
+	"the application asks whether a panel is hidden, and brings that one back to its place"() {
+		const toldArrangements = [], { boardNode, panelBoard } = drawBoard({ arrangement: { order: ["heat", "doors", "lamps"], hidden: ["doors", "lamps"] }, onArrange: (newArrangement) => toldArrangements.push(newArrangement) });
+		assertEqual([shownTitles(boardNode), panelBoard.isHidden("doors"), panelBoard.isHidden("heat"), panelBoard.isHidden("gone")], [["Heat"], true, false, false], "which are hidden");
+		panelBoard.bringBack("doors");
+		assertEqual([shownTitles(boardNode), panelBoard.isHidden("doors"), panelBoard.isArranging], [["Heat", "Doors"], false, false], "in its place, and nothing is arranged");
+		assertEqual(toldArrangements, [{ order: ["heat", "doors", "lamps"], hidden: ["lamps"] }], "the application is told once, and the other one stays hidden");
+		panelBoard.bringBack("heat");
+		assertEqual(toldArrangements.length, 1, "one that is not hidden changes nothing");
+	},
+
 	"a problem says what is wrong, why, and what to do next, without being opened"() {
 		const rowNode = testStage.appendChild(mlt.problemNode({ id: "p1", level: "error", name: "The hall is dark", cause: "The fuse is out", next: "Put in a new fuse", moment: "2026-12-29T10:00:00Z", command: "open", argument: "p1" }, mlt.buttonNode("retry", "retry", { argument: "p1" })));
 		assertEqual([rowNode.localName, rowNode.dataset.level, rowNode.dataset.i, getComputedStyle(rowNode.querySelector("problem-level"), "::after").content], ["problem-row", "error", "error", '"Error"'], "how bad it is, to see and to hear");

@@ -423,6 +423,7 @@ Panels keep their own height, and each stands right below another with the gap a
 - `arrangement` is `{ order, hidden }`, two lists of IDs. `onArrange` gets it anew after each change. The application keeps it, for instance in the `KeptValues` of MPA.
 - **A panel that the person has not placed yet comes last**, so a new one is seen. One that is not there today keeps its place.
 - While `isArranging` is true, each panel has buttons to move it and to hide it, and the hidden ones are shown to be brought back. A handle beside them drags it to the place of another panel, by the mouse or by a finger. Escape gives the drag up. The keys use the buttons.
+- `isHidden(id)` says whether the person has hidden a panel, and `bringBack(id)` shows it again in its place without arranging. `onArrange` is told. Ask the person first, for instance where a message leads to a panel that is hidden.
 - A panel is drawn anew where its record is another object, as a row of `syncList`.
 - `panelNode(panel, ...content)` makes one panel with no board.
 
