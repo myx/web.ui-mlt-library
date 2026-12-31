@@ -673,6 +673,26 @@ const testCases = {
 		}
 	},
 
+	async "an entry for a setting shows its value whole in a narrow menu, and its command opens a form for that one alone"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body", { style: { display: "block", "inline-size": "220px" } })), settingMenu = new MenuStack(hostNode), askedSettings = [];
+		let mailText = "ada.miller@lamps-and-sons.example";
+		testPlane.addDialogs({ "ask-value": async (dialogPlane, { fields: [{ name: fieldName }], values: fieldValues, send: sendValues }) => { askedSettings.push([fieldName, fieldValues[fieldName]].join()); await sendValues({ [fieldName]: "ada@example.org" }); } });
+		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => commandName === "ask-setting" && testPlane.openDialog("ask-value", { fields: [{ name: pressedNode.dataset.arg, kind: "text" }], values: { [pressedNode.dataset.arg]: mailText }, send: async ({ mail: newText }) => { mailText = newText; settingMenu.draw(); } }));
+		try {
+			settingMenu.show(() => [{ id: "account", blocks: [[{ id: "setting-mail", label: "E-mail address", value: mailText, command: "ask-setting", argument: "mail", isAsking: true }, { id: "setting-zone", label: "Time zone", value: "Europe/Riga", command: "ask-setting", argument: "zone", isAsking: true }]] }]);
+			const settingButtons = [...hostNode.querySelectorAll("button:has(> menu-value)")];
+			assertEqual(settingButtons.map((settingButton) => settingButton.scrollWidth <= settingButton.clientWidth && settingButton.querySelector("menu-value").getBoundingClientRect().right <= settingButton.getBoundingClientRect().right).join(), "true,true", "nothing runs out of its line");
+			const zoneWord = settingButtons[1].querySelector("menu-words"), zoneValue = settingButtons[1].querySelector("menu-value"), lineHeight = zoneValue.getBoundingClientRect().height;
+			hostNode.style.inlineSize = `${zoneWord.offsetWidth + zoneValue.offsetWidth}px`;
+			assertEqual([zoneValue.getBoundingClientRect().height === lineHeight, zoneValue.getBoundingClientRect().top >= zoneWord.getBoundingClientRect().bottom].join(), "true,true", "a value with no room beside its word stands under it, unbroken");
+			settingButtons[0].click();
+			await new Promise((turnDone) => { setTimeout(turnDone, 5); });
+			assertEqual([askedSettings.join("+"), hostNode.querySelector("menu-value").textContent].join(), "mail,ada.miller@lamps-and-sons.example,ada@example.org", "asked for that one, and the line has its new value");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	async "one factor sizes the text of the page, and leaves what a finger needs"() {
 		const layoutLink = await addLayout(), rootNode = document.documentElement;
 		try {

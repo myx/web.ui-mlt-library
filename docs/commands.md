@@ -128,6 +128,15 @@ model.addEventListener("change", () => menu.draw());
 - `keepOpen` gets the keys that differ from the start, and `openKeys` brings them back: an entry that is open, a menu that the person folded, and `+<id>` for one that the person unfolded. Keep them for the session of the browser.
 - **Settings of the interface that belong to this client stand in a menu of their own, near the end.** `interfaceMenu` makes it, see "The menu of the interface".
 - `openCard` puts one menu over the whole pane, with a way back. A card whose function returns `null` is gone.
+- **For settings that would fill a block with their fields, give one entry for each**, with its `value` and `isAsking`. Its command opens a form for that one alone:
+
+  ```js
+  { id: "setting-mail", label: "E-mail", value: account.mail, command: "ask-setting", argument: "mail", isAsking: true }
+  // at the command, with fieldOf[settingName] as the declaration of the field, see forms.md
+  plane.openDialog("ask-value", { title: fieldOf[settingName].label, fields: [fieldOf[settingName]], values: { [settingName]: account[settingName] }, send: async (formValues) => { await saveSetting(formValues); menu.draw(); } });
+  ```
+
+  A refusal of `send` stands in the form, and what was typed stays. A value that is not set may be a word of yours, as an element.
 - `draw` touches nothing where nothing changed, and keeps the focus where something did. The scroll stays too, but for a new `subject`.
 - Up and down go through the entries, right opens one, and left closes it or goes to the one above. On a slider, left and right move it.
 

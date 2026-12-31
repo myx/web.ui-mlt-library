@@ -2934,8 +2934,16 @@
 		overflow-wrap: break-word;
 	}
 
+	/* a long one, such as an address, breaks anywhere sooner than run out of its line */
 	menu-value {
 		order: 1;
+		overflow-wrap: anywhere;
+	}
+
+	/* with no room beside its word, a value stands under it. A picture, a ring or an arrow keeps the word in its line */
+	menu-section button:not([data-icon], [role="radio"], :has(> menu-arrow)):has(> menu-value) {
+		flex-wrap: wrap;
+		row-gap: 0;
 	}
 
 	/* the word stands in menu-words there, so that the dots run on after its last letter */
