@@ -123,6 +123,43 @@ const testCases = {
 		}
 	},
 
+	"inside a plane Escape closes it too, and first what is open in it, and raises no command of the page"() {
+		const { sidePane, planeNode, openerNode } = drawSide({}, { planeWidth: 390 }), heardCommands = [];
+		const testPlane = new mlt.Plane(planeNode, { templates: new mlt.TemplateSet() }).onCommand(({ detail: { command: commandName } }) => { heardCommands.push(commandName); });
+		const menuNode = mlt.menuButton("menu", () => [[{ id: "add", label: "Add" }]]);
+		sidePane.bodyNode.append(menuNode);
+		openerNode.focus();
+		sidePane.open();
+		menuNode.click();
+		pressKey(menuNode, "Escape");
+		assertEqual([menuNode.getAttribute("aria-expanded"), sidePane.isOpen], ["false", true], "the menu of a button in it closes alone");
+		pressKey(menuNode, "Escape");
+		assertEqual([sidePane.isOpen, document.activeElement === openerNode, heardCommands], [false, true, []], "then the side");
+		pressKey(openerNode, "Escape");
+		assertEqual(heardCommands, ["click-button-close"], "a closed one leaves the key to the page");
+		testPlane.destroy();
+	},
+
+	"it hears the keys of the page only while it is open and in the page"() {
+		const keySignals = [], addListener = document.addEventListener;
+		document.addEventListener = function (eventName, eventHandler, listenOptions) {
+			eventName === "keydown" && keySignals.push(listenOptions.signal);
+			addListener.call(this, eventName, eventHandler, listenOptions);
+		};
+		try {
+			const { sidePane, planeNode } = drawSide();
+			sidePane.open();
+			sidePane.close();
+			sidePane.open();
+			assertEqual(keySignals.map(({ aborted: isDone }) => isDone), [true, false], "closed, and open again");
+			planeNode.remove();
+			pressKey(document.body, "Tab");
+			assertEqual(keySignals.map(({ aborted: isDone }) => isDone), [true, true], "gone with its screen");
+		} finally {
+			delete document.addEventListener;
+		}
+	},
+
 	"beside the content it takes no focus, holds nothing, and Escape leaves it"() {
 		const { sidePane, openerNode, shadeNode } = drawSide();
 		openerNode.focus();

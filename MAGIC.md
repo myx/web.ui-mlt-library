@@ -77,6 +77,8 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - The times and the numbers of `values.js` are written again by its one watcher of `lang`, and only while they stand in the page. A number is a text node of its own, never an element: beside an element, a text in a flex row becomes an item with a gap. A text that a script composes, such as a hint or an `aria-label`, stays in the old language. What changes nodes in place, as the redraw of a menu, replaces such a node: with new text in it, it would go back to its first value at the next change of the language. What keeps a drawn part while its data is the same must compare the language too, as `syncList` does, or write its values again at each update, as the blocks do.
 - A button that its own press hides, removes or puts in again loses the focus, and the next Tab starts at the top of the page. Give the focus on before the button goes. A case focuses the button first, because `click()` alone does not.
 - A place that scrolls cuts the ring of the focus. `--lt-ring-gap` draws it inside the buttons there. A new place that scrolls is added to the case on the ring in `test/styles.test.js`.
+- The plane takes Escape on its way down. A part inside a plane that closes by Escape listens at the window or at the document, and leaves a key with `defaultPrevented` alone. A case of such a part stands in a real `Plane`.
+- The focus cannot go to a node that is still `inert`, and nothing tells of it. A box notes what it holds before its layer comes, because the plane holds the page from then on.
 
 ## Open
 

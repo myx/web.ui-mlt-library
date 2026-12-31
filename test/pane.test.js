@@ -202,6 +202,23 @@ const testCases = {
 		assertEqual([testPlane.isContextOver, [...testPlane.element.querySelectorAll("screen")].some((shownScreen) => shownScreen.inert)], [false, false], "a new screen");
 	},
 
+	"a box that closes gives the focus back to what opened it, whatever the pane does, and so does one that took the place of another"() {
+		for (const contextOver of [null, "narrow", "always"]) {
+			const { testPlane } = drawPlane(contextOver), openerNode = el("button", null, "Open"), pageScreen = new NextScreen();
+			pageScreen.screen = el("screen", { tabindex: "-1" }, openerNode);
+			testPlane.enter(pageScreen);
+			for (const boxCount of [1, 2]) {
+				openerNode.focus();
+				for (let boxIndex = 0; boxIndex < boxCount; boxIndex += 1) {
+					testPlane.enter(new mlt.ScreenModal(paneTemplates));
+				}
+				assertEqual([pageScreen.screen.inert, document.activeElement.localName], [true, "modal-screen"], `${contextOver}, ${boxCount}: the box has it`);
+				testPlane.closeModal();
+				assertEqual([pageScreen.screen.inert, document.activeElement === openerNode], [false, true], `${contextOver}, ${boxCount}: the opener has it back`);
+			}
+		}
+	},
+
 	"it comes from its own side, in both directions of a language, and a window that turns moves no page"() {
 		// a machine may ask for less motion, so it is turned on for this case
 		const motionMedia = [...document.styleSheets].flatMap((styleSheet) => [...styleSheet.cssRules]).filter((layerRule) => layerRule.name === "mlt.motion").flatMap((layerRule) => [...layerRule.cssRules]).find((mediaRule) => mediaRule.media).media, motionText = motionMedia.mediaText;
