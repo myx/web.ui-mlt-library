@@ -23,7 +23,7 @@ controlByElement = {
     "time": "valueNode",
     "video": "the block `video`",
 }
-madeElement = re.compile(r"\b(?:el|createElement)\(\s*[\"'`]([a-z][a-z0-9-]*)[\"'`]|<([a-z][a-z0-9-]*)(?=[\s/>][^&|]*>)")
+madeElement = re.compile(r"\b(?:el|createElement)\(\s*[\"'`]([a-z][a-z0-9-]*)[\"'`]|<([a-z][a-z0-9-]*)(?=[\s/>][^&|;(){}]*>)")
 
 
 def read_text(filePath):
@@ -53,9 +53,15 @@ if not scriptRows:
     sys.exit(2)
 foundLines = []
 for shownName, scriptPath in sorted(scriptRows):
-    for lineNumber, lineText in enumerate(read_text(scriptPath).splitlines(), 1):
-        if not re.search(r"\bmlt-own:\s*\w", lineText):
-            foundLines += ["  %s:%d %s: %s" % (shownName, lineNumber, elementName, controlByElement[elementName]) for elementName in map("".join, madeElement.findall(lineText)) if elementName in controlByElement]
+    scriptText = read_text(scriptPath)
+    scriptLines = scriptText.split("\n")
+    lineNumber, countedEnd = 1, 0
+    for elementMatch in madeElement.finditer(scriptText):
+        lineNumber += scriptText.count("\n", countedEnd, elementMatch.start())
+        countedEnd = elementMatch.start()
+        elementName = elementMatch[1] or elementMatch[2]
+        if elementName in controlByElement and not re.search(r"\bmlt-own:\s*\w", scriptLines[lineNumber - 1]):
+            foundLines.append("  %s:%d %s: %s" % (shownName, lineNumber, elementName, controlByElement[elementName]))
 print("%s %d element%s made by hand, %d script%s" % ("FAIL" if foundLines else "PASS", len(foundLines), "" if len(foundLines) == 1 else "s", len(scriptRows), "" if len(scriptRows) == 1 else "s"))
 print("\n".join(foundLines), end="\n" if foundLines else "")
 sys.exit(1 if foundLines else 0)

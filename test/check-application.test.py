@@ -53,9 +53,14 @@ def each_of_a_line_is_named_in_every_script():
     check_equal((exitStatus, shownLines), (1, ["FAIL 4 elements made by hand, 2 scripts", "  parts/cart.js:1 input: a field of a form, or FindBox", "  shop.js:1 button: buttonNode", "  shop.js:1 img: pictureNode", "  shop.js:1 button: buttonNode"]), "two scripts")
 
 
+def an_element_over_several_lines_is_named_by_its_first():
+    exitStatus, shownLines, _ = check_files({"shop.js": 'const rowNode = 1;\nel(\n\t"button",\n\t{ type: "button" });\nhtml`<select\n\tname="size"></select>`;\n'})
+    check_equal((exitStatus, shownLines[1:]), (1, ["  shop.js:2 button: buttonNode", "  shop.js:5 select: a field of a form"]), "a call and a tag")
+
+
 def what_an_application_may_write_passes():
     exitStatus, shownLines, _ = check_files({
-        "shop.js": 'el("p", null, el("b"), el("shop-shelf"), el("view-commands", null, buttonNode("add", "add")), el("index-list"));\nconst model = panel("button");\nif (countA <a && b> 1) { }\n',
+        "shop.js": 'el("p", null, el("b"), el("shop-shelf"), el("view-commands", null, buttonNode("add", "add")), el("index-list"));\nconst model = panel("button");\nif (countA <a && b> 1) { }\nconst isLess = countA <a ? () => 1 : 2;\n',
         "index.html": '<button class="button-close" data-i="close" mlt-click></button>\n',
     })
     check_equal((exitStatus, shownLines), (0, ["PASS 0 elements made by hand, 1 script"]), "texts, own elements, elements of the guides, a page")
@@ -79,7 +84,7 @@ def a_check_that_reads_nothing_fails():
 
 
 try:
-    for testCase in (an_element_with_a_control_is_named_with_it, an_element_that_the_library_draws_is_named, each_of_a_line_is_named_in_every_script, what_an_application_may_write_passes, a_line_with_its_reason_passes, the_libraries_beside_the_scripts_are_not_read, a_check_that_reads_nothing_fails):
+    for testCase in (an_element_with_a_control_is_named_with_it, an_element_that_the_library_draws_is_named, each_of_a_line_is_named_in_every_script, an_element_over_several_lines_is_named_by_its_first, what_an_application_may_write_passes, a_line_with_its_reason_passes, the_libraries_beside_the_scripts_are_not_read, a_check_that_reads_nothing_fails):
         try:
             testCase()
             reportLines.append("PASS " + testCase.__name__.replace("_", " "))
