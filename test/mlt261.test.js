@@ -673,6 +673,24 @@ const testCases = {
 		}
 	},
 
+	async "a start whose sheet does not come says so, keeps what was chosen, and is made good later"() {
+		const { interfaceMenu } = await import("../src/mlt261/interface.js"), rootNode = document.documentElement, keptTexts = new Map([["look", "soft"], ["menu-side", "start"]]), appliedLooks = [];
+		let isOffline = true;
+		const readMenu = interfaceMenu(createPlane(), {
+			keptValues: { get: (keptName) => keptTexts.get(keptName), set: (keptName, keptText) => keptTexts.set(keptName, keptText) }, drawMenu() {},
+			look: { channels: [{ apply: async (sheetName) => { if (isOffline) { throw new Error("no sheet"); } appliedLooks.push(sheetName); } }], labels: { plain: "Plain", soft: "Soft" } }
+		});
+		try {
+			assertEqual(await readMenu.ready.then(() => "came", ({ message: failText }) => failText), "no sheet", "the promise of the start fails");
+			assertEqual([rootNode.style.getPropertyValue("--lt-pane-start"), keptTexts.get("look"), appliedLooks.length].join(), "1,soft,0", "the other choices are in place, and the look stays kept");
+			isOffline = false;
+			await readMenu.refresh();
+			assertEqual(appliedLooks.join(), "soft", "a later refresh brings the look");
+		} finally {
+			rootNode.style.removeProperty("--lt-pane-start");
+		}
+	},
+
 	async "an entry for a setting shows its value whole in a narrow menu, and its command opens a form for that one alone"() {
 		const layoutLink = await addLayout(), testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body", { style: { display: "block", "inline-size": "220px" } })), settingMenu = new MenuStack(hostNode), askedSettings = [];
 		let mailText = "ada.miller@lamps-and-sons.example";
