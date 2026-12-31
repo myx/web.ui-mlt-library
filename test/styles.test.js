@@ -880,6 +880,7 @@ const testCases = {
 		const lookStage = document.getElementById("testStage"), rootStyle = document.documentElement.style, readFinger = async (sheetPath) => new CSSStyleSheet().replace((await fetchText(sheetPath)).replaceAll("(pointer: coarse)", "all").replaceAll("(pointer: fine)", "not all"));
 		const sharedSheets = await Promise.all(["mlt261/mlt.css", "mlt261-blocks/mlt-blocks.css"].map((sheetPath) => readFinger(`../src/${sheetPath}`)));
 		lookStage.innerHTML = "<menu-section><menu-head><button data-menu-toggle='lamps'><menu-label>Lamps</menu-label></button><button class='button-clear'></button></menu-head></menu-section><div><button class='command'>By room</button></div><form-commands><button type='submit'>Send</button></form-commands><block-items><button>Rename</button></block-items><index-menu><button>All</button></index-menu><picked-bar><button>None</button></picked-bar><view-block><a href='#yard'>Yard</a></view-block><form-value><a href='#hall'>Hall</a></form-value><value-copy><a href='#gate'>Gate</a></value-copy><menu-section><menu-block><button role='radio'>Soft</button></menu-block></menu-section>";
+		lookStage.insertAdjacentHTML("beforeend", "<view-block><details><summary class='more-items' data-count='3'></summary></details></view-block>");
 		// the sizes on a phone, where the letters are half as high as a finger needs
 		rootStyle.setProperty("--lt-clickable-sz", "30px");
 		rootStyle.setProperty("--lt-readable-sz", "15px");
@@ -888,6 +889,7 @@ const testCases = {
 				document.adoptedStyleSheets = [...sharedSheets, await readFinger(`${libraryPath}/mlt-style-${styleName}.css`)];
 				assertEqual([...lookStage.querySelectorAll("button, a")].filter((buttonNode) => buttonNode.offsetHeight < 29).map((buttonNode) => `${buttonNode.textContent} ${buttonNode.offsetHeight}`), [], `${styleName}: too low`);
 				assertEqual([...lookStage.querySelectorAll("menu-head > button")].map((buttonNode) => buttonNode.offsetHeight >= 44), [true, true], `${styleName}: the buttons of the head of a menu`);
+				assertEqual(lookStage.querySelector("summary").offsetHeight >= 44, true, `${styleName}: a fold of ${lookStage.querySelector("summary").offsetHeight}`);
 				assertEqual(lookStage.querySelector("[role=radio]").offsetHeight >= 44, true, `${styleName}: a choice of ${lookStage.querySelector("[role=radio]").offsetHeight}`);
 				assertEqual([...lookStage.querySelectorAll(".command, form-commands > button")].filter((buttonNode) => parseFloat(getComputedStyle(buttonNode).paddingInlineStart) + parseFloat(getComputedStyle(buttonNode).paddingInlineEnd) < .95 * parseFloat(getComputedStyle(buttonNode).fontSize)).map((buttonNode) => buttonNode.textContent), [], `${styleName}: no room beside the words`);
 			}
