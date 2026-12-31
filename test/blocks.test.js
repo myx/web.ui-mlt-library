@@ -744,10 +744,10 @@ const testCases = {
 		assertEqual([drawnNode.querySelector("dl") === listNode, textsOf(drawnNode, "dt")], [false, ["Other"]], "other figures are drawn anew");
 	},
 
-	"a long text among figures is written in the letters of a text, and a short one in those of a figure"() {
-		const blockNode = drawBlock({ kind: "figures", items: [{ name: "Folder", value: "/srv/lamps/workspace.lamps/.local/agents/team-data-root" }, { name: "Lamp", value: "on" }, { name: "Lamps", value: 1234567 }] });
+	"a word or a long text among figures is written in the letters of a text, and a figure in large ones"() {
+		const blockNode = drawBlock({ kind: "figures", items: [{ name: "Folder", value: "/srv/lamps/workspace.lamps/.local/agents/team-data-root" }, { name: "Lamp", value: "on" }, { name: "Mode", kind: "choice", options: [{ id: "n", name: "Night" }], value: "n" }, { name: "Lamps", value: 1234567 }, { name: "Used", kind: "bytes", value: 1500 }, { name: "Version", value: "v2.1" }, { name: "Gate", value: null }] });
 		const plainSize = parseFloat(getComputedStyle(blockNode.querySelector("dl")).fontSize);
-		assertEqual([...blockNode.querySelectorAll("dd")].map((valuePart) => parseFloat(getComputedStyle(valuePart).fontSize) > plainSize * 1.5), [false, true, true], "which are large");
+		assertEqual([...blockNode.querySelectorAll("dd:not([class])")].map((valuePart) => parseFloat(getComputedStyle(valuePart).fontSize) > plainSize * 1.5), [false, false, false, true, true, true, true], "which are large");
 	},
 
 	"figures show the value, its name, its note and its state"() {

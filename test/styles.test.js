@@ -349,6 +349,15 @@ const testCases = {
 		assertEqual([pictureStyle.display, parseFloat(pictureStyle.width) >= 12, parseFloat(pictureStyle.width) <= 1.3 * parseFloat(getComputedStyle(helpButton.parentNode).fontSize), getComputedStyle(helpButton, "::after").fontSize, buttonWidth >= 24 && buttonHeight >= 24], ["block", true, true, "0px", true], lookName);
 	}),
 
+	async "a word among figures has the size of the line text in every style, and a figure is larger"() {
+		const { blockNode } = await import("../src/mlt261-blocks/index.js"), blocksSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261-blocks/mlt-blocks.css"));
+		return eachLook(`<screen><screen-body><p>Line</p>${blockNode({ kind: "figures", items: [{ name: "Gate", value: "closed" }, { name: "Lamps", value: 12 }] }, "0", {}).outerHTML}</screen-body></screen>`, (lookStage, styleName, lookName) => {
+			document.adoptedStyleSheets.includes(blocksSheet) || (document.adoptedStyleSheets = [...document.adoptedStyleSheets, blocksSheet]);
+			const [lineSize, wordSize, figureSize] = [...lookStage.querySelectorAll("p, dd")].map((textNode) => parseFloat(getComputedStyle(textNode).fontSize));
+			assertEqual([wordSize === lineSize, figureSize > lineSize * 1.5], [true, true], lookName);
+		});
+	},
+
 	async "the ring of the focus is there and whole, also in a place that scrolls, in every style"() {
 		const blocksSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261-blocks/mlt-blocks.css")), oneButton = "<button type='button'>Hall</button>";
 		// no window is in front of this page, so a class stands for the focus of the keys

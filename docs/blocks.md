@@ -56,7 +56,7 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `settings` | `items` | Settings with their source and the way back, see below |
 | `calendar` | `label`, `zone`, `view`, `day`, and `entries`, or `address` with `values` | Things at a time, such as schedules and routines, see below |
 | `steps` | `items` of `name`, `state`, `hint`, `moment`, `reason`, `parts` | Steps in their order, as `stepNode` draws them, see "Steps" in [controls.md](controls.md). `state` is `done`, `now`, `failed` or `skipped`, and any other is still to do |
-| `figures` | `items` of `name`, `value`, `note`, `state`, `countedAt`, `isOld`, `problem`, `lastValues`, `compareWith`, `moreIs` | Single numbers, large, with their last time and their change, see below. A text of more than 12 letters has the size of a text |
+| `figures` | `items` of `name`, `value`, `note`, `state`, `countedAt`, `isOld`, `problem`, `lastValues`, `compareWith`, `moreIs` | Single numbers, large, with their last time and their change, see below. A word, which is a value with letters and no digit, has the size of the line text, and so has a text of more than 12 letters |
 | `gauges` | `items` of `name`, `value`, `limit`, `warnFrom`, `badFrom`, and `drawAs`, `measure` | Values of now against their limits, as arcs or bars, see [gauges.md](gauges.md) |
 | `ranked` | `items` of `id`, `name`, `value`, `menu`, and `leftOut`, `measure`, `maxNamed` | The greatest few, each with a bar behind it, and the Rest, see [ranked.md](ranked.md) |
 | `day-strip` | `items`, `from` and `until` | What was, runs and comes on one line of time, with now marked, see [strip.md](strip.md) |
