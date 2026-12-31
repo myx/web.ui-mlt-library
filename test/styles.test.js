@@ -212,6 +212,13 @@ const testCases = {
 		assertEqual(narrowHead.right - narrowButtons.at(-1).right < 20, true, `${lookName}: the last one at the end of its row`);
 	}),
 
+	"the count of an item is a mark on a ground of its own, and its number is easy to read": () => eachLook("<div class='tile'><b>Lamps</b><i class='count'>3</i></div><pane-block><b>Lamps</b><i class='count'>3</i></pane-block>", (lookStage, styleName, lookName) => {
+		for (const countNode of lookStage.querySelectorAll(".count")) {
+			const { color: inkColour, backgroundColor: groundColour } = getComputedStyle(countNode);
+			assertEqual([groundColour === "rgba(0, 0, 0, 0)", contrastOf(colourParts(inkColour), colourParts(groundColour)) >= 4.5], [false, true], `${lookName}: ${countNode.parentNode.localName}`);
+		}
+	}),
+
 	"the head of a menu is hardly higher than its rows": () => eachLook("<menu-section><menu-head><button data-menu-toggle='lamps' data-icon='menu'><menu-label>Lamps</menu-label><menu-arrow></menu-arrow></button><button class='button-clear' data-i='clear'></button></menu-head></menu-section>", (lookStage, styleName, lookName) => {
 		const headNode = lookStage.querySelector("menu-head"), headLetters = headNode.offsetHeight / parseFloat(getComputedStyle(headNode).fontSize);
 		assertEqual(headLetters <= (styleName === "desktop" ? 3.1 : 2.4), true, `${lookName}, ${headLetters} letters high`);
