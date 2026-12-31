@@ -120,7 +120,7 @@ plane.onCommand(({ detail: { command, target } }) => {
 | `ScreenFullView` | A full screen. A class of your own extends it, and gives its `name` |
 | `ScreenNamed` | A full screen with a picture, a text and buttons, with no class to write |
 | `ScreenModal` | A box over the screen, on a dimmed layer. `new ScreenModal(templates, templateName)` draws it from another template than `modal-center-box`. The rest of the page but the balloons is `inert` while it is open |
-| `ScreenInitial` | The markup that the page came with. The plane makes it |
+| `ScreenInitial` | The markup that the page came with. The plane makes it. It is seen under a box, and hidden once a full screen covers it |
 | `ScreenBlocker`, `ScreenFocuser` | The dimmed layer, and the ring around the chosen thing |
 | `ScreenAbstract` | What all of them share |
 

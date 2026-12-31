@@ -440,13 +440,14 @@ export class ScreenInitial extends ScreenFullView {
 	activate(ownerPlane) {
 		this.plane = ownerPlane;
 		this.status = "active";
-		this.screen.classList.remove("ui-inactive");
+		this.screen.classList.remove("ui-inactive", "ui-disappear");
 		return this;
 	}
 
-	leave() {
+	/** It is seen under a box, and under a screen until that one covers it. */
+	leave(enteringScreen) {
 		this.status = "ready";
-		this.screen.classList.add("ui-inactive");
+		enteringScreen.isModal || enteringScreen.isBlocker || moveNode(this.screen, "ui-disappear", () => this.status === "ready" && this.screen.classList.add("ui-inactive"));
 		return this;
 	}
 

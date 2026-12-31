@@ -203,7 +203,7 @@ export class Plane {
 		enteringScreen.isKept && enteringScreen.screen.isConnected ? watchParts(enteringScreen.screen, true) : enteringScreen.insert(this);
 		moveNode(enteringScreen.screen, "ui-appear");
 		if (enteringScreen.isView) {
-			this.view && this.view.leave();
+			this.view && this.view.leave(enteringScreen);
 			this.view = enteringScreen;
 		}
 		enteringScreen.activate(this);

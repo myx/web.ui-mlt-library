@@ -1678,6 +1678,26 @@ const testCases = {
 		assertEqual(frameNode("javascript:alert(1)", "Bad").firstElementChild.hasAttribute("src"), false, "an address that nothing loads");
 	},
 
+	async "motion: the screen that the page came with is seen under a box, and stays until another covers it"() {
+		const layoutLink = await addLayout(), motionNode = forceMotion(layoutLink), testPlane = createPlane(), firstNode = testPlane.view.screen, seenState = () => getComputedStyle(firstNode).visibility;
+		try {
+			testPlane.enter(new ScreenModal(pageTemplates));
+			assertEqual(seenState(), "visible", "as a box opens");
+			await finishMotion();
+			assertEqual(seenState(), "visible", "under the box");
+			testPlane.enter(new PlainScreen());
+			assertEqual([seenState(), movesOf(firstNode)].join(), "visible,mlt-stay", "as a screen comes in place of the box");
+			await finishMotion();
+			assertEqual(seenState(), "hidden", "under the screen");
+			testPlane.enter(new ScreenModal(pageTemplates));
+			await finishMotion();
+			assertEqual(seenState(), "hidden", "under a screen with a box");
+		} finally {
+			motionNode.remove();
+			layoutLink.remove();
+		}
+	},
+
 	async "motion: a box grows and shrinks, and a screen fades in over the one that stays until then"() {
 		const layoutLink = await addLayout(), motionNode = forceMotion(layoutLink), testPlane = createPlane();
 		try {
