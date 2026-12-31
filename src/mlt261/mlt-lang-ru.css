@@ -131,6 +131,10 @@
 	.gauge-level.low[data-state="check-failed"]::after { content: "Слишком мало"; }
 	:is(.gauge-level, .figure-level).not-read[data-state="check-failed"]::after { content: "Не прочитано"; }
 	:is(.gauge-counted, .figure-counted)::before { content: "Подсчитано "; }
+	.gauge-forecast::before { content: "При таком темпе предел будет достигнут "; }
+	.gauge-forecast.none::before { content: "При таком темпе предел не будет достигнут"; }
+	.gauge-forecast.low::before { content: "При таком темпе закончится "; }
+	.gauge-forecast.low.none::before { content: "При таком темпе не закончится"; }
 	.figure-level[data-state="check-warning"]::after { content: "Устарело"; }
 	check-age::before { content: "Проверено "; }
 	check-age::after { content: " назад"; }

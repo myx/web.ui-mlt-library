@@ -464,6 +464,19 @@ const testCases = {
 		assertEqual(gaugeItems.map((gaugeItem) => gaugeItem.querySelector("gauge-scale").hasAttribute("aria-valuenow")), [false, true, false, true], "no figure is told that nobody knows");
 	},
 
+	async "a gauge says when its limit is reached at the pace of the last days, or that it is not"() {
+		const { updateBlock } = await import("../src/mlt261-blocks/index.js"), blockOf = (...gaugeFacts) => ({ kind: "gauges", drawAs: "bars", items: [Object.assign({ id: "disk", name: "Disk", value: 4, limit: 8 }, ...gaugeFacts)] });
+		const saidOf = (drawnNode) => [...drawnNode.querySelectorAll(".gauge-forecast")].map((forecastNode) => [getComputedStyle(forecastNode, "::before").content, forecastNode.querySelector("time")?.dateTime].filter(Boolean).join("|")).join(), saidAt = (...gaugeFacts) => saidOf(drawBlock(blockOf(...gaugeFacts)));
+		assertEqual([saidAt({ reachedAt: "2999-01-12" }), saidAt({ reachedAt: "2999-01-12T10:00:00Z" }), saidAt({ reachedAt: null }), saidAt()], ['"At this pace the limit is reached on "|2999-01-12', '"At this pace the limit is reached on "|2999-01-12T10:00:00.000Z', '"At this pace the limit is not reached"', ""], "a day, a moment, none, and nothing sent");
+		assertEqual([saidAt({ badEnd: "low", reachedAt: "2999-01-12" }), saidAt({ badEnd: "low", reachedAt: null })], ['"At this pace it runs out on "|2999-01-12', '"At this pace it does not run out"'], "what is bad when low runs out");
+		assertEqual([saidAt({ value: null, reachedAt: "2999-01-12" }), saidAt({ value: 8, reachedAt: null }), saidAt({ value: 0, badEnd: "low", reachedAt: null }), saidAt({ reachedAt: "2026-05-04" }), saidAt({ value: 0, reachedAt: null })], ["", "", "", "", '"At this pace the limit is not reached"'], "nothing of what is not known, is there already or was to be before now");
+		assertEqual(saidAt({ reachedAt: new Date().toISOString().slice(0, 10) }) !== "", true, "today is still to come");
+		assertEqual(textsOf(drawBlock(blockOf({ reachedAt: "soon" })), "[role=alert]"), ["The reachedAt of the gauge Disk is a moment or null, not soon"], "what is no moment says so");
+		const drawnNode = drawBlock(blockOf({ reachedAt: "2999-01-12" })), fillNode = drawnNode.querySelector(".gauge-fill");
+		updateBlock(drawnNode, blockOf({ reachedAt: null }), "0", testTools);
+		assertEqual([drawnNode.querySelector(".gauge-fill") === fillNode, saidOf(drawnNode)], [true, '"At this pace the limit is not reached"'], "newer figures bring a newer one");
+	},
+
 	"a gauge with no limit says that it is a figure, and the others stay"() {
 		const drawnNode = drawBlock({ kind: "gauges", items: [{ id: "one", name: "Users", value: 5 }, { id: "zero", name: "Zero", value: 5, limit: 0 }, { id: "two", name: "Runs", value: 5, limit: 10 }] });
 		assertEqual([textsOf(drawnNode, "[role=alert]").map((alertText) => /^The gauge (Users|Zero) has no limit.*figure/.test(alertText)), drawnNode.querySelectorAll("gauge-scale").length], [[true, true], 1], "in its place");

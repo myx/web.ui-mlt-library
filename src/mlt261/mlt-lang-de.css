@@ -131,6 +131,10 @@
 	.gauge-level.low[data-state="check-failed"]::after { content: "Zu niedrig"; }
 	:is(.gauge-level, .figure-level).not-read[data-state="check-failed"]::after { content: "Nicht gelesen"; }
 	:is(.gauge-counted, .figure-counted)::before { content: "Gezählt "; }
+	.gauge-forecast::before { content: "Bei diesem Tempo ist die Grenze erreicht am "; }
+	.gauge-forecast.none::before { content: "Bei diesem Tempo wird die Grenze nicht erreicht"; }
+	.gauge-forecast.low::before { content: "Bei diesem Tempo aufgebraucht am "; }
+	.gauge-forecast.low.none::before { content: "Bei diesem Tempo reicht es aus"; }
 	.figure-level[data-state="check-warning"]::after { content: "Nicht aktuell"; }
 	check-age::before { content: "Vor "; }
 	check-age::after { content: " geprüft"; }

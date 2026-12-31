@@ -32,6 +32,7 @@ blockNode({
 | `limitName` | The words of the limit, such as "8 processors", as a text or as elements. They stand in place of the figure. A screen reader gets a text with the value, and elements as the description of the meter |
 | `warnFrom`, `badFrom` | Where the two levels begin, in the unit of the value. Each may be missing |
 | `badEnd` | `high`, where nothing is said, or `low`, for free space or a battery. With `low` a level begins at its value and holds below it |
+| `reachedAt` | When the limit is reached at the pace of the last days, as the service works it out: a moment, or a day such as `2026-05-31`. `null` says that it is not reached. With nothing sent nothing is said |
 | `isOld`, `countedAt` | The value is too old, which the service decides, and the moment it was counted |
 | `problem` | What went wrong when it was to be counted |
 | `menu` | Commands, as in the `menu` of a setting. Their path is `<block>/<gauge>/<item>` |
@@ -41,6 +42,7 @@ blockNode({
 - The level is worked out from `warnFrom` and `badFrom`. It has a picture and a word beside its colour. With neither there is no level and no mark.
 - A level that begins at the limit or past it has no place on the scale. The next one that is not reached is said in words, on one line.
 - Not known is hatched and has no figure. An old value is pale and says when it was counted. One that could not be read says so, with its `problem`. None of them looks like zero.
+- **The forecast is a sentence under the value**: "At this pace the limit is reached on May 31, 2026". With `badEnd: "low"` the value runs out instead. It is left out where the value is not known or is at its end already, and where the moment has passed.
 - A value with no limit is no gauge. Its place says so, and the other gauges stay. Show it in the block `figures`.
 - For a screen reader each is a meter, with its value, limit and share in words.
 

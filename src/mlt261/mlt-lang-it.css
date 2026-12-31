@@ -131,6 +131,10 @@
 	.gauge-level.low[data-state="check-failed"]::after { content: "Troppo basso"; }
 	:is(.gauge-level, .figure-level).not-read[data-state="check-failed"]::after { content: "Non letto"; }
 	:is(.gauge-counted, .figure-counted)::before { content: "Contato "; }
+	.gauge-forecast::before { content: "A questo ritmo il limite è raggiunto il "; }
+	.gauge-forecast.none::before { content: "A questo ritmo il limite non è raggiunto"; }
+	.gauge-forecast.low::before { content: "A questo ritmo si esaurisce il "; }
+	.gauge-forecast.low.none::before { content: "A questo ritmo non si esaurisce"; }
 	.figure-level[data-state="check-warning"]::after { content: "Non aggiornato"; }
 	check-age::before { content: "Controllato "; }
 	check-age::after { content: " fa"; }

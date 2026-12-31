@@ -2025,11 +2025,11 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	.gauge-from, .gauge-problem, .gauge-counted {
+	.gauge-from, .gauge-forecast, .gauge-problem, .gauge-counted {
 		font-size: .85em;
 	}
 
-	.gauge-problem, .gauge-counted {
+	.gauge-forecast, .gauge-problem, .gauge-counted {
 		flex-basis: 100%;
 	}
 
