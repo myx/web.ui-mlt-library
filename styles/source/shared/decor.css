@@ -1,5 +1,6 @@
 /* shared: the mark of a chosen command, and the flat look of one that cannot be used */
 @layer mlt.look.decor {
+	menu-block:not(.choice-cards) > [role=radio] { box-shadow: none; }
 	:is(.command, menu-block button)[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ui-title); }
 	:is(board-panel, item-row):is(.drop-before, .drop-after), .drop-here { outline: 3px solid var(--ui-title); }
 	line-plot > i { outline: 2px solid var(--ui-back); }

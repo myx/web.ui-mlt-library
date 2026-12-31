@@ -2,6 +2,6 @@
 @layer mlt.look.decor {
 	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { border-style: solid; border-width: 1px; border-radius: .4em; }
 	.tile { border-width: 1px; border-radius: 1em; } pane-block, .card { border-radius: .4em; }
-	menu-section > menu-head { border-start-start-radius: .4rem; }
+	menu-section > menu-head { border-start-start-radius: .4rem; } menu-block:not(.choice-cards):has(> :is([role=radio], .menu-gauge)) { border-radius: .4em; }
 	modal-screen { border-style: solid; border-width: 2px; border-radius: .4rem; }
 }

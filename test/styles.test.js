@@ -143,6 +143,17 @@ const testCases = {
 		}
 	}),
 
+	"choices under one title are one box with low rows, and a choice with a picture has its ring at the end, in every style": () => eachLook("<menu-section style='display: block; width: 300px'><menu-block><menu-heading data-icon='palette'>Look</menu-heading><button role='radio' aria-checked='false'><menu-label>Soft</menu-label><menu-sample data-look='soft'></menu-sample></button><button role='radio' aria-checked='false'><menu-label>Plain</menu-label></button><button role='radio' aria-checked='true'><menu-label>Bare</menu-label></button></menu-block><menu-block class='choice-cards'><button role='radio' aria-checked='false'><menu-picture data-icon='language'></menu-picture><menu-label>English</menu-label></button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		const [firstRow, secondRow, , cardRow] = [...lookStage.querySelectorAll("[role=radio]")], rowPlaces = [firstRow, secondRow].map((rowNode) => rowNode.getBoundingClientRect()), letterSize = parseFloat(getComputedStyle(firstRow).fontSize);
+		assertEqual([rowPlaces[1].top - rowPlaces[0].bottom, rowPlaces[0].height <= 2 * letterSize || rowPlaces[0].height, getComputedStyle(firstRow).backgroundColor, getComputedStyle(firstRow).boxShadow], [0, true, "rgba(0, 0, 0, 0)", "none"], `${lookName}, a row`);
+		const { color: boxInk, backgroundColor: boxGround } = getComputedStyle(firstRow.parentNode), { color: cardInk, backgroundColor: cardGround } = getComputedStyle(cardRow);
+		// baseline alone gives each kind of block a colour of its own
+		styleName !== "baseline" && assertEqual([boxInk, boxGround], [cardInk, cardGround], `${lookName}, the ink and the ground of the box`);
+		assertEqual(getComputedStyle(firstRow.parentNode.firstElementChild).fontWeight, "600", `${lookName}, the title of the box`);
+		assertEqual(Math.abs(firstRow.getBoundingClientRect().left - cardRow.getBoundingClientRect().left) < 1.5, true, `${lookName}, the box is as wide as a card`);
+		assertEqual(parseFloat(getComputedStyle(cardRow, "::before").marginLeft) > 5 * letterSize, true, `${lookName}, the ring at the end`);
+	}),
+
 	"the ring of a choice is as high as its letters, with a dot in it when chosen, in every style": () => eachLook("<menu-section><menu-block><button role='radio' aria-checked='true'>Plain</button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
 		const choiceNode = lookStage.querySelector("[role=radio]"), ringStyle = getComputedStyle(choiceNode, "::before");
 		assertEqual([parseFloat(ringStyle.inlineSize) >= parseFloat(getComputedStyle(choiceNode).fontSize), parseFloat(ringStyle.paddingTop) > 1], [true, true], `${lookName}, ${ringStyle.inlineSize}`);
@@ -735,16 +746,15 @@ const testCases = {
 		assertEqual(paneLook(), [false, false, false], `${lookName}, beside the page`);
 	}),
 
-	"baseline tells a state in large letters, sinks a field and holds the choices of a menu in one box, and no other style does": () => eachLook("<screen class='error'><screen-body><view-image data-i='error'></view-image><view-text>No answer</view-text><input></screen-body></screen><modal-screen><modal-body><view-text>Sure?</view-text></modal-body></modal-screen><menu-block><button role='radio' aria-checked='true'>One</button><button role='radio' aria-checked='false'>Two</button></menu-block>", (lookStage, styleName, lookName) => {
+	"baseline tells a state in large letters and sinks a field, and no other style does": () => eachLook("<screen class='error'><screen-body><view-image data-i='error'></view-image><view-text>No answer</view-text><input></screen-body></screen><modal-screen><modal-body><view-text>Sure?</view-text></modal-body></modal-screen><menu-block><button role='radio' aria-checked='true'>One</button><button role='radio' aria-checked='false'>Two</button></menu-block>", (lookStage, styleName, lookName) => {
 		const styleOf = (partSelector) => getComputedStyle(lookStage.querySelector(partSelector)), sizeOf = (partSelector) => parseFloat(styleOf(partSelector).fontSize);
 		const fieldStyle = styleOf("screen-body > input"), blockStyle = styleOf("menu-block");
 		assertEqual([
 			Math.abs(sizeOf("screen-body > view-text") / sizeOf("screen-body") - 1.4) < .01,
 			Math.abs(sizeOf("modal-body > view-text") / sizeOf("modal-body") - 1.2) < .01,
 			parseFloat(styleOf("screen-body > view-image").inlineSize) > 8 * sizeOf("screen-body"),
-			Math.abs(parseFloat(fieldStyle.borderRadius) / parseFloat(fieldStyle.fontSize) - .5) < .01 && fieldStyle.borderTopColor !== fieldStyle.borderBottomColor,
-			blockStyle.boxShadow !== "none" && styleOf("menu-block > button").boxShadow === "none" && styleOf("menu-block > [aria-checked=false]").backgroundColor === "rgba(0, 0, 0, 0)"
-		], Array(5).fill(styleName === "baseline"), lookName);
+			Math.abs(parseFloat(fieldStyle.borderRadius) / parseFloat(fieldStyle.fontSize) - .5) < .01 && fieldStyle.borderTopColor !== fieldStyle.borderBottomColor
+		], Array(4).fill(styleName === "baseline"), lookName);
 		lookName === "baseline light" && assertEqual([blockStyle.backgroundColor, blockStyle.color], ["rgb(255, 255, 204)", "rgb(85, 85, 51)"], "the box of the choices");
 	}),
 
