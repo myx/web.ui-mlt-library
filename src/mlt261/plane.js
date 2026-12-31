@@ -115,6 +115,8 @@ export class Plane {
 		this.#balloonStack = new BalloonStack(planeSignal);
 		rootElement.append(this.#lineNode, this.#noteNode, this.#balloonStack.node);
 
+		// a key still held from the act itself does not take away what the act has just said
+		["pointerdown", "keydown"].forEach((eventName) => document.addEventListener(eventName, ({ repeat: isHeld }) => { isHeld || this.#noteNode.replaceChildren(); }, { capture: true, signal: planeSignal }));
 		hearHints(rootElement, planeSignal);
 		rootElement.addEventListener("click", this.#onClick.bind(this), { capture: true, signal: planeSignal });
 		rootElement.addEventListener("keydown", this.#onKeyDown.bind(this), { capture: true, signal: planeSignal });
@@ -413,7 +415,7 @@ export class Plane {
 		return this;
 	}
 
-	/** Say shortly that something is done, for the eye and for a screen reader. Nodes or texts. A new one takes the place of the last. */
+	/** Say shortly that something is done, for the eye and for a screen reader. Nodes or texts. A new one takes the place of the last, and a press or a key takes it away. */
 	say(...noteParts) {
 		clearTimeout(this.#noteTimer);
 		this.#noteNode.replaceChildren(...noteParts);

@@ -48,6 +48,8 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 
 Any other kind is a plain text, and so is a value that is not what its kind takes. `flag`, `icon`, `state`, `code`, `person` and `team` draw their element for any value. `null` is written as nothing, but for a `secret` and an open `flag`: those say in words that there is none.
 
+**A moment, a day, a month, a clock and an `elapsed` follow the language of the page while they stand there**, those inside a `span` too. A number, an amount and a period are plain texts, so draw them again after a change of the language.
+
 | Call | Gives |
 |---|---|
 | `momentNode(moment)` | A moment in the time of the browser, with the original on hover |

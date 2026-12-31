@@ -1933,6 +1933,21 @@ const testCases = {
 		assertEqual(testedPlane.element.querySelector("plane-note"), null, "the line of a destroyed plane");
 	},
 
+	"plane: a press or a key anywhere takes the short line away, and does its own work too"() {
+		const testedPlane = createPlane(), lineNode = testedPlane.element.querySelector("plane-note"), heardPresses = [], pressedNode = document.body.appendChild(el("button", { type: "button" }, "Beside"));
+		["pointerdown", "keydown"].forEach((eventName) => pressedNode.addEventListener(eventName, ({ defaultPrevented }) => heardPresses.push(`${eventName} ${defaultPrevented}`)));
+		const lineAfter = (pressEvent) => { testedPlane.say("Saved"); pressedNode.dispatchEvent(pressEvent); return lineNode.textContent; };
+		try {
+			assertEqual(lineAfter(new PointerEvent("pointerdown", { bubbles: true, cancelable: true })), "", "after a press");
+			assertEqual(lineAfter(new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true })), "", "after a key");
+			assertEqual(lineAfter(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true })), "Saved", "the key that is still held from the act itself");
+			assertEqual(heardPresses.join(), "pointerdown false,keydown false,keydown false", "each does its own work");
+		} finally {
+			pressedNode.remove();
+			testedPlane.destroy();
+		}
+	},
+
 	"item: its tags are marks of their own, are found by their words, and a value of a menu takes them too"() {
 		const lampNode = itemNode({ icon: "device-wifi4", name: "Hall", tags: ["Kids", "Second floor"], command: "pick" }), readTags = (tagsHost) => [...tagsHost.querySelectorAll("value-tags > value-tag")].map((tagNode) => `${tagNode.textContent}/${tagNode.title}`).join();
 		assertEqual(readTags(lampNode), "Kids/Kids,Second floor/Second floor", "the tags");

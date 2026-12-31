@@ -95,7 +95,7 @@ A plane is one root with one stack of screens.
 | `showConnection(word)` | See "The connection" |
 | `command(name, node, data)`, `onCommand(handler)` | Raises a command, and hears each one. See [commands.md](commands.md) |
 | `waitFor(node, promise)` | Marks what was pressed with `aria-busy` until the promise settles. The same press raises nothing meanwhile, until something else is pressed |
-| `say(...parts)` | Tells shortly that something is done, for the eye and for a screen reader. Texts or elements, for four seconds |
+| `say(...parts)` | Tells shortly that something is done, for the eye and for a screen reader. Texts or elements, for four seconds or until the next press or key, which does its own work too |
 | `showBalloon({ text, level }, actNode)`, `clearBalloons()` | Tells a news over any screen, and takes them all away. See [controls.md](controls.md), "A balloon" |
 | `windows`, `onWindows(handler)` | See "Windows" |
 | `context`, `contextBody` | The pane of the menus, and the place its content goes into |

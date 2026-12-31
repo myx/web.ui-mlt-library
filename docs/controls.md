@@ -272,6 +272,7 @@ sectionList.show([
 - A section has an `id`, a `name`, its `items`, and may have a `count` and a `progress`. `build(item)` gives the element of a row and `update(rowNode, item)`, where it is given, changes one in place, as in `syncList`. A focus in a row stays with that row either way.
 - `closedIds` is the Set of the closed sections. The list changes it as the person folds, and the application keeps it.
 - The rows of a closed section are drawn when it opens.
+- The title of a section stays at the top of what scrolls while its own rows are in sight.
 - `command` is its name on the bus, see "The bus" in [elements.md](elements.md). Each fold is told there, and one can be asked for.
 - A section that comes anew stays open or closed as the person left it.
 

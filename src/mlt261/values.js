@@ -100,14 +100,35 @@ function momentText(momentValue) {
 	return Number.isNaN(shownDate.getTime()) ? String(momentValue) : shownDate.toLocaleString(pageLanguage(), { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** How each time is written, so that it follows the language of the page while it stands there. */
+const timeWriters = new WeakMap();
+let languageWatch = null;
+
+/** Writes a time now, and again after each change of the language. */
+function keepWritten(timeNode, writeTime) {
+	writeTime();
+	timeWriters.set(timeNode, writeTime);
+	if (languageWatch === null) {
+		languageWatch = new MutationObserver(() => document.querySelectorAll("time").forEach((standingNode) => timeWriters.get(standingNode)?.()));
+		languageWatch.observe(document.documentElement, { attributeFilter: ["lang"] });
+	}
+	return timeNode;
+}
+
+function writtenTime(timeStamp, readText) {
+	const madeNode = el("time", { datetime: timeStamp });
+	return keepWritten(madeNode, () => { madeNode.textContent = readText(); });
+}
+
 /** A moment in the time of the browser, with the original on hover. What is no date stays its text. */
 export function momentNode(momentValue) {
 	const shownDate = momentDate(momentValue);
 	if (Number.isNaN(shownDate.getTime())) {
 		return String(momentValue);
 	}
-	const momentIso = shownDate.toISOString();
-	return el("time", { datetime: momentIso, title: typeof momentValue === "string" ? momentValue : momentIso }, momentText(momentValue));
+	const momentIso = shownDate.toISOString(), madeNode = writtenTime(momentIso, () => momentText(momentValue));
+	madeNode.title = typeof momentValue === "string" ? momentValue : momentIso;
+	return madeNode;
 }
 
 /** A text as texts and moments, one for each full timestamp with a zone. */
@@ -207,11 +228,11 @@ const VALUE_WRITERS = {
 		const shownDate = new Date(`${dayValue}T00:00:00Z`);
 		// a day that its month does not have is refused or rolled over by the browser
 		return DAY_SHAPE.test(dayValue) && !Number.isNaN(shownDate.getTime()) && shownDate.toISOString().startsWith(dayValue)
-			? el("time", { datetime: dayValue }, shownDate.toLocaleDateString(pageLanguage(), { dateStyle: "medium", timeZone: "UTC" }))
+			? writtenTime(dayValue, () => shownDate.toLocaleDateString(pageLanguage(), { dateStyle: "medium", timeZone: "UTC" }))
 			: String(dayValue);
 	},
 	month: (monthValue) => MONTH_SHAPE.test(monthValue)
-		? el("time", { datetime: monthValue }, new Date(`${monthValue}-01T00:00:00Z`).toLocaleDateString(pageLanguage(), { month: "long", year: "numeric", timeZone: "UTC" }))
+		? writtenTime(monthValue, () => new Date(`${monthValue}-01T00:00:00Z`).toLocaleDateString(pageLanguage(), { month: "long", year: "numeric", timeZone: "UTC" }))
 		: String(monthValue),
 	/** An end that is not there is left open. */
 	span: ({ from: spanStart, to: spanEnd }, fieldData) => el("value-span", null, valueNode(spanStart, { kind: fieldData.of ?? "day" }), " – ", valueNode(spanEnd, { kind: fieldData.of ?? "day" })),
@@ -221,7 +242,7 @@ const VALUE_WRITERS = {
 		: (percentValue / 100).toLocaleString(pageLanguage(), { style: "percent", maximumFractionDigits: 2 }),
 	text: (shownText, fieldData) => fieldData.format ? formatText(plainOfFormat(String(shownText), fieldData), fieldData.format) : typeof shownText.time === "number" ? momentNode(shownText) : plainText(shownText),
 	clock: (clockValue) => CLOCK_SHAPE.test(clockValue)
-		? el("time", { datetime: clockValue }, new Date(`1970-01-01T${clockValue}Z`).toLocaleTimeString(pageLanguage(), { timeStyle: "short", timeZone: "UTC" }))
+		? writtenTime(clockValue, () => new Date(`1970-01-01T${clockValue}Z`).toLocaleTimeString(pageLanguage(), { timeStyle: "short", timeZone: "UTC" }))
 		: String(clockValue),
 	// what would add a header or a part to the address is encoded
 	mail: (mailValue) => MAIL_SHAPE.test(mailValue) ? linkNode(`mailto:${String(mailValue).replace(/[%?#&]/g, encodeURIComponent)}`, String(mailValue)) : String(mailValue),
@@ -289,17 +310,18 @@ const VALUE_WRITERS = {
 	period: periodText,
 	/** How long ago a moment was, or how long until it comes, counted on each second. */
 	elapsed(momentValue) {
-		const timeNode = momentNode(momentValue);
-		if (typeof timeNode === "string") {
-			return timeNode;
+		const countedNode = momentNode(momentValue);
+		if (typeof countedNode === "string") {
+			return countedNode;
 		}
 		const momentTime = momentDate(momentValue).getTime();
-		// a screen reader and the hint give the moment itself
-		timeNode.title = momentText(momentValue);
-		writeCount(timeNode, momentTime);
-		countedNodes.set(timeNode, momentTime);
+		countedNodes.set(countedNode, momentTime);
 		countTimer ??= setInterval(countOn, 1000);
-		return timeNode;
+		return keepWritten(countedNode, () => {
+			// a screen reader and the hint give the moment itself
+			countedNode.title = momentText(momentValue);
+			writeCount(countedNode, momentTime);
+		});
 	},
 	/** The mark of a state. Its words come from the stylesheet of the language. That of a check has a picture too, so none is told by its colour alone. */
 	state: (stateValue) => el("i", { class: "state", "data-state": stateValue, "data-i": { "check-well": "check", "check-warning": "warn", "check-failed": "close", "check-unknown": "question" }[stateValue] }),

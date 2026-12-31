@@ -246,6 +246,35 @@ const testCases = {
 		assertEqual(mlt.valueNode("half", { kind: "progress" }).textContent ?? mlt.valueNode("half", { kind: "progress" }), "half", "what is no progress is a text");
 	},
 
+	"the title of a section stays at the top of what scrolls while its own rows are in sight"() {
+		const scrollBox = testStage.appendChild(el("div", { style: { "block-size": "200px", "overflow-y": "auto" } })), listNode = scrollBox.appendChild(el("section-list"));
+		new mlt.SectionList(listNode, { build: ({ id, name }) => mlt.itemNode({ icon: "info", name, command: "pick", argument: id }) })
+			.show(["Now", "Later"].map((sectionName) => ({ id: sectionName, name: sectionName, items: Array.from({ length: 30 }, (emptySlot, rowIndex) => ({ id: `${sectionName}-${rowIndex}`, name: `Lamp ${rowIndex}` })) })));
+		scrollBox.scrollIntoView();
+		for (const sectionNode of listNode.children) {
+			scrollBox.scrollTop += sectionNode.getBoundingClientRect().top - scrollBox.getBoundingClientRect().top + 400;
+			const titleNode = sectionNode.querySelector("summary"), titleBox = titleNode.getBoundingClientRect();
+			assertEqual([Math.abs(titleBox.top - scrollBox.getBoundingClientRect().top) <= 2, titleNode.contains(document.elementFromPoint(titleBox.left + titleBox.width / 2, titleBox.top + titleBox.height / 2))], [true, true], `${titleNode.textContent}: at the top, and over its rows`);
+		}
+		assertEqual(listNode.firstElementChild.querySelector("summary").getBoundingClientRect().bottom <= scrollBox.getBoundingClientRect().top, true, "the title of the section before left with its rows");
+	},
+
+	async "a time that stands is written again as the page changes its language, in its own form"() {
+		const shownValues = [["2026-05-04T09:30:00Z", { kind: "moment" }], ["2026-05-04", { kind: "day" }], ["2026-05", { kind: "month" }], ["17:30", { kind: "clock" }], [{ from: "2026-05-04", to: "2026-05-09" }, { kind: "span" }], ["2020-05-04T09:30:00Z", { kind: "elapsed" }]];
+		const drawValues = () => el("p", null, ...shownValues.map((valueArguments) => mlt.valueNode(...valueArguments)), ...mlt.textNodes("At 2026-05-04T09:30:00Z")), textsOf = (hostNode) => [...hostNode.querySelectorAll("time")].map((timeNode) => `${timeNode.textContent} | ${timeNode.title}`);
+		const standingNode = testStage.appendChild(drawValues()), ownNode = testStage.appendChild(el("time", { datetime: "2026-05-04" }, "Monday")), englishTexts = textsOf(standingNode), firstTime = standingNode.querySelector("time");
+		try {
+			document.documentElement.lang = "de";
+			await new Promise((resolveWait) => setTimeout(resolveWait));
+			const germanTexts = textsOf(drawValues());
+			assertEqual(textsOf(standingNode), germanTexts, "as if it were drawn now");
+			assertEqual(germanTexts.filter((germanText, textIndex) => germanText === englishTexts[textIndex]), [], "every one differs from the English");
+			assertEqual([standingNode.querySelector("time") === firstTime, ownNode.textContent], [true, "Monday"], "the same element, and a time of the application is left alone");
+		} finally {
+			document.documentElement.lang = "en";
+		}
+	},
+
 	"the sections of a long list fold, keep that, and draw their rows when they open"() {
 		const closedIds = new Set(["later"]), builtRows = [], listNode = testStage.appendChild(el("section-list"));
 		const sectionList = new mlt.SectionList(listNode, { closedIds, build: (rowData) => { builtRows.push(rowData.id); return el("p", null, rowData.name); } });
