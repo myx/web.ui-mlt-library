@@ -23,6 +23,15 @@ const drawBoard = (boardTools = {}, panelList = housePanels) => {
 const shownTitles = (boardNode) => [...boardNode.children].filter((panelNode) => panelNode.checkVisibility()).map((panelNode) => panelNode.querySelector("b").textContent);
 const barButton = (boardNode, panelId, buttonName) => boardNode.querySelector(`board-panel[data-panel=${panelId}] .button-${buttonName}`);
 
+/** Every part whose size the library watches. */
+const partMakers = {
+	"board-panel": (hostNode) => new mlt.PanelBoard(hostNode.appendChild(el("panel-board")), { drawContent: () => el("p", null, "All") }).show(housePanels),
+	"side-split": (hostNode) => new mlt.SidePane(hostNode, { label: "Notes" }),
+	"item-calendar": (hostNode) => new mlt.ItemCalendar(hostNode, { label: "Routines", zone: "UTC", readEntries: async () => [] }),
+	"output-list": (hostNode) => new mlt.OutputView(hostNode.appendChild(el("output-view")), { label: "Output" }).show([{ id: 1, text: "A line" }]),
+	"talk-list": (hostNode) => new mlt.TalkView(hostNode.appendChild(el("talk-view")), { label: "Talk" })
+};
+
 const testCases = {
 	"a panel has a title, its content and the age of what it shows"() {
 		const panelNode = drawPanel({ id: "lamps", title: "Lamps", moment: new Date(Date.now() - 7200000).toISOString() }, el("p", null, "Two"));
@@ -361,13 +370,6 @@ const testCases = {
 
 	async "a part that leaves the page as its sizes are told raises no error, and is watched again once it is back"() {
 		const heardErrors = [], hearError = ({ message: errorMessage }) => heardErrors.push(errorMessage), someFrames = () => new Promise((framesDone) => setTimeout(framesDone, 100));
-		const partMakers = {
-			"board-panel": (hostNode) => new mlt.PanelBoard(hostNode.appendChild(el("panel-board")), { drawContent: () => el("p", null, "All") }).show(housePanels),
-			"side-split": (hostNode) => new mlt.SidePane(hostNode, { label: "Notes" }),
-			"item-calendar": (hostNode) => new mlt.ItemCalendar(hostNode, { label: "Routines", zone: "UTC", readEntries: async () => [] }),
-			"output-list": (hostNode) => new mlt.OutputView(hostNode.appendChild(el("output-view")), { label: "Output" }).show([{ id: 1, text: "A line" }]),
-			"talk-list": (hostNode) => new mlt.TalkView(hostNode.appendChild(el("talk-view")), { label: "Talk" })
-		};
 		window.addEventListener("error", hearError);
 		try {
 			for (const [partName, makePart] of Object.entries(partMakers)) {
@@ -388,6 +390,45 @@ const testCases = {
 			testStage.append(boardNode);
 			await someFrames();
 			assertEqual([rowsBefore < 500, rowsNow() > 500], [true, true], "a panel that grew while it was away has its rows");
+		} finally {
+			window.removeEventListener("error", hearError);
+		}
+	},
+
+	async "a kept screen that is hidden as the sizes of its parts are told raises no error, and its parts are watched again once it is back"() {
+		const heardErrors = [], hearError = ({ message: errorMessage }) => heardErrors.push(errorMessage), someFrames = () => new Promise((framesDone) => setTimeout(framesDone, 100));
+		const testPlane = new mlt.Plane(testStage.appendChild(el("plane", { style: { "inline-size": "600px", "block-size": "300px" } })), { templates: new mlt.TemplateSet() });
+		class KeptScreen extends mlt.ScreenFullView {
+			isKept = true;
+			screen = el("screen", null, el("div", { style: { "inline-size": "600px", "block-size": "300px" } }));
+
+			get name() {
+				return "test-kept";
+			}
+		}
+		window.addEventListener("error", hearError);
+		try {
+			for (const [partName, makePart] of Object.entries(partMakers)) {
+				const keptScreen = new KeptScreen(), hostNode = keptScreen.screen.firstChild;
+				makePart(hostNode);
+				testPlane.enter(keptScreen);
+				const watchedPart = hostNode.querySelector(partName), toldWidths = [];
+				const firstTold = new ResizeObserver(([{ contentRect: toldBox }]) => { toldWidths.push(toldBox.width); firstTold.disconnect(); testPlane.enter(new KeptScreen()); });
+				firstTold.observe(watchedPart);
+				await someFrames();
+				assertEqual([toldWidths[0] > 0, watchedPart.isConnected, watchedPart.checkVisibility(), heardErrors], [true, true, false, []], partName);
+			}
+			const boardScreen = new KeptScreen(), { boardNode } = drawBoard(), rowsNow = () => Number(boardNode.firstChild.style.getPropertyValue("--panel-rows"));
+			boardScreen.screen.append(boardNode);
+			testPlane.enter(boardScreen);
+			await someFrames();
+			const rowsBefore = rowsNow();
+			testPlane.enter(new KeptScreen());
+			boardNode.querySelector("p").style.height = "500px";
+			await someFrames();
+			testPlane.enter(boardScreen);
+			await someFrames();
+			assertEqual([rowsBefore < 500, rowsNow() > 500], [true, true], "a panel that grew out of sight has its rows");
 		} finally {
 			window.removeEventListener("error", hearError);
 		}

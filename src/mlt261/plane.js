@@ -7,6 +7,7 @@ import { hearHints } from "./hint.js";
 import { el } from "./markup.js";
 import { moveNode } from "./motion.js";
 import { ScreenInitial, ScreenNamed } from "./screens.js";
+import { watchParts } from "./size-watch.js";
 
 /** The states that every application has. Each is a screen with a picture, the words of its name and the button that leads on. */
 const BASIC_STATES = {
@@ -197,7 +198,7 @@ export class Plane {
 		}
 		// it may still be on its way out
 		enteringScreen.screen.classList.remove("ui-hide", "ui-disappear");
-		enteringScreen.isKept && enteringScreen.screen.isConnected || enteringScreen.insert(this);
+		enteringScreen.isKept && enteringScreen.screen.isConnected ? watchParts(enteringScreen.screen, true) : enteringScreen.insert(this);
 		moveNode(enteringScreen.screen, "ui-appear");
 		if (enteringScreen.isView) {
 			this.view && this.view.leave();

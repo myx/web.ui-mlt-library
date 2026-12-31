@@ -58,7 +58,7 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - `el()` refuses `data:` and `blob:` addresses. A picture kept as data is drawn by `valueNode` with the kind `image`.
 - The tests run in a view that is not on screen, where `requestAnimationFrame` never comes. A test waits by a timer.
 - What changes a size while a `ResizeObserver` tells of sizes raises an error event on the window, and nothing in the page shows it. Such a change waits for a timer. A case counts the error events with a second observer around the part, as in `board.test.js`.
-- WebKit now and then raises the same error for a watched part that has left the page. A part whose size the library watches is named in `src/mlt261/size-watch.js` and takes its observer as `sizeObserver`, so it is watched only while it is in the page.
+- WebKit now and then raises the same error for a watched part that has left the page, or whose screen is hidden. A part whose size the library watches is named in `src/mlt261/size-watch.js` and takes its observer as `sizeObserver`, so it is watched only while it is in the page and its screen is shown.
 - WebKit now and then never reports that a frame has loaded. A test that waits for a frame puts a limit on the wait and asks again.
 - A new test is run once against a copy with the fault in it, and must fail there: `index.html?library=<folder>` names the copy.
 - The picture of an element with `data-i` or `data-icon` takes its `::before`, so a word of the language never stands there. The base rule of the pictures has the mask of `i/unknown.svg`: a name with no picture would else be a filled square. An application that writes that rule again with a bare `mask` brings the square back.
