@@ -598,6 +598,7 @@ const testCases = {
 	async "a colour is picked or typed, and one that is none is refused"() {
 		const { form, sent } = createForm([{ name: "front", kind: "colour", label: "Front" }]);
 		const [pickerNode, codeNode] = rowOf(form, "Front").querySelectorAll("input");
+		assertEqual(pickerNode.offsetHeight, codeNode.offsetHeight, "the picker is as high as the code beside it");
 		const enterPart = (inputNode, newValue) => { inputNode.value = newValue; inputNode.dispatchEvent(new Event("input", { bubbles: true })); };
 		enterPart(pickerNode, "#0099dd");
 		assertEqual([codeNode.value, form.values().front], ["#0099dd", "#0099dd"], "picked");

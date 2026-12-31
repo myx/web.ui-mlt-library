@@ -234,7 +234,7 @@ export class RecordTable {
 		syncList(this.#bodyNode, this.#shownRows, { stamp: JSON.stringify, build: (rowData) => {
 			const { id: rowId, cells: rowCells, isMarked, command: commandName, argument: commandArgument } = rowData, cellNodes = this.#columnList.map((columnData, columnIndex) => {
 				const shownValue = columnData.actNode ? columnData.actNode(rowData) : valueNode(rowCells[columnData.name], columnData);
-				return el("td", { "data-column": columnData.label ?? columnData.name, "data-kind": columnData.kind }, columnIndex === openIndex && commandName ? el("button", { type: "button", "mlt-click": commandName, "data-arg": commandArgument }, shownValue) : shownValue);
+				return el("td", { "data-column": columnData.label ?? columnData.name, "data-common-head": columnData.group, "data-kind": columnData.kind }, columnIndex === openIndex && commandName ? el("button", { type: "button", "mlt-click": commandName, "data-arg": commandArgument }, shownValue) : shownValue);
 			});
 			return el("tr", { "data-row": rowId, "aria-current": isMarked && "true" },
 				this.#actNodes && el("td", { class: "row-pick" }, el("input", { type: "checkbox", "aria-label": cellNodes[openIndex]?.textContent, onChange: ({ target: pickBox }) => {

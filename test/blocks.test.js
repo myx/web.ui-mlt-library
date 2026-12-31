@@ -275,6 +275,13 @@ const testCases = {
 			rows: [{ cells: { lamp: "Hall", warm: "1", cold: "2", act: { name: "Light it" } } }, { cells: { lamp: "Gate", warm: "3", cold: "4" } }] });
 		assertEqual([...drawnNode.querySelectorAll("tr")].map((rowNode) => [...rowNode.children].map((cellNode) => `${cellNode.textContent}${cellNode.colSpan > 1 ? `*${cellNode.colSpan}` : ""}`).join("|")), ["*2|Light*2|", "|Lamp|Warm|Cold|Act", "1|Hall|1|2|Light it", "2|Gate|3|4|"], "the lines");
 		assertEqual([drawnNode.querySelector('th [data-icon="info"]').textContent, drawnNode.querySelector("td > button").dataset.path, drawnNode.querySelector("th[colspan]").scope], ["Lamp", "4/0/4", "colgroup"], "the picture, the path of the act, the common head");
+		testStage.append(el("div", { style: { "inline-size": "320px", "container": "plane / inline-size" } }, drawnNode));
+		assertEqual([...drawnNode.querySelectorAll("tbody > tr:first-child > td[data-column]")].map((cellNode) => getComputedStyle(cellNode, "::before").content.replaceAll('"', "").replace(/ *: */, ": ")), ["Lamp", "Light: Warm", "Light: Cold", "Act"], "in a narrow place each value says its common head too");
+	},
+
+	"the menu button of a row shows its picture"() {
+		const menuNode = testStage.appendChild(blockNode({ kind: "table", columns: ["Lamp"], rows: [{ cells: ["Hall"], menu: [{ name: "Off" }] }] }, 0, { ...testTools, menuNode: () => el("button", { type: "button", class: "button-menu", "data-i": "menu" }) })).querySelector(".row-menu > button");
+		assertEqual(getComputedStyle(menuNode, "::before").display, "block", "an inline picture has no size");
 	},
 
 	"a table with menus has a column for them, and one without has none"() {

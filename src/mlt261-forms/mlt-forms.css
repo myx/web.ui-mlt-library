@@ -470,6 +470,8 @@
 
 	form-colour > input[type="color"] {
 		inline-size: 3em;
+		/* a browser gives it a height of its own */
+		block-size: auto;
 		cursor: pointer;
 	}
 

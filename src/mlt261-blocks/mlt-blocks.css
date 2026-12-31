@@ -1308,7 +1308,8 @@
 		position: absolute;
 		inset-inline-start: calc(var(--lt-place) * 1%);
 		overflow: hidden;
-		max-inline-size: calc(var(--lt-room, 100) * 1cqi - .4em);
+		/* on a line narrower than its room asks for, a mark has no width at all */
+		max-inline-size: min(var(--lt-room, 100) * 1cqi - .4em, (100cqi - var(--lt-line-room, 0) * 1em) * 999);
 		text-overflow: ellipsis;
 		translate: max(var(--lt-place) * -1cqi, min(-50%, (100 - var(--lt-place)) * 1cqi - 100%));
 	}
@@ -2305,6 +2306,10 @@
 			flex: none;
 			max-inline-size: 45%;
 			opacity: .75;
+		}
+
+		view-block td[data-common-head]::before {
+			content: attr(data-common-head) ": " attr(data-column);
 		}
 	}
 

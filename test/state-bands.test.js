@@ -71,6 +71,19 @@ const testCases = {
 		assertEqual(boxOf("[data-state=done]").height < boxOf("[data-state=running]").height, true, "busy and idle");
 	},
 
+	"the times under the bands stand clear of each other at any width, and all of them where there is room"() {
+		const drawnNode = drawBands([{ id: "a", changes: SHORT_FAILURE }], { moments: Array.from({ length: 12 }, (emptySlot, hourNumber) => hourMoment(hourNumber)) }), textRange = document.createRange(), timeNodes = [...drawnNode.querySelectorAll("chart-marks > *")];
+		const shownBoxes = (drawnWidth) => {
+			drawnNode.style.inlineSize = `${drawnWidth}px`;
+			return timeNodes.filter((timeNode) => timeNode.offsetWidth > 0).map((timeNode) => {
+				textRange.selectNodeContents(timeNode);
+				return textRange.getBoundingClientRect();
+			});
+		};
+		const closeWidths = Array.from({ length: 30 }, (emptySlot, widthIndex) => 280 + 25 * widthIndex).filter((drawnWidth) => shownBoxes(drawnWidth).some(({ left: leftEdge }, boxIndex, boxList) => boxIndex > 0 && leftEdge - boxList[boxIndex - 1].right < 4));
+		assertEqual([closeWidths, shownBoxes(280).length > 1, shownBoxes(1000).length === timeNodes.length], [[], true, true], "widths where two times touch");
+	},
+
 	"the keys go along the time"() {
 		const drawnNode = drawBands([{ id: "a", changes: SHORT_FAILURE }]), wholeText = headText(drawnNode);
 		["Home", ...Array(5).fill("ArrowRight")].forEach((keyName) => pressKey(drawnNode, keyName));

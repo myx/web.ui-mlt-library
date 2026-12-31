@@ -228,6 +228,9 @@ const testCases = {
 		assertEqual([Math.abs(boxOf(groupNode).left - boxOf(headLine.children[3]).left) < 1, Math.abs(boxOf(groupNode).right - boxOf(headLine.children[4]).right) < 1], [true, true], "over its columns");
 		const iconNode = headLine.querySelector('[data-icon="person"]');
 		assertEqual([iconNode.textContent, parseFloat(getComputedStyle(iconNode, "::before").width) > 8], ["Who", true], "the picture");
+		Object.assign(hostNode.style, { containerName: "plane", containerType: "inline-size", inlineSize: "320px" });
+		assertEqual(getComputedStyle(hostNode.querySelector("td[data-column=Who]"), "::before").content.replaceAll('"', "").replace(/ *: */, ": "), "Watch: Who", "in a narrow place a value says its common head too");
+		Object.assign(hostNode.style, { containerName: "", containerType: "", inlineSize: "" });
 		headButton(hostNode, "Who").click();
 		assertEqual([shownWho(hostNode), hostNode.querySelector("th[aria-sort]").textContent], [["ada", "Bert", "Zoe"], "Who"], "the order");
 		assertEqual(drawTable().hostNode.querySelectorAll("thead > tr").length, 1, "with no common head there is one line");

@@ -979,6 +979,8 @@
 	}
 
 	:is(record-order, .row-menu) > button[data-i] {
+		display: flex;
+		align-items: center;
 		justify-content: center;
 		min-inline-size: 2em;
 		min-block-size: 2em;
@@ -1065,6 +1067,10 @@
 			flex: none;
 			max-inline-size: 45%;
 			opacity: .75;
+		}
+
+		record-rows td[data-common-head]::before {
+			content: attr(data-common-head) ": " attr(data-column);
 		}
 
 		record-rows td:is(.row-menu, [data-kind="command"]):empty {

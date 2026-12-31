@@ -30,7 +30,7 @@ blockNode({
 - A bucket where nothing is known is hatched among bars, and breaks a line or an area.
 - The scale has round steps, those of a clock for a `period`. A scale of lines need not begin at zero.
 - With `scaleBy: "tens"` each step of the scale is ten times the one before, or a hundred or a thousand times where that would be too many steps. The axis says which. That scale cannot show zero, so lines with a figure of zero or below keep the ordinary one. Bars and areas always do, because their length is read.
-- The span of time and the total stand on top. Below the plot stand up to five marks, at round places of the calendar where the time has them.
+- The span of time and the total stand on top. Below the plot stand up to five marks, at round places of the calendar where the time has them. Where the line is too narrow for all, every second one stays.
 - A date with no time is the same day everywhere. Any other moment is shown in the time of the browser.
 
 ## How a distribution is drawn
@@ -54,7 +54,7 @@ blockNode({
 
 ## What all of them share
 
-- Two sources or more have a legend, with the total of each. Over time a measure that does not always add up has its latest figure there.
+- Two sources or more have a legend, with the total of each. The legend of lines and bars over time stands in the order of their last figures. Over time a measure that does not always add up has its latest figure there.
 - Where a page has room, the legend is a small table. Over time it has the latest, the least, the average and the greatest figure of each source, and by category its share. They count the time that is shown. A last bucket that is not over is no least and in no average, and a ratio has no average, as nobody can compute it from the parts.
 - Up to four lines have their names at their ends.
 - Over time the sources of lines and bars stand by their latest figure, as the lines end. Any other form has the greatest first.
