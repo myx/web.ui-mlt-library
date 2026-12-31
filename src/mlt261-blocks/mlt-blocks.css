@@ -134,7 +134,7 @@
 	}
 
 	/* the picture of an icon is the application's, its place in a line of text is here */
-	view-block :is(a, b, dt, [role="tab"])[data-icon]::before {
+	view-block :is(a, b, dt, [role="tab"])[data-icon]::before, view-block span[data-i]::before {
 		display: inline-block;
 		margin-inline-end: .4em;
 		vertical-align: text-bottom;

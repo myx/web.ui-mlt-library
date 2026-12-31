@@ -358,6 +358,21 @@ const testCases = {
 		});
 	},
 
+	async "a sign in the hint of a record and in the note of a figure is drawn beside its words, in every style"() {
+		const { blockNode } = await import("../src/mlt261-blocks/index.js"), blocksSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261-blocks/mlt-blocks.css"));
+		const signNode = () => { const madeNode = document.createElement("span"); madeNode.dataset.i = "warn"; madeNode.textContent = "Look at it"; return madeNode; };
+		const blockList = [{ kind: "record", fields: [{ label: "Gate", value: "open", hint: signNode() }] }, { kind: "figures", items: [{ name: "Lamps", value: 12, note: signNode() }] }];
+		return eachLook(`<screen><screen-body>${blockList.map((blockData, blockIndex) => blockNode(blockData, String(blockIndex), {}).outerHTML).join("")}</screen-body></screen>`, (lookStage, styleName, lookName) => {
+			document.adoptedStyleSheets.includes(blocksSheet) || (document.adoptedStyleSheets = [...document.adoptedStyleSheets, blocksSheet]);
+			const signLooks = [...lookStage.querySelectorAll("span[data-i]")].map((shownSign) => {
+				const pictureStyle = getComputedStyle(shownSign, "::before"), textRange = document.createRange();
+				textRange.selectNodeContents(shownSign);
+				return [pictureStyle.display, parseFloat(pictureStyle.width) >= 10, pictureStyle.maskImage.includes("warn.svg"), pictureStyle.backgroundColor === getComputedStyle(shownSign).color, textRange.getBoundingClientRect().left - shownSign.getBoundingClientRect().left >= 12];
+			});
+			assertEqual(signLooks, [["inline-block", true, true, true, true], ["inline-block", true, true, true, true]], lookName);
+		});
+	},
+
 	async "the ring of the focus is there and whole, also in a place that scrolls, in every style"() {
 		const blocksSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261-blocks/mlt-blocks.css")), oneButton = "<button type='button'>Hall</button>";
 		// no window is in front of this page, so a class stands for the focus of the keys
