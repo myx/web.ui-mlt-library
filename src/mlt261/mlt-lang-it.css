@@ -187,15 +187,14 @@
 	.menu-test-connection::after { content: "Connessione"; }
 	.menu-test-page::after { content: "Torna alla pagina"; }
 	.menu-interface::after { content: "Interfaccia"; }
-	.menu-interface-languages::after { content: "Lingua"; }
-	.menu-interface-language-browser::after { content: "Come nel browser"; }
-	.menu-interface-language-system::after { content: "Come nel sistema"; }
-	:is(.menu-interface-look-everyone, .menu-interface-side-everyone)::after { content: "Come impostato per tutti"; }
+	.menu-interface-language-browser::after { content: "Lingua browser"; }
+	.menu-interface-language-system::after { content: "Lingua sistema"; }
+	.menu-interface-look-everyone::after { content: "Come impostato per tutti"; }
+	.menu-interface-side-everyone::after { content: "Menu come impostato per tutti"; }
 	.menu-interface-looks::after { content: "Aspetto"; }
-	.menu-interface-sides::after { content: "Lato del menu"; }
-	.menu-interface-side-end::after { content: "A destra"; }
-	.menu-interface-side-start::after { content: "A sinistra"; }
-	.menu-interface-size::after { content: "Dimensione del testo"; }
+	.menu-interface-side-end::after { content: "Menu a destra"; }
+	.menu-interface-side-start::after { content: "Menu a sinistra"; }
+	.menu-interface-size::after { content: "Testo"; }
 
 	/* a calendar */
 	button.button-calendar-back::after { content: "Prima"; }

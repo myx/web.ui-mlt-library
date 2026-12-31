@@ -311,6 +311,7 @@
 	:is([data-i="person3"], [data-icon="person3"])::before { mask-image: url(i/person3.svg); }
 	:is([data-i="person4"], [data-icon="person4"])::before { mask-image: url(i/person4.svg); }
 	:is([data-i="add"], [data-icon="add"])::before { mask-image: url(i/add.svg); }
+	:is([data-i="automatic"], [data-icon="automatic"])::before { mask-image: url(i/automatic.svg); }
 	:is([data-i="back"], [data-icon="back"])::before { mask-image: url(i/back.svg); }
 	:is([data-i="newest"], [data-icon="newest"])::before { mask-image: url(i/newest.svg); }
 	:is([data-i="next"], [data-icon="next"])::before { mask-image: url(i/next.svg); }
@@ -320,6 +321,8 @@
 	:is([data-i="run"], [data-icon="run"])::before { mask-image: url(i/run.svg); }
 	:is([data-i="to-do"], [data-icon="to-do"])::before { mask-image: url(i/to-do.svg); }
 	:is([data-i="send"], [data-icon="send"])::before { mask-image: url(i/send.svg); }
+	:is([data-i="side-end"], [data-icon="side-end"])::before { mask-image: url(i/side-end.svg); }
+	:is([data-i="side-start"], [data-icon="side-start"])::before { mask-image: url(i/side-start.svg); }
 	:is([data-i="check"], [data-icon="check"])::before { mask-image: url(i/check.svg); }
 	:is([data-i="close"], [data-icon="close"])::before { mask-image: url(i/close.svg); }
 	:is([data-i="connect"], [data-icon="connect"])::before { mask-image: url(i/connect.svg); }
@@ -340,6 +343,7 @@
 	:is([data-i="open-tab"], [data-icon="open-tab"])::before { mask-image: url(i/open-tab.svg); }
 	:is([data-i="palette"], [data-icon="palette"])::before { mask-image: url(i/palette.svg); }
 	:is([data-i="question"], [data-icon="question"])::before { mask-image: url(i/question.svg); }
+	:is([data-i="power"], [data-icon="power"])::before { mask-image: url(i/power.svg); }
 	:is([data-i="remove"], [data-icon="remove"])::before { mask-image: url(i/remove.svg); }
 	:is([data-i="reset"], [data-icon="reset"])::before { mask-image: url(i/reset.svg); }
 	:is([data-i="retry"], [data-icon="retry"])::before { mask-image: url(i/retry.svg); }
@@ -3074,6 +3078,12 @@
 		border-radius: 50%;
 	}
 
+	/* a choice that stands alone begins with its picture, and its ring is at the end */
+	.choice-cards > [role="radio"]::before {
+		order: 2;
+		margin-inline-start: auto;
+	}
+
 	.-ui-scrollable {
 		overflow: hidden auto;
 		overscroll-behavior: contain;
@@ -3085,8 +3095,9 @@
 		rotate: 45deg;
 	}
 
+	/* a style that gives the ring a padding has a dot in it, and others fill it */
 	menu-section [aria-checked="true"]::before {
-		background: currentColor;
+		background: currentColor content-box;
 	}
 
 	.-ui-text-selectable {

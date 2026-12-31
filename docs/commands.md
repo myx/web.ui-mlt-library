@@ -31,7 +31,7 @@ A button is known by its name alone. The set gives its icon, and the stylesheet 
 
 **The picture stands in `::before`, and the words in `::after`.** `mlt.css` draws the picture of an element with `data-i` or `data-icon`, in the colour of its text. A stylesheet of a language that writes the words of a button in `::before` loses them behind the picture.
 
-- The library has these pictures, in the folder `i`: `add`, `back`, `check`, `close`, `connect`, `copy`, `danger`, `edit`, `error`, `info`, `install`, `interface`, `key`, `language`, `letters`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `palette`, `question`, `remove`, `reset`, `retry`, `run`, `search`, `send`, `stop`, `to-do`, `turn` and `warn`. For persons and devices there are `account`, `person`, `person1` to `person4`, `group`, `group1` to `group4`, `device`, `device-ceiling`, `device-server`, `device-wifi2` and `device-wifi4`. A kind of group, device or person with no picture of its own has that of its family. `drag` is the handle, and `unknown` the neutral one.
+- The library has these pictures, in the folder `i`: `add`, `automatic`, `back`, `check`, `close`, `connect`, `copy`, `danger`, `edit`, `error`, `info`, `install`, `interface`, `key`, `language`, `letters`, `link`, `logout`, `menu`, `more`, `newest`, `next`, `offline`, `open`, `open-tab`, `palette`, `power`, `question`, `remove`, `reset`, `retry`, `run`, `search`, `send`, `side-end`, `side-start`, `stop`, `to-do`, `turn` and `warn`. For persons and devices there are `account`, `person`, `person1` to `person4`, `group`, `group1` to `group4`, `device`, `device-ceiling`, `device-server`, `device-wifi2` and `device-wifi4`. A kind of group, device or person with no picture of its own has that of its family. `drag` is the handle, and `unknown` the neutral one.
 - An application adds its own in a later layer: `[data-i="lamp"]::before { mask-image: url(i/lamp.svg); }`. A name with no picture shows a neutral one, a dot in a ring, so nothing is ever drawn as a hole.
 - A button in a head shows its picture alone, and its word stays its accessible name. The class `worded` shows both.
 
@@ -171,7 +171,7 @@ model.addEventListener("change", () => menu.draw());
 | `id`, `label` | As of a menu. `value` is a second text, such as the choice made |
 | `command`, `argument` | What a click raises, and the `data-arg` of its element. The command is the `id` where none is given |
 | `entries` | A function that gives the entries inside, to any depth. It is asked only while the entry is open |
-| `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is its picture, as `data-icon`. That of a choice stands beside its ring |
+| `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is its picture, as `data-icon`. That of a choice stands beside its ring. **Where each choice of a block has a picture, each stands alone, with its ring at the end.** Otherwise they share one box, under a title |
 | `isAsking` | It opens a box first. The entry ends with three dots, and a screen reader is told of the box |
 | `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
 | `isHeading` | A line of text over the entries after it, such as the name over the choices of one block. `icon` is its picture, as of a menu |
@@ -228,13 +228,14 @@ menu.show(() => [...hallMenus(), readInterface()]);
 | `language`, `look` | `channels` are the sheets that change together, each a `StyleChannel`, see [styles.md](styles.md), or an object with `apply(name)` that gives a promise. `labels` has the choices by name, in their order. With fewer than two, there is no such block |
 | `labels` of `look` | May be a function, asked at each drawing. Give one where the looks on offer change while the page stands, or where a label is a word of yours: `() => ({ simple: el("span", { class: "word-simple" }) })` follows the language, and a plain text stays in the old one. A look with `null` for its label has the class `menu-interface-look-<name>`, and its word from the stylesheet |
 | `everyone` of `look` and of `side` | A function that gives what is set for everyone, or `undefined`. The menu then has the choice `As set for everyone`, which is kept as an empty text. A side is `start` or `end` |
-| `blocks` | Entries of your own, after the others |
+| `blocks` | Entries of your own, after the others, such as a `Reset` with the picture `power` |
 
+- The menu lies open and flat. The languages come first, then those of the browser and of the system, the looks, the sides and the size, with a gap between them. Each language and side has its own picture, so only the looks have a title.
 - Call it once for a plane, at the start: it brings back what was chosen before. The function it gives makes the menu at each drawing.
 - **Wait for `readInterface.ready`** before you read a word out of a stylesheet: this promise is kept when the choices of the start are in place. It fails when a sheet does not come, as with no connection, so go on in both cases.
 - **Call `readInterface.refresh()` when a thing changes that you give**: the looks on offer, or what is set for everyone. It applies what is different, gives a promise too, and the menu shows it at its next drawing. A person who chose nothing follows, and an own choice holds.
 - A look that is no longer on offer gives way to the one of everyone, else to the first. It stays kept, and comes back when it is on offer again.
-- A language may be `As the browser says`, kept as `browser`, which holds for a new person, or `As the system`, kept as `system`. Each takes the first language that `labels` has, else the first of `labels`. Some browsers give their own language as that of the system. The `lang` of the page follows.
+- A language may be `Browser language`, kept as `browser`, which holds for a new person, or `System language`, kept as `system`. Each takes the first language that `labels` has, else the first of `labels`. Some browsers give their own language as that of the system. The `lang` of the page follows.
 - **Name each language in itself**, such as `Deutsch`, so that a person finds it in a page of any language.
 - With nothing set for everyone, the first look is the one of a new person. The link in the page names the same one.
 - Where nobody has set a side, the style decides it.

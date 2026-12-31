@@ -723,7 +723,7 @@ const testCases = {
 
 	async "a harmful entry of baseline is dark red on pale red, and white under the pointer with its words still red, and the box of choices is white as a whole"() {
 		const pointedRules = [...(await readSheet("baseline")).cssRules].filter((layerRule) => layerRule.name === "mlt.look.colour").flatMap((layerRule) => [...layerRule.cssRules]).filter((mediaRule) => mediaRule.media?.mediaText === "(hover: hover)").flatMap((mediaRule) => [...mediaRule.cssRules]);
-		for (const [partSelector, wantedGround] of [[".danger:not(:active):hover", "light-dark(rgb(255, 255, 255), rgb(107, 33, 30))"], ["menu-block:has(> :is([role=\"radio\"], .menu-gauge)):hover", "light-dark(rgb(255, 255, 255), rgb(74, 74, 68))"]]) {
+		for (const [partSelector, wantedGround] of [[".danger:not(:active):hover", "light-dark(rgb(255, 255, 255), rgb(107, 33, 30))"], ["menu-block:not(.choice-cards):has(> :is([role=\"radio\"], .menu-gauge)):hover", "light-dark(rgb(255, 255, 255), rgb(74, 74, 68))"]]) {
 			assertEqual(pointedRules.filter((innerRule) => innerRule.selectorText.endsWith(partSelector)).map((innerRule) => innerRule.style.backgroundColor), [wantedGround], partSelector);
 		}
 		await eachLook("<menu-block><button class='danger'>Remove</button></menu-block>", (lookStage, styleName, lookName) => {

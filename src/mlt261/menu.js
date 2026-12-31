@@ -223,7 +223,8 @@ export class MenuStack {
 				menuData.facts?.some(Boolean) ? el("dl", { class: "card menu-facts" }, ...menuData.facts.filter(Boolean).map((factData) => el("div", { class: factData.isLong ? "long" : null },
 					factData.id || factData.label ? el("dt", labelProps(factData), factData.label) : null, el("dd", null, factData.value)))) : null,
 				...(menuData.blocks ?? []).map((blockEntries) => blockEntries.filter(Boolean)).filter((blockEntries) => blockEntries.length > 0)
-					.map((blockEntries) => el("menu-block", null, ...blockEntries.map((entryData) => this.#buildEntry(entryData, menuData.id))))
+					// choices that each have a picture stand alone, and others share one box
+					.map((blockEntries) => el("menu-block", { class: blockEntries.every(({ isChosen, icon: iconName }) => isChosen !== undefined && iconName) ? "choice-cards" : null }, ...blockEntries.map((entryData) => this.#buildEntry(entryData, menuData.id))))
 			]));
 	}
 

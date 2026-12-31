@@ -781,6 +781,27 @@ const testCases = {
 		}
 	},
 
+	async "the menu of the interface lies open, each row has its picture, and only the looks need a title"() {
+		const { interfaceMenu } = await import("../src/mlt261/interface.js"), firstLanguage = document.documentElement.lang, layoutLink = await addLayout(), testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body")), testMenus = new MenuStack(hostNode);
+		const readMenu = interfaceMenu(testPlane, {
+			keptValues: { get: () => undefined, set() {} }, drawMenu() {}, side: { everyone: () => "end" },
+			language: { channels: [], labels: { en: "English", de: "Deutsch" } }, look: { channels: [], labels: { plain: "Plain", soft: "Soft" } }
+		});
+		try {
+			await readMenu.ready;
+			testMenus.show(() => [readMenu()]);
+			const readBlock = (blockNode) => `${blockNode.className || "one box"}: ${[...blockNode.children].map((rowNode) => (rowNode.querySelector("[data-icon]") ?? rowNode).dataset.icon ?? "a ring").join()}`;
+			assertEqual([...hostNode.querySelectorAll("menu-block")].map(readBlock).join("; "), "choice-cards: language,language; choice-cards: automatic,automatic; one box: palette,a ring,a ring; choice-cards: group,side-end,side-start; one box: letters", "the pictures, block by block");
+			assertEqual([hostNode.querySelectorAll("menu-heading").length, hostNode.querySelectorAll("menu-branch, menu-block menu-arrow").length].join(), "1,0", "one title inside, and nothing folded");
+			const cardNode = hostNode.querySelector(".choice-cards > button"), rowNode = hostNode.querySelector("menu-heading + button");
+			assertEqual([getComputedStyle(cardNode, "::before").order > getComputedStyle(cardNode.firstElementChild).order, getComputedStyle(rowNode, "::before").order].join(), "true,0", "the ring stands after the picture of a card, and before a row of the box");
+		} finally {
+			layoutLink.remove();
+			document.documentElement.lang = firstLanguage;
+			document.documentElement.style.removeProperty("--lt-pane-start");
+		}
+	},
+
 	async "the word and the button of a menu head keep apart at every width and size of text"() {
 		const layoutLinks = [await addLayout(), await addLayout("mlt-lang-de.css")], testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body", { style: { display: "block" } })), headMenu = new MenuStack(hostNode);
 		let headLabel = "", isCard = false;

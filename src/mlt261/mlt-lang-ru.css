@@ -187,14 +187,13 @@
 	.menu-test-connection::after { content: "Связь"; }
 	.menu-test-page::after { content: "Назад к странице"; }
 	.menu-interface::after { content: "Интерфейс"; }
-	.menu-interface-languages::after { content: "Язык"; }
-	.menu-interface-language-browser::after { content: "Как в браузере"; }
-	.menu-interface-language-system::after { content: "Как в системе"; }
-	:is(.menu-interface-look-everyone, .menu-interface-side-everyone)::after { content: "Как задано для всех"; }
+	.menu-interface-language-browser::after { content: "Язык браузера"; }
+	.menu-interface-language-system::after { content: "Язык системы"; }
+	.menu-interface-look-everyone::after { content: "Как задано для всех"; }
+	.menu-interface-side-everyone::after { content: "Меню как задано для всех"; }
 	.menu-interface-looks::after { content: "Оформление"; }
-	.menu-interface-sides::after { content: "Сторона меню"; }
-	.menu-interface-side-end::after { content: "Справа"; }
-	.menu-interface-side-start::after { content: "Слева"; }
+	.menu-interface-side-end::after { content: "Меню справа"; }
+	.menu-interface-side-start::after { content: "Меню слева"; }
 	.menu-interface-size::after { content: "Размер текста"; }
 
 	/* a calendar */

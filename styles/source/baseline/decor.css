@@ -29,7 +29,7 @@
 	:is(.command, menu-block button)[aria-pressed=true] { box-shadow: var(--look-chosen); }
 
 	/* the choices of a menu lie in one raised box */
-	menu-block:has(> :is([role=radio], .menu-gauge)) { border-radius: .25em; box-shadow: var(--look-raised); } menu-block > [role=radio][aria-checked] { box-shadow: none; }
+	menu-block:not(.choice-cards):has(> :is([role=radio], .menu-gauge)) { border-radius: .25em; box-shadow: var(--look-raised); } menu-block:not(.choice-cards) > [role=radio][aria-checked] { box-shadow: none; }
 
 	.tile { border-width: .05em; border-radius: 1em; box-shadow: -.025em -.025em .05em light-dark(#fff, #444), .2em .2em .3em rgb(0 0 0 / .66); }
 	.tile > b { scale: 1 1.125; }
