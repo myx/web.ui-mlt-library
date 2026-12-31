@@ -39,7 +39,8 @@
 	modal-screen:is([data-kind=error], [data-kind=danger]) { color: var(--ui-bad); background-color: var(--ui-bad-back); --ui-head: var(--ui-bad-head); } modal-screen[data-kind=danger] { --ui-head: var(--ui-bad-head-harm); }
 	:is(.command, menu-block button), :is(view-commands, form-commands) > :is(button, a) { color: var(--ui-command-ink); background-color: var(--ui-command); }
 	@media (hover: hover) { :is(.command, menu-block button):hover, :is(view-commands, form-commands) > :is(button, a):hover { color: var(--ui-ink); background-color: var(--ui-raised); border-color: var(--ui-line); } }
-	:is(menu-block button, view-commands > button)[aria-disabled=true] { border-color: var(--ui-line); }
+	:is(menu-block button, view-commands > button, block-items > button)[aria-disabled=true] { border-color: var(--ui-line); }
+	block-items > button.danger { color: var(--ui-bad); }
 	:is(.command, menu-block button).danger, :is(view-commands, form-commands) > button.danger { color: var(--ui-bad); background-color: var(--ui-bad-back); }
 	:is(view-commands > .main, form-commands > button[type=submit]:not(.danger)) { color: var(--ui-main-ink); background-color: var(--ui-main); }
 	index-header { color: var(--ui-title); background-color: var(--ui-back); }

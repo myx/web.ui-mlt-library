@@ -2,7 +2,7 @@
 
 import { blockNode } from "../../src/mlt261-blocks/index.js";
 import { Form } from "../../src/mlt261-forms/index.js";
-import { FindBox, MenuStack, OutputView, PanelBoard, RecordTable, StageBoard, problemNode, SectionList, stepNode, TalkView, TreeList, buttonNode, el, itemNode, linkNode, panelNode, showWays, addCommands, tagsNode, valueNode } from "../../src/mlt261/index.js";
+import { FindBox, MenuStack, OutputView, PanelBoard, RecordTable, StageBoard, problemNode, SectionList, stepNode, TalkView, TreeList, buttonNode, el, itemNode, linkNode, panelNode, showWays, addCommands, entryButton, tagsNode, toolItemReader, valueNode } from "../../src/mlt261/index.js";
 
 const headNode = (titleText) => el("screen-head", null, el("header-logo"), el("header-body", null, titleText), el("header-side", null, buttonNode("refresh"), buttonNode("menu")));
 const screenNode = (screenClass, ...bodyNodes) => el("screen", { class: screenClass }, headNode(screenClass || "Lamps"), el("screen-body", null, bodyNodes));
@@ -63,6 +63,16 @@ const SAMPLES = [
 	["The commands of a subject under a block", () => {
 		addCommands({ add: { kinds: ["look-lamp"] }, copy: { kinds: ["look-lamp"], refusal: () => "Others use it" }, remove: { kinds: ["look-lamp"], isDanger: true, isAsking: true } });
 		return screenNode("", blockNode({ kind: "record", title: "The hall", fields: [["Lamps", 4]], commands: { kind: "look-lamp", argument: "hall" } }, 0, {}));
+	}],
+	["The buttons that a tool declares", () => {
+		const readItem = toolItemReader([
+			{ id: "switch", icon: "run", asks: "danger", words: { en: "Switch", de: "Schalten", it: "Commuta", ru: "Переключить" } }, { id: "rename", icon: "edit", words: { en: "Rename", de: "Umbenennen", it: "Rinomina", ru: "Переименовать" } },
+			{ id: "remove", icon: "remove", asks: "warn", words: { en: "Take away", de: "Entfernen", it: "Togli", ru: "Убрать" } }
+		]), toolEntry = (toolItem, itemPath) => ({ ...readItem(toolItem), id: `tool-item-${itemPath}`, command: "tool-item", argument: itemPath });
+		const lampItems = [{ button: "switch", about: "Hall" }, { button: "rename" }, { button: "remove", refusal: "Others use it" }], menuHost = el("panel-body");
+		new MenuStack(menuHost).show(() => [{ id: "tool", hasNoHead: true, blocks: [lampItems.map(toolEntry)] }]);
+		const itemTools = { itemNode: (toolItem, itemPath) => entryButton(toolEntry(toolItem, itemPath)) };
+		return screenNode("", blockNode({ kind: "record", title: "The hall", fields: [["Lamps", 4]], commands: lampItems }, "0", itemTools), blockNode({ kind: "figures", items: [{ name: "Lamps on", value: 3, menu: lampItems.slice(0, 2) }, { name: "Lamps off", value: 1 }] }, "1", itemTools), menuHost);
 	}],
 	["A link among commands", () => {
 		const siteLink = linkNode("https://lamps.example/", "Lamps");

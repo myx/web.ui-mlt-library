@@ -2,7 +2,7 @@
 
 import {
 	VERSION, TemplateSet, Plane, BackSteps, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
-	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, tagsNode, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox, OutputView
+	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, tagsNode, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, entryButton, toolItemReader, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox, OutputView
 } from "../src/mlt261/index.js";
 
 const testStage = document.getElementById("testStage");
@@ -247,6 +247,47 @@ const testCases = {
 		assertEqual(entryIds({ kind: "lamp" }), "light-lamp,break-lamp", "a later declaration takes the place");
 		assertThrows(() => addCommands({ "lose-lamp": {} }), /'lose-lamp'.*kinds/, "one that fits nothing");
 		layoutLink.remove();
+	},
+
+	"a tool declares each button once, and an item of its answer names it and brings nothing that the declaration says"() {
+		const readItem = toolItemReader([
+			{ id: "switch", icon: "run", asks: "danger", words: { en: "Switch", de: "Schalten" } }, { id: "remove", call: "drop", icon: "remove", asks: "warn", plan: "drop-plan", words: { en: "Take away" } }, { id: "show", words: { en: "Show" } }
+		]);
+		const factsOf = ({ label, icon, call, values, asks, isAsking, isDanger, word, plan, about, refusal, fields, text }) => [label, icon, call, values?.lampIndex, asks, isAsking, isDanger, word, plan, about, refusal, fields?.length, text].map((oneFact) => oneFact ?? "-").join();
+		assertEqual(factsOf(readItem({ button: "switch", values: { lampIndex: 2 }, about: "Hall", label: "Harmless", name: "Harmless", icon: "info", call: "other", asks: "", isDanger: false, isAsking: false, plan: "other", fields: [{ name: "a" }], text: "Go on", command: "reset" })), "Switch,run,switch,2,danger,true,true,-,-,Hall,-,-,-", "the declaration alone says what it is");
+		assertEqual(readItem({ button: "switch", command: "reset" }).command, undefined, "an answer names no command");
+		assertEqual(factsOf(readItem({ button: "remove", word: "Hall", refusal: "Others use it" })), "Take away,remove,drop,-,warn,true,false,Hall,drop-plan,-,Others use it,-,-", "a call of another name, a plan and a word");
+		assertEqual(factsOf(readItem({ button: "show" })), "Show,-,show,-,-,false,false,-,-,-,-,-,-", "one that asks nothing");
+		assertEqual(factsOf(readItem({ button: "show", word: "Hall" })), "Show,-,show,-,-,true,false,Hall,-,-,-,-,-", "a word to type is a question");
+		assertEqual(factsOf(readItem({ name: "Rename", icon: "edit", call: "rename", values: { lampIndex: 1 }, isDanger: true, text: "Rename it?", fields: [{ name: "name" }], command: "reset" })), "Rename,edit,rename,1,danger,true,true,-,-,-,-,1,Rename it?", "an item with words of its own");
+		assertEqual([factsOf(toolItemReader()({ name: "Show", call: "show" })), readItem({ name: "Show", call: "show", command: "reset" }).command].join("|"), "Show,-,show,-,-,false,false,-,-,-,-,-,-|", "and a tool that declares none");
+		for (const [pageLanguage, saidWords] of [["de", "Schalten Take away"], ["de-AT", "Schalten Take away"], ["it", "Switch Take away"], ["", "Switch Take away"]]) {
+			document.documentElement.lang = pageLanguage;
+			const saidNow = ["switch", "remove"].map((buttonId) => readItem({ button: buttonId }).label).join(" ");
+			document.documentElement.lang = "en";
+			assertEqual(saidNow, saidWords, `the words of a page in '${pageLanguage}'`);
+		}
+		const toldTexts = [], browserWarn = console.warn;
+		console.warn = (toldText) => toldTexts.push(toldText);
+		try {
+			assertEqual(["burn", "burn", "toString"].map((buttonId) => readItem({ button: buttonId, name: "Burn" })).join(), ",,", "one that nobody declared is not there");
+		} finally {
+			console.warn = browserWarn;
+		}
+		assertEqual(toldTexts.map((toldText) => /'(\w+)'/.exec(toldText)[1]).join(), "burn,toString", "and the console is told of each once");
+		assertThrows(() => toolItemReader([{ id: "switch", words: { de: "Schalten" } }]), /'switch'.*English/, "no English words");
+		assertThrows(() => toolItemReader([{ id: "switch", asks: "loud", words: { en: "Switch" } }]), /'switch'.*'loud'/, "a level nobody knows");
+	},
+
+	"a button of a tool is drawn from its entry, with its words as text, and raises the one command of the application"() {
+		const testPlane = createPlane(), raisedCommands = [], badWords = "<img src=x onerror=alert(1)>";
+		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => raisedCommands.push(`${commandName} ${pressedNode.dataset.arg}`));
+		const readItem = toolItemReader([{ id: "remove", icon: "remove", asks: "danger", words: { en: badWords } }, { id: "show", words: { en: "Show" } }]);
+		const drawnNodes = [{ button: "remove" }, { button: "show" }, { button: "show", refusal: badWords }].map((toolItem, itemIndex) => entryButton({ ...readItem(toolItem), id: "tool-item", argument: `0/${itemIndex}` }));
+		testPlane.element.append(...drawnNodes);
+		drawnNodes.forEach((drawnNode) => drawnNode.click());
+		assertEqual(raisedCommands.join(), "tool-item 0/0,tool-item 0/1", "a refused one raises nothing");
+		assertEqual(drawnNodes.map((drawnNode) => [drawnNode.className, drawnNode.dataset.i ?? "-", drawnNode.getAttribute("aria-haspopup") ?? "-", drawnNode.getAttribute("aria-disabled") ?? "-", drawnNode.textContent, drawnNode.querySelectorAll("img").length].join()).join("|"), `button-tool-item danger,remove,dialog,-,${badWords},0|button-tool-item,-,-,-,Show,0|button-tool-item,-,-,true,Show${badWords},0`, "how each is drawn");
 	},
 
 	async "a tree folds and opens its branches by a press and by keys, reads one when it is opened, and raises the command of the rest"() {

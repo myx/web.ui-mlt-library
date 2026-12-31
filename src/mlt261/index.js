@@ -28,7 +28,8 @@ export {
 	installTrustedTypes
 } from "./markup.js";
 export { addButtons, buttonIcon, buttonNode } from "./buttons.js";
-export { addCommands, commandButtons, commandEntries } from "./commands.js";
+export { addCommands, commandButtons, commandEntries, entryButton } from "./commands.js";
+export { toolItemReader } from "./tool-buttons.js";
 export { clearNode } from "./clear.js";
 export { setLevel } from "./levels.js";
 export { copyNode } from "./copy.js";

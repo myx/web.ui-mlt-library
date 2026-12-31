@@ -1,6 +1,6 @@
 // Runs in blocks.html. A test passes when its function returns, and fails when it throws.
 
-import { addCommands, el, itemNode, stepNode, syncList, valueNode } from "../src/mlt261/index.js";
+import { addCommands, el, entryButton, itemNode, stepNode, syncList, valueNode } from "../src/mlt261/index.js";
 
 const { addBlockKinds, blockNode, showPart, updateBlock } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`
@@ -36,6 +36,32 @@ const markupOf = (markdownText) => {
 };
 
 const testCases = {
+	"a refused button in the bar of a block has its reason under its word, which stays on one line, and takes no press"() {
+		const drawnBlock = testStage.appendChild(blockNode({ kind: "record", fields: [["Lamps", 4]], commands: ["Rename", "Take away"] }, "0", { itemNode: (buttonLabel, itemPath) => entryButton({ id: "tool-item", icon: "remove", label: buttonLabel, argument: itemPath, refusal: buttonLabel === "Take away" && "Others use it" }) }));
+		const [freeButton, refusedButton] = drawnBlock.querySelectorAll("block-items > button"), [freeLabel, refusedLabel, reasonBox] = [freeButton.querySelector("menu-label"), refusedButton.querySelector("menu-label"), refusedButton.querySelector("menu-refusal")].map((partNode) => partNode.getBoundingClientRect());
+		assertEqual([Math.round(refusedLabel.height) === Math.round(freeLabel.height), reasonBox.top >= refusedLabel.bottom - 1, getComputedStyle(refusedButton).pointerEvents, getComputedStyle(freeButton).pointerEvents], [true, true, "none", "auto"], "one line, the reason below, no press");
+		const reasonWords = document.createRange();
+		reasonWords.selectNodeContents(refusedButton.querySelector("menu-refusal"));
+		assertEqual(Math.abs(reasonWords.getBoundingClientRect().left - reasonBox.left) < 2, true, "the reason starts at the edge");
+	},
+
+	"the buttons of a block that changes in place have the words of the language the page has now, and are kept while it stays"() {
+		const wordTools = { ...testTools, itemNode: ({ words: buttonWords }) => el("button", null, buttonWords[document.documentElement.lang]) }, blockData = { kind: "figures", items: [{ id: "a", name: "Power", value: 4, menu: [{ words: { en: "Switch", de: "Schalten" } }] }] };
+		const drawnBlock = testStage.appendChild(blockNode(blockData, "0", wordTools)), firstButton = drawnBlock.querySelector("button");
+		try {
+			updateBlock(drawnBlock, blockData, "0", wordTools);
+			assertEqual(drawnBlock.querySelector("button") === firstButton, true, "the same button in the same language");
+			document.documentElement.lang = "de";
+			updateBlock(drawnBlock, blockData, "0", wordTools);
+			const germanButton = drawnBlock.querySelector("button");
+			assertEqual(textsOf(drawnBlock, "button"), ["Schalten"], "in another language");
+			updateBlock(drawnBlock, blockData, "0", wordTools);
+			assertEqual(drawnBlock.querySelector("button") === germanButton, true, "and it is kept from then on");
+		} finally {
+			document.documentElement.lang = "en";
+		}
+	},
+
 	"a block that changes in place has its numbers and times in the language the page has now, also with the same data"() {
 		const tenDays = Array.from({ length: 10 }, (emptySlot, dayIndex) => `2026-05-${String(dayIndex + 1).padStart(2, "0")}`), bigMeasure = { kind: "number", digits: 1 }, bigFigures = tenDays.map((dayText, dayIndex) => 1234567.5 + dayIndex);
 		const textsWithin = (blockNodes) => [...blockNodes.querySelectorAll("*")].flatMap((partNode) => [partNode.getAttribute("aria-label"), partNode.title, partNode.getAttribute("aria-valuetext"), ...[...partNode.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE).map(({ data }) => data)]).filter(Boolean).join("|");

@@ -85,6 +85,61 @@ headSide.append(...commandButtons(subject));
 - A refused command raises nothing. A menu and a box show the reason under the word, and a head shows it as a [hint](controls.md#a-hint).
 - The word of a command stands in the stylesheet of the language twice: `menu-<id>` for a menu, and `button-<id>` for a button.
 - `isAsking` marks a command that opens a box. The box itself is opened by the application, where it answers the command.
+- `entryButton(entry)` draws one entry of a menu as such a button, for an entry that comes from elsewhere.
+
+## The buttons of a tool
+
+An application may show the answers of tools that others write. Such a tool declares each of its buttons once, beside its calls. An item of an answer then names the button and brings what the call needs, so one button has one picture, one word and one question everywhere.
+
+```js
+const lampTool = { id: "lamps", buttons: [
+	{ id: "switch", icon: "run", asks: "danger", words: { en: "Switch", de: "Schalten", it: "Commuta", ru: "Переключить" } },
+	{ id: "remove", call: "drop", icon: "remove", asks: "danger", plan: "drop-plan", words: { en: "Take away" } }
+] };
+const answerItem = { button: "switch", values: { lampIndex: 0 }, about: "Hall" };
+```
+
+| Of a button | Meaning |
+|---|---|
+| `id` | Its name, which the items give as `button` |
+| `words` | Its words by language. `en` is required, and stands where the language of the page has none |
+| `call` | The call it makes. Left out, it is the `id` |
+| `icon` | Its picture |
+| `asks` | `warn` or `danger`: a box of that level asks first. Left out, nothing is asked |
+| `plan` | A call that only reads. Its answer is shown before the person confirms |
+
+| Of an item | Meaning |
+|---|---|
+| `button` | The button it stands for |
+| `values` | What the call gets |
+| `about` | The name of the thing, for the box that asks |
+| `word` | What the person types first |
+| `refusal` | Why it cannot be pressed now |
+
+`toolItemReader(buttons)` gives the reader of the items. It makes an entry of each, as of a menu, and the application adds its own command:
+
+```js
+const readItem = toolItemReader(lampTool.buttons), shownEntries = new Map();
+const blockTools = {
+	itemNode(answerItem, itemPath) {
+		const itemEntry = readItem(answerItem);
+		itemEntry && shownEntries.set(itemPath, itemEntry);
+		return itemEntry && entryButton({ ...itemEntry, id: "tool-item", argument: itemPath });
+	}
+};
+// at the command `tool-item`, with the path as its argument
+const { label, call, values, asks, isAsking, about, word, plan } = shownEntries.get(itemPath);
+const sendCall = () => service.ask(call, values);
+isAsking ? plane.openDialog(word ? "confirm-word" : "confirm", { kind: asks === "warn" ? "alert" : asks, title: label, text: about, word, plan, askPlan: (planName) => readPlan(planName, values), send: sendCall }) : sendCall();
+```
+
+- An entry has `label`, `icon`, `call`, `values`, `asks`, `isAsking`, `isDanger`, `word`, `plan`, `about` and `refusal`. In a menu give it as `{ ...itemEntry, id, command, argument }`, with an `id` of your own for each.
+- **The declaration alone says what a button is.** A name, a picture, a call or a question that an item brings beside its `button` is left out, and no item can name a command of the application.
+- The words are shown as text, never as markup. They are chosen as the item is read, so read the items again after a change of the language. `updateBlock` then draws the buttons of a block anew.
+- An item whose button nobody declared gives `null`. It is not drawn, and the console of the browser names it once.
+- An item with no `button` brings all of it itself: `name`, `icon`, `call`, `values`, `isDanger`, `word`, `plan`, `fields` and `text`. Its entry has `fields` and `text` too.
+- **Who may make a call is decided by the service.** It leaves out the items of a call that the person may not make, and checks the call again when it comes.
+- A button with no words in English, and an `asks` that is no such level, are errors.
 
 ## Menus
 

@@ -167,11 +167,17 @@ const testCases = {
 		assertEqual([luminanceOf(awayLook[1]) < luminanceOf(longLook[1]), contrastOf(...awayLook) >= 4.5], [true, true], `${lookName}: away, ${awayLook}`);
 	}),
 
-	"a figure that is not known or old is paler than one of now, and still readable, in every style": () => eachLook("<view-block data-kind='figures'><dl><div><dt>Runs</dt><dd>0</dd></div><div class='not-known'><dt>Runs</dt><dd>–</dd></div><div class='old'><dt>Runs</dt><dd>4</dd></div></dl></view-block>", (lookStage, styleName, lookName) => {
+	"a figure that is not known or old is paler than one of now, and still readable, in every style": () => eachLook("<screen><view-block data-kind='figures'><dl><div><dt>Runs</dt><dd>0</dd></div><div class='not-known'><dt>Runs</dt><dd>–</dd></div><div class='old'><dt>Runs</dt><dd>4</dd></div></dl></view-block></screen>", (lookStage, styleName, lookName) => {
 		const [nowColour, ...paleColours] = [...lookStage.querySelectorAll("dd")].map((valueNode) => getComputedStyle(valueNode).color);
 		assertEqual(paleColours.map((paleColour) => paleColour === nowColour), [false, false], `${lookName}: paler`);
-		const paperColour = hexOf(getComputedStyle(lookStage.querySelector("dl > div")).backgroundColor);
+		const paperColour = hexOf(getComputedStyle(lookStage.firstElementChild).backgroundColor);
 		assertEqual(paleColours.map((paleColour) => contrastOf(hexOf(paleColour), paperColour) >= 3), [true, true], `${lookName}: readable, ${paleColours} on ${paperColour}`);
+	}),
+
+	"in the bar of a block a dangerous button has its colour, readable, and a refused one a dashed edge, in every style": () => eachLook("<screen><block-items><button data-i='run'>Show</button><button data-i='run' class='danger'>Switch</button><button data-i='run' aria-disabled='true'>Rename</button></block-items></screen>", (lookStage, styleName, lookName) => {
+		const [plainLook, dangerLook, refusedLook] = [...lookStage.querySelectorAll("button")].map((buttonNode) => getComputedStyle(buttonNode));
+		assertEqual([dangerLook.color === plainLook.color, contrastOf(hexOf(dangerLook.color), hexOf(getComputedStyle(lookStage.firstElementChild).backgroundColor)) >= 4.5], [false, true], `${lookName}: danger, ${dangerLook.color}`);
+		assertEqual([refusedLook.borderTopStyle === "dashed", plainLook.borderTopStyle === "dashed"], [true, false], `${lookName}: refused`);
 	}),
 
 	"a check with no result never looks like one that went well, by its word, picture, colour, ground or edge, in every style": () => eachLook(["well", "warning", "failed", "unknown"].map((stateWord) => `<i class='state' data-state='check-${stateWord}' data-i='${{ well: "check", warning: "warn", failed: "close", unknown: "question" }[stateWord]}'></i>`).join(""), (lookStage, styleName, lookName) => {

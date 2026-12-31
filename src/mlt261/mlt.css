@@ -3007,7 +3007,7 @@
 	}
 
 	/* the reason stands under the word, over the whole width */
-	:is(menu-section, view-commands) button[aria-disabled="true"] {
+	:is(menu-section, view-commands, block-items) button[aria-disabled="true"] {
 		flex-wrap: wrap;
 		pointer-events: none;
 	}
@@ -3018,6 +3018,10 @@
 		font-size: 0.85em;
 		font-weight: 400;
 		overflow-wrap: anywhere;
+	}
+
+	block-items menu-refusal {
+		text-align: start;
 	}
 
 	menu-arrow {
