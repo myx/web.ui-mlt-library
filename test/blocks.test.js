@@ -115,6 +115,17 @@ const testCases = {
 		}
 	},
 
+	"a value may be an element of the application, wherever a value stands, and a secret stays unsaid"() {
+		const lampNode = () => el("em", null, "Hall"), lampField = { name: "lamp", label: "Lamp" };
+		const drawnBlocks = [
+			{ kind: "record", fields: [["Lamp", lampNode()]] }, { kind: "record", fields: [{ ...lampField, value: lampNode() }] }, { kind: "record", fields: [{ ...lampField, kind: "text" }], values: { lamp: lampNode() } },
+			{ kind: "table", columns: [lampField], rows: [[lampNode()]] }, { kind: "list", items: [lampNode()] }, { kind: "value", value: lampNode() }
+		].map((blockData) => drawBlock(blockData));
+		assertEqual(drawnBlocks.map((drawnNode) => drawnNode.querySelector(":is(dd, td, li, block-value) > em")?.textContent), Array(6).fill("Hall"), "the element itself");
+		const secretNode = drawBlock({ kind: "record", fields: [{ ...lampField, kind: "secret", value: lampNode() }] });
+		assertEqual([secretNode.querySelectorAll("em").length, secretNode.querySelectorAll(".secret-there").length], [0, 1], "a secret");
+	},
+
 	"a text and a message keep their level and their lines"() {
 		const textNode = drawBlock({ kind: "text", level: "warn", text: "one\ntwo" }).querySelector("p"), messageNode = drawBlock({ kind: "message", level: "error", text: "Off" }).querySelector("p");
 		assertEqual([textNode.dataset.level, textNode.innerText, textNode.getAttribute("role")], ["warn", "one\ntwo", null], "the text");
