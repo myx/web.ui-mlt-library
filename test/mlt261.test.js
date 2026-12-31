@@ -4,6 +4,7 @@ import {
 	VERSION, TemplateSet, Plane, BackSteps, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
 	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, tagsNode, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, entryButton, toolItemReader, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox, OutputView
 } from "../src/mlt261/index.js";
+import { moveNode } from "../src/mlt261/motion.js";
 
 const testStage = document.getElementById("testStage");
 const testReport = document.getElementById("testReport");
@@ -1694,6 +1695,31 @@ const testCases = {
 		innerFrame.dispatchEvent(new Event("load"));
 		assertEqual(madeFrame.hasAttribute("aria-busy"), false, "once it is there");
 		assertEqual(frameNode("javascript:alert(1)", "Bad").firstElementChild.hasAttribute("src"), false, "an address that nothing loads");
+	},
+
+	async "motion: an animation of its own inside a screen or a row holds no move, and a move that starts again runs to its end"() {
+		const layoutLink = await addLayout(), motionNode = forceMotion(layoutLink), testPlane = createPlane(), firstNode = testPlane.view.screen, rowNode = testStage.appendChild(el("p", null, "Hall"));
+		const finishMoves = async () => {
+			document.getAnimations().filter(({ animationName }) => animationName?.startsWith("mlt-")).forEach((moveAnimation) => moveAnimation.finish());
+			await new Promise((shortWait) => setTimeout(shortWait));
+		};
+		try {
+			firstNode.appendChild(el("p", null, "Late")).animate({ opacity: [0, 1] }, { duration: 1, delay: 15000, fill: "forwards" });
+			testPlane.enter(new PlainScreen());
+			assertEqual([movesOf(firstNode), firstNode.classList.contains("ui-inactive")].join(), "mlt-stay,false", "as the next screen comes");
+			await finishMoves();
+			assertEqual(firstNode.classList.contains("ui-inactive"), true, "the slow words hold nothing");
+			let endCount = 0;
+			moveNode(rowNode, "ui-row-light", () => { endCount += 1; });
+			moveNode(rowNode, "ui-row-light", () => { endCount += 1; });
+			assertEqual([endCount, movesOf(rowNode)].join(), "0,mlt-row-light", "the same move again, while it runs");
+			await finishMoves();
+			assertEqual([endCount, rowNode.className].join(), "2,", "both end with it");
+		} finally {
+			motionNode.remove();
+			layoutLink.remove();
+			rowNode.remove();
+		}
 	},
 
 	async "motion: the screen that the page came with is seen under a box, and stays until another covers it"() {
