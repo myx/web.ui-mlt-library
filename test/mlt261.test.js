@@ -717,6 +717,34 @@ const testCases = {
 		}
 	},
 
+	async "the label of a fact may break with a hyphen, and its value never gets a sign that it does not have"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body"));
+		try {
+			new MenuStack(hostNode).show(() => [{ id: "device", facts: [{ label: "Прошивка", value: "Устройство" }] }]);
+			assertEqual(["dt", "dd"].map((partName) => getComputedStyle(hostNode.querySelector(`.menu-facts ${partName}`)).webkitHyphens).join(), "auto,manual", "the label and the value");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
+	async "the state of an item stands under its text where few letters fit in a row, and beside it where there is room"() {
+		const layoutLink = await addLayout(), testPlane = createPlane(), listNode = testPlane.element.appendChild(el("div"));
+		testPlane.element.style.fontSize = "24px";
+		listNode.append(itemNode({ id: "a", name: "Lamp of the hall", lines: ["Keeper of the hall"], state: "waiting", command: "pick" }), itemNode({ id: "b", name: "Lamp", state: "waiting", count: 3, command: "pick" }));
+		const placeStates = (planeWidth) => {
+			testPlane.element.style.inlineSize = `${planeWidth}px`;
+			return [...listNode.children].map((rowNode) => {
+				const namePlace = rowNode.querySelector("b").getBoundingClientRect(), markPlaces = [...rowNode.querySelectorAll(":scope > i")].map((markNode) => markNode.getBoundingClientRect());
+				return !namePlace.width || !markPlaces.length ? "unseen" : markPlaces.every((markPlace) => markPlace.top >= namePlace.bottom && markPlace.left === namePlace.left) ? "under" : markPlaces.every((markPlace) => markPlace.left >= namePlace.right) ? "beside" : "neither";
+			}).join();
+		};
+		try {
+			assertEqual([375, 900].map(placeStates).join(" "), "under,under beside,beside", "a phone with large text, and a wide page");
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	async "an entry for a setting shows its value whole in a narrow menu, and its command opens a form for that one alone"() {
 		const layoutLink = await addLayout(), testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body", { style: { display: "block", "inline-size": "220px" } })), settingMenu = new MenuStack(hostNode), askedSettings = [];
 		let mailText = "ada.miller@lamps-and-sons.example";

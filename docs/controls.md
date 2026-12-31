@@ -31,6 +31,7 @@ Buttons and menus are in [commands.md](commands.md), fields in [fields.md](field
 
 `itemNode({ icon, name, lines, state, count, progress, checked, command, argument, group, isPressed, isRow })` draws an item. With a `command` it is a button of a list, `button.tile`. Without one it is a `pane-block`, to be read at the head of a menu or in a box. In a list of your own give `isRow: true`: one with no `command` is then a row as the others, with no arrow. `ItemList`, `FindBox` and `TreeList` do so by themselves. What stands inside is the same in both, so a thing looks the same wherever it is met.
 
+- The state and the count stand beside the text. On a plane narrower than 20 letter sizes, as a phone with larger text, they stand under it, so an application needs no rule of its own for that.
 - `picture` is the address of a picture of the thing itself, such as a person's. It stands round in the place of `icon`. Where it does not come, the picture of `icon` stands there, so give both.
 - `name` and each of `lines` is a text, an element or a list of these. An empty line is left out. A line `{ icon, text }` has a small picture before it.
 - A kind of group has the pictures `group1` to `group4`, and a kind of device `device-wifi4`, `device-wifi2`, `device-server` and `device-ceiling`. A person may choose one of `person1` to `person4`: two game pads, a spaceship and a face. A kind that has no picture shows that of its family, `group`, `device` or `person`, so give the kind of a service as `` `device-${kindName}` ``. Any other unknown name shows a dot in a ring.

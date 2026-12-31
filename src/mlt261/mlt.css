@@ -2317,6 +2317,16 @@
 		grid-row: 3;
 	}
 
+	/* where few letters fit in a row, the state stands under the text */
+	@container plane (inline-size < 20em) {
+		.tile > :is(i, .state:has(+ .count), .state + .count) {
+			grid-column: 2;
+			grid-row: auto;
+			justify-self: start;
+			margin-block: .2em;
+		}
+	}
+
 	pane-block {
 		display: grid;
 		grid-template-columns: 2em minmax(0, 1fr);
@@ -2861,7 +2871,10 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 
+	/* the names alone: a value with a hyphen that it does not have would be a wrong one */
 	.menu-facts dt {
+		-webkit-hyphens: auto;
+		hyphens: auto;
 		font-size: .85em;
 		opacity: .75;
 	}
