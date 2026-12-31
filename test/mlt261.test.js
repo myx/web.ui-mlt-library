@@ -842,6 +842,12 @@ const testCases = {
 			const readBlock = (blockNode) => `${blockNode.className || "one box"}: ${[...blockNode.children].map((rowNode) => (rowNode.querySelector("[data-icon]") ?? rowNode).dataset.icon ?? "a ring").join()}`;
 			assertEqual([...hostNode.querySelectorAll("menu-block")].map(readBlock).join("; "), "choice-cards: language,language; choice-cards: automatic,automatic; one box: palette,a ring,a ring; choice-cards: everyone,side-end,side-start; one box: letters", "the pictures, block by block");
 			assertEqual([hostNode.querySelectorAll("menu-heading").length, hostNode.querySelectorAll("menu-branch, menu-block menu-arrow").length].join(), "1,0", "one title inside, and nothing folded");
+			const titleNode = hostNode.querySelector("[data-menu-toggle=interface]");
+			for (const languageName of ["en", "de", "it", "ru"]) {
+				const wordLink = await addLayout(`mlt-lang-${languageName}.css`);
+				assertEqual([titleNode.dataset.icon, getComputedStyle(titleNode, "::after").content.includes("ABC \u1b46 \u270d\ufe0e")].join(), "translate,true", `the title is found without reading ${languageName}`);
+				wordLink.remove();
+			}
 			assertEqual([...hostNode.querySelectorAll("menu-sample")].map((sampleNode) => `${sampleNode.dataset.look} in ${sampleNode.parentNode.dataset.arg}`).join(), "plain in plain,soft in soft", "the sample of each look");
 			assertEqual(getComputedStyle(hostNode.querySelector("menu-sample")).order > getComputedStyle(hostNode.querySelector("menu-sample").parentNode, "::after").order, true, "the sample stands after a word of the stylesheet too");
 			const cardNode = hostNode.querySelector(".choice-cards > button"), rowNode = hostNode.querySelector("menu-heading + button");

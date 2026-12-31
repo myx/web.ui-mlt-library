@@ -1,0 +1,5 @@
+/* simple: the room its borders take */
+@layer mlt.look.layout {
+	/* less the border of a button, so that a choice begins like its title */
+	menu-block:not(.choice-cards) > [role=radio] { padding-inline-start: calc(.5em - 1px); }
+}

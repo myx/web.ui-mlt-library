@@ -733,6 +733,12 @@ const testCases = {
 		assertEqual([drawnNode.querySelector("dl") === listNode, textsOf(drawnNode, "dt")], [false, ["Other"]], "other figures are drawn anew");
 	},
 
+	"a long text among figures is written in the letters of a text, and a short one in those of a figure"() {
+		const blockNode = drawBlock({ kind: "figures", items: [{ name: "Folder", value: "/srv/lamps/workspace.lamps/.local/agents/team-data-root" }, { name: "Lamp", value: "on" }, { name: "Lamps", value: 1234567 }] });
+		const plainSize = parseFloat(getComputedStyle(blockNode.querySelector("dl")).fontSize);
+		assertEqual([...blockNode.querySelectorAll("dd")].map((valuePart) => parseFloat(getComputedStyle(valuePart).fontSize) > plainSize * 1.5), [false, true, true], "which are large");
+	},
+
 	"figures show the value, its name, its note and its state"() {
 		const drawnNode = drawBlock({ kind: "figures", items: [{ name: "Running", value: 1234, state: "running" }, { name: "Failed", value: 0, note: "since noon" }] });
 		assertEqual(textsOf(drawnNode, "dt"), ["Running", "Failed"], "names");

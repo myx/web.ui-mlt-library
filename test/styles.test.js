@@ -122,6 +122,20 @@ const testCases = {
 		const readNode = lookStage.querySelector("div.tile");
 		assertEqual([getComputedStyle(readNode, "::after").visibility, getComputedStyle(readNode).cursor], ["hidden", "auto"], `${lookName}, the arrow and the hand`);
 	}),
+	"the title, the choices and the gauge of a menu begin alike: pictures under pictures, words under words": () => eachLook("<menu-section><menu-block><menu-heading data-icon='palette'>Look</menu-heading><button role='radio' aria-checked='true'><menu-label>Soft</menu-label></button><button role='radio' aria-checked='false'><menu-label>Plain</menu-label></button><label class='menu-gauge' data-icon='letters'><menu-label>Size</menu-label><menu-value>100%</menu-value><input type='range'></label></menu-block><menu-block class='choice-cards'><button role='radio' aria-checked='false'><menu-picture data-icon='language'></menu-picture><menu-label>English</menu-label></button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
+		const wordRange = document.createRange(), sizeOf = (partStyle, ...partNames) => partNames.reduce((sizeSum, partName) => sizeSum + (parseFloat(partStyle[partName]) || 0), 0);
+		const rowPlaces = [...lookStage.querySelectorAll("menu-heading, menu-block:not(.choice-cards) > [role=radio], .menu-gauge")].map((rowNode) => {
+			const rowStyle = getComputedStyle(rowNode), pictureStyle = getComputedStyle(rowNode, "::before");
+			const pictureSize = sizeOf(pictureStyle, "width", ...pictureStyle.boxSizing === "border-box" ? [] : ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]);
+			wordRange.selectNodeContents(rowNode.querySelector("menu-label") ?? rowNode);
+			return [rowNode.getBoundingClientRect().left + sizeOf(rowStyle, "borderLeftWidth", "paddingLeft") + sizeOf(pictureStyle, "marginLeft") + pictureSize / 2, wordRange.getBoundingClientRect().left];
+		});
+		const widestStep = (placeIndex) => Math.max(...rowPlaces.map((rowPlace) => rowPlace[placeIndex])) - Math.min(...rowPlaces.map((rowPlace) => rowPlace[placeIndex]));
+		assertEqual([0, 1].map((placeIndex) => widestStep(placeIndex) < .5 || widestStep(placeIndex)), [true, true], `${lookName}: the middles of the pictures, and the starts of the words`);
+		const cardStep = Math.abs(lookStage.querySelector(".choice-cards menu-label").getBoundingClientRect().left - rowPlaces[0][1]);
+		assertEqual(cardStep < 1.5 || cardStep, true, `${lookName}: the word of a card starts under those of a box`);
+	}),
+
 	"in baseline the rings and the pictures of the choices are black, as on the floor": () => eachLook("<menu-section><menu-block><menu-heading data-icon='palette'>Look</menu-heading><button role='radio' aria-checked='false'>Soft</button><button role='radio' aria-checked='true'>Plain</button></menu-block><menu-block><div class='menu-gauge' data-icon='letters'>Size</div></menu-block><menu-block class='choice-cards'><button role='radio' aria-checked='false'><menu-picture data-icon='language'></menu-picture>English</button></menu-block></menu-section>", (lookStage, styleName, lookName) => {
 		if (styleName === "baseline") {
 			const inkColours = [...lookStage.querySelectorAll("menu-heading, [role=radio], .menu-gauge, menu-picture")].map((partNode) => getComputedStyle(partNode, "::before").color);
