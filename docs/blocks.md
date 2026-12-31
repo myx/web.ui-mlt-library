@@ -25,6 +25,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 | `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources`, `day-bars`, `gauges`, `figures`, `day-strip`, `heat-calendar`, `parts`, `ranked`, `state-bands` and `states` change in place, and any other content is built again |
 | `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
 | `BLOCK_KINDS` | The function of each kind, by its name |
+| `readAskedChart(addressText)` | `{ chart, askedFor }` of the address of a chart, or `null`, see "A chart in a view of its own" in [charts.md](charts.md) |
 | `addChartForms({ <id>: { draw, isTrend, isStacked, fits } })` | Nothing. A chart can be drawn so, see [charts.md](charts.md) |
 | `addBlockKinds({ <kind>: draw })` | Nothing. The kind is drawn so in every answer, and takes the place of one with that name |
 

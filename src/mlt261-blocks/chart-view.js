@@ -172,8 +172,8 @@ function csvCell(cellValue) {
 	return /[",\r\n]/.test(cellText) ? `"${cellText.replaceAll('"', '""')}"` : cellText;
 }
 
-/** Draws the chart as the service and the person ask. Gives the ways that fit it, the one that is drawn, whether it has a share, and its nodes. `drawAgain` draws all of it after a change of who is named, and `openMark` asks for what stands behind a mark. */
-function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
+/** Draws the chart as the service and the person ask. Gives the ways that fit it, the one that is drawn, whether it has a share, and its nodes. `drawAgain` draws all of it after a change of who is named, `openMark` asks for what stands behind a mark, and `tellStretch` hears that another stretch of time is drawn. */
+function drawnChoice(givenData, chartChoice, drawAgain, openMark, tellStretch) {
 	const readyData = readyBuckets(givenData), { categories: groupKind } = givenData, isOrdered = groupKind !== undefined && !Array.isArray(groupKind);
 	// a stretch of groups is data of its own, so all that is drawn counts it alone, and only the table keeps the others
 	const cutData = isOrdered && chartChoice.stretchEnds ? cutGroups(readyData, chartChoice.stretchEnds) : undefined, isCutDrawn = cutData !== undefined && chartChoice.drawAs !== "table", blockData = isCutDrawn ? cutData : readyData;
@@ -448,6 +448,7 @@ function drawnChoice(givenData, chartChoice, drawAgain, openMark) {
 		chartChoice.stretchEnds = wholeButton.hidden ? null : [bucketRows[firstShown].rowId, bucketRows[lastShown].rowId];
 		showParts();
 		restFills.forEach((fillRest) => fillRest());
+		tellStretch();
 	};
 	/** Draws a stretch here and what the other charts have of it, or the whole time with no ends. */
 	const drawEverywhere = (stretchEnds) => {
@@ -695,6 +696,18 @@ const LOOK_PARTS = ["drawAs", "isPartOfWhole", "pinnedSources"];
 /** One text for one record, whatever the order of its names. */
 const recordText = (askedFor) => JSON.stringify(Object.entries(askedFor).sort(([oneName], [otherName]) => oneName < otherName ? -1 : 1));
 
+/** What stands in a text of `JSON.stringify({ chart, askedFor })`, as an address brings it. Anybody can write an address, so a text of anything else gives null. */
+export function readAskedChart(addressText) {
+	let askedData;
+	try {
+		askedData = JSON.parse(addressText);
+	} catch {
+		return null;
+	}
+	const { chart: chartName, askedFor = {} } = askedData ?? {}, isPlain = (partValue) => ["string", "number", "boolean"].includes(typeof partValue);
+	return typeof chartName === "string" && Object.prototype.toString.call(askedFor) === "[object Object]" && Object.values(askedFor).every((partValue) => Array.isArray(partValue) ? partValue.every(isPlain) : isPlain(partValue)) ? { chart: chartName, askedFor } : null;
+}
+
 /** The chart under the ways to look at it. What a service sent wrong stands in its place, and the blocks around it stay. */
 export function chartNodes(givenData, blockPath, blockTools) {
 	const chartChoice = CHOICE_BY_CHART.get(givenData.id) ?? { hiddenSources: new Set(), hiddenCategories: new Set(), pinnedSources: null, stretchEnds: null }, bodyNode = el("chart-body", { "mlt-input": givenData.isFixed ? blockTools.openCommand : blockTools.markCommand });
@@ -703,7 +716,7 @@ export function chartNodes(givenData, blockPath, blockTools) {
 		CHOICE_BY_CHART.size > MOST_REMEMBERED && CHOICE_BY_CHART.delete(CHOICE_BY_CHART.keys().next().value);
 	}
 	const chartName = givenData.id ?? blockPath, hasControls = ({ askFields, isFixed }) => Boolean(blockTools.askCommand && askFields?.length > 0 && !isFixed);
-	let blockData = givenData, drawnNow, askedNow = givenData.askedFor ?? {};
+	let blockData = givenData, drawnNow, askedNow = givenData.askedFor ?? {}, tableBelow;
 	/** What was asked for before the last ask. An answer to it changes no control. */
 	const overtakenTexts = new Set();
 	const takeLooks = () => LOOK_PARTS.forEach((lookName) => { chartChoice[lookName] = askedNow[lookName] ?? null; });
@@ -738,13 +751,30 @@ export function chartNodes(givenData, blockPath, blockTools) {
 		const pressedWay = pressedNode.closest("button")?.dataset.way;
 		pressedWay && (pressedWay === "share" ? chooseWay(drawnNow.shownWay, !askedShare()) : chooseWay(pressedWay, askedShare()));
 	} });
+	const drawTable = () => drawnChoice(blockData, { ...chartChoice, drawAs: "table" }).shownNodes[0];
 	const showDrawn = () => {
 		const { state: answerState, reason: stateReason, countedAt, isLimitedByRole, sources: sourceList = [] } = blockData, lineNode = stateLine(answerState, stateReason), hasFigures = !isWithheld(blockData) && (sourceList.length > 0 || !lineNode);
+		tableBelow = undefined;
+		if (blockData.hasTable && chartChoice.drawAs === "table") {
+			chartChoice.drawAs = null;
+		}
 		try {
 			drawnNow = !hasFigures ? { offeredWays: [], shownNodes: [el("chart-none", { "data-i": { failed: "warn", refused: "key" }[answerState] }, answerState === "loading" ? shapeNode("chart") : lineNode)] } : drawnChoice(blockData, chartChoice, () => {
 				bodyNode.mltUpdate(blockData);
 				askLook();
-			}, !givenData.isFixed && blockTools.markCommand && ((askedParts) => raiseState(bodyNode, { chart: chartName, askedFor: askedNow, ...askedParts })));
+			}, !givenData.isFixed && blockTools.markCommand && ((askedParts) => raiseState(bodyNode, { chart: chartName, askedFor: askedNow, ...askedParts })), () => {
+				if (tableBelow) {
+					const { scrollLeft: tableLeft, scrollTop: tableTop } = tableBelow.querySelector("bars-table"), nextTable = drawTable();
+					tableBelow.replaceWith(nextTable);
+					nextTable.querySelector("bars-table").scrollTo(tableLeft, tableTop);
+					tableBelow = nextTable;
+				}
+			});
+			if (blockData.hasTable && drawnNow.offeredWays.includes("table")) {
+				tableBelow = drawTable();
+				drawnNow.offeredWays = drawnNow.offeredWays.filter((wayName) => wayName !== "table");
+				drawnNow.shownNodes.push(tableBelow);
+			}
 		} catch (chartError) {
 			drawnNow = { offeredWays: [], shownNodes: [el("p", { role: "alert" }, chartError.message)] };
 		}

@@ -1,6 +1,6 @@
 // Runs in chart-ask.html. A test passes when its function returns, and fails when it throws.
 
-const { blockNode, updateBlock } = await import(`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`);
+const { blockNode, updateBlock, readAskedChart } = await import(`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`);
 
 const testReport = document.getElementById("testReport"), testStage = document.getElementById("testStage"), heardAsks = [];
 let failedCount = 0;
@@ -177,6 +177,35 @@ const testCases = {
 		askNode.mltInput({ chart: "runs", askedFor: { measure: "tokens", drawAs: "lines" } });
 		await partOf(drawnNode, "chart-ask option[value=tokens]:checked");
 		assertEqual([drawnNode.querySelector("chart-ways [aria-pressed=true]").dataset.way, heardAsks], ["lines", [["ask-chart", { chart: "runs", askedFor: { measure: "tokens", drawAs: "lines" } }]]], "this one");
+	},
+
+	async "a chart with a table below it has both, and no way to look that is a table"() {
+		const threeDays = { id: "own-view", hasTable: true, moments: ["2026-05-01", "2026-05-02", "2026-05-03"], sources: [{ id: "one", values: [1, 2, 3] }, { id: "two", values: [3, 4, 5] }] };
+		const drawnNode = await drawAsked({ ...threeDays, askedFor: { drawAs: "table" } }), rowsOf = () => [...drawnNode.querySelectorAll("bars-table tbody tr")].map(({ className }) => className);
+		assertEqual([drawnNode.querySelectorAll("chart-plot").length, rowsOf(), [...drawnNode.querySelectorAll("chart-ways > button")].map(({ dataset }) => dataset.way)], [1, ["", "", ""], ["bars", "areas", "lines", "pie", "share"]], "the chart, its rows and the ways");
+		assertEqual(Boolean(drawnNode.querySelector("chart-plot").compareDocumentPosition(drawnNode.querySelector("bars-table")) & Node.DOCUMENT_POSITION_FOLLOWING), true, "the table comes after");
+		pressMark(drawnNode.querySelector("chart-plot"), 1.5, "mouse", 2.5);
+		assertEqual([rowsOf(), drawnNode.querySelector("bars-table tfoot td:last-child").textContent], [["aside", "", ""], "14"], "a stretch of the chart is the stretch of the table");
+		drawnNode.querySelector(".whole-time").click();
+		assertEqual([rowsOf(), drawnNode.querySelector("bars-table tfoot td:last-child").textContent], [["", "", ""], "18"], "and the whole time again");
+		drawnNode.querySelector("chart-ways [data-way=lines]").click();
+		assertEqual([drawnNode.querySelectorAll("chart-plot.lines").length, drawnNode.querySelectorAll("bars-table").length], [1, 1], "another way keeps it");
+		updateBlock(drawnNode, chartData({ ...threeDays, state: "refused", sources: undefined }), "page/1", CHART_TOOLS);
+		assertEqual(drawnNode.querySelectorAll("bars-table").length, 0, "with no figures there is none");
+	},
+
+	"the settings of a chart come back from the text of an address, and a text that is none gives nothing"() {
+		const askedData = { chart: "runs", askedFor: { measure: "tokens", leastRuns: 5, isPartOfWhole: true, member: ["a"] } };
+		assertEqual(readAskedChart(JSON.stringify(askedData)), askedData, "as they were asked");
+		assertEqual(readAskedChart('{"chart":"runs"}'), { chart: "runs", askedFor: {} }, "a chart as it begins");
+		assertEqual(["runs", "", "null", "[]", '{"askedFor":{}}', '{"chart":{}}', '{"chart":"runs","askedFor":[]}', '{"chart":"runs","askedFor":{"measure":{"a":1}}}', '{"chart":"runs","askedFor":{"member":[["a"]]}}'].map(readAskedChart), Array(9).fill(null), "what is none");
+	},
+
+	async "a setting that is not offered leaves the controls at their start, and the next change drops it"() {
+		const drawnNode = await drawAsked({ askedFor: { measure: "gone", timeSpan: "soon", member: ["a"] } });
+		assertEqual([rowOf(drawnNode, "Measure").querySelector("select").value, chosenSpan(drawnNode)], ["runs", "P7D"], "the start");
+		setField(rowOf(drawnNode, "Each bar").querySelector("select"), "hour");
+		assertEqual(lastAsked(), { member: ["a"], eachLasts: "hour" }, "the next record");
 	},
 
 	async "another title is written where the title stands, and the focus stays in the controls"() {

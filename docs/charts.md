@@ -107,6 +107,7 @@ A chart with `askFields` has controls above it. The service says what may be cho
 - A change of the record from elsewhere, such as an address that a person goes back to, comes in by the bus as `plane.command(<askCommand>, null, { chart, askedFor })`, or with newer figures.
 - An answer to a question that was overtaken draws its figures and changes no control.
 - What is typed is asked for once it is done. A wrong value says so at its field and is not asked for.
+- A choice or a time in `askedFor` that is not offered leaves its control at the start, and the next change drops it from the record.
 
 **A chart with `isFixed` can open in a view of its own.** The block tool `openCommand` names the command, raised with `{ chart, askedFor }` as above. Its title is then a button. A mouse click on the plot opens it too, while a finger there points at a bucket and a pull chooses a stretch. Give such a chart a `title`, as keys and screen readers have no other way in.
 
@@ -125,6 +126,34 @@ The fields are declared as in [fields.md](fields.md), and `value` is the start. 
 - **`isDimension` on a field of the kind `several` adds a switch that joins its values.** The names of the joined fields stand in `joined`. With `isJoined` the field starts joined, and `joined` is then the whole list wherever it differs.
 - An option of a time needs no `name`: "7 days" comes in the language of the page.
 - The controls are fields of a form, so the page has the stylesheets of `mlt261-forms`. Their script is loaded with the first chart that has some.
+
+## A chart in a view of its own
+
+A panel shows a chart with `isFixed`. A press on it opens a view that has the chart with its controls above it and its table below it.
+
+```js
+{ kind: "chart", id: "runs", title: "Runs", ..., hasTable: true, askFields: [...], askedFor: { measure: "tokens" } }
+```
+
+- **With `hasTable: true` the table stands below the chart**, and is no way to look any more. A chosen stretch of time is the stretch of its sums too. Lying bars that say all their figures themselves have none.
+- **The address of the view is the data of the command as text**: `JSON.stringify({ chart, askedFor })`. The same comes with `openCommand` and with `askCommand`, so the first opens the view and the second writes the address anew.
+- `readAskedChart(addressText)` of `mlt261-blocks/index.js` gives `{ chart, askedFor }` back, or `null` where the text is none. Anybody can write an address, so the service still decides whether it knows the chart and what the person may see.
+- What is hidden and the chosen stretch are no part of the record, and so of no address. In the page that stands they stay with the `id` of the chart, from the panel to the view and back.
+
+With the `AddressBook` of the MPA library:
+
+```js
+const chartAddress = (askedData) => addressBook.addressOf("chart", JSON.stringify(askedData));
+
+addressBook.registerAddress("chart", (addressText, isWanted) => {
+	const askedChart = readAskedChart(addressText);
+	return askedChart ? showChart(askedChart, isWanted) : plane.openState("unknown");
+});
+// in the action of openCommand: a step that Back undoes
+location.href = chartAddress(askedData);
+// in the action of askCommand: the same step, with other settings
+history.replaceState(history.state, "", chartAddress(askedData));
+```
 
 ## Open what stands behind a mark
 

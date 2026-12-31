@@ -392,6 +392,11 @@
 		align-items: stretch;
 	}
 
+	/* the table below its chart */
+	:is(chart-top, chart-head) ~ value-copy {
+		margin-block-start: 1.2em;
+	}
+
 	value-copy > .button-copy-table {
 		align-self: start;
 	}
