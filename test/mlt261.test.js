@@ -1560,6 +1560,26 @@ const testCases = {
 		const { hostNode } = createMenu([{ id: "lamp", label: "Hall", blocks: [[{ id: "open" }, { id: "retry", icon: "own" }, { id: "open", argument: "2", label: "Open" }]] }]);
 		assertEqual([...hostNode.querySelectorAll("menu-block > button")].map((entryNode) => entryNode.dataset.icon ?? "-").join(), "open,own,-", "icons");
 	},
+	async "the head of a group in a list: its name folds the group, its arrow says so, and its number and buttons stand after it"() {
+		const { listHeadNode } = await import("../src/mlt261/index.js"), layoutLink = await addLayout(), testPlane = createPlane(), heardCommands = [];
+		try {
+			testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => heardCommands.push(`${commandName}:${pressedNode.dataset.arg}`));
+			const headData = { icon: "info", name: "Waiting", count: 0, command: "fold-group", argument: "waiting" };
+			const [openHead, closedHead, plainHead] = [{ ...headData, isOpen: true, buttons: [buttonNode("add", "add-lamp")] }, { ...headData, isOpen: false }, { name: el("b", null, "Lamps") }].map((partData) => testPlane.element.querySelector("screen").appendChild(listHeadNode(partData)));
+			assertEqual([openHead, closedHead].map((headNode) => headNode.querySelector("button.fold").getAttribute("aria-expanded")).join(), "true,false", "what a screen reader hears");
+			assertEqual([openHead, closedHead].map((headNode) => getComputedStyle(headNode.querySelector("menu-arrow")).rotate).join(), "45deg,-45deg", "the arrow");
+			const partLefts = ["menu-arrow", ".fold > span", "small", ".button-add"].map((partSelector) => openHead.querySelector(partSelector).getBoundingClientRect().left);
+			assertEqual(partLefts.join(), partLefts.toSorted((oneLeft, otherLeft) => oneLeft - otherLeft).join(), "arrow, name, number, button");
+			assertEqual([openHead.dataset.i, openHead.querySelector("small").textContent].join(), "info,0", "its picture, and a number that is nothing");
+			closedHead.querySelector("button.fold").click();
+			assertEqual(heardCommands.join(), "fold-group:waiting", "a press on the name");
+			assertEqual(plainHead.outerHTML, "<index-header><span><b>Lamps</b></span></index-header>", "one that does not fold");
+		} finally {
+			layoutLink.remove();
+			testPlane.element.remove();
+		}
+	},
+
 	"one item box: a button in a list, and the same parts to read in a pane"() {
 		const lampItem = { icon: "lamp", name: "Hall <b>", lines: ["on", null, "since May"], state: "running", count: 3 };
 		const listNode = itemNode({ ...lampItem, command: "pick", argument: "lamps/h", group: "home", isPressed: false }), paneNode = itemNode(lampItem);
