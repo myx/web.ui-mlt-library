@@ -4,7 +4,6 @@ What stands on this page is not there yet. It says what is to come, so that an a
 
 Audience: developers who build an application with MLT, or MLT itself.
 
-- A clock that shows the time now. The kind of value `elapsed` counts from a moment or to one, and shows no clock.
-- A picture for a kind of field, given with `addFieldKinds`.
-- For the data of [charts.md](charts.md): what the service can count anew, when it counted, and a mark where the role sees less than the whole.
+- A clock that shows the time now. The kind of value `elapsed` counts from a moment or to one, and shows no clock. It comes with the first view that needs it.
+- A picture for a kind of field, given with `addFieldKinds`. It comes with the first place that shows one.
 
