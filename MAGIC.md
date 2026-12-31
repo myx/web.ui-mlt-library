@@ -75,6 +75,8 @@ This project holds MLT alone. MPA is a project of its own beside it, `ui-mpa-lib
 - Before a publish that touches menus, forms or tables, run the sample page of the Hub in a copy that has the new files. Its cases read texts and elements that no case here reads.
 - A counted time (`elapsed`) that left the page is held by `values.js` until its next count, a second later at most, and then let go. So a list drawn many times without a pause takes more memory for a moment, and that is no leak.
 - The times and the numbers of `values.js` are written again by its one watcher of `lang`, and only while they stand in the page. A number is a text node of its own, never an element: beside an element, a text in a flex row becomes an item with a gap. A text that a script composes, such as a hint or an `aria-label`, stays in the old language. What changes nodes in place, as the redraw of a menu, replaces such a node: with new text in it, it would go back to its first value at the next change of the language. What keeps a drawn part while its data is the same must compare the language too, as `syncList` does, or write its values again at each update, as the blocks do.
+- A button that its own press hides, removes or puts in again loses the focus, and the next Tab starts at the top of the page. Give the focus on before the button goes. A case focuses the button first, because `click()` alone does not.
+- A place that scrolls cuts the ring of the focus. `--lt-ring-gap` draws it inside the buttons there. A new place that scrolls is added to the case on the ring in `test/styles.test.js`.
 
 ## Open
 

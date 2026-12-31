@@ -384,9 +384,10 @@ const testCases = {
 			const longerTalk = [...firstMessages, makeMessage(12, { isOwn: true, state: "read" }), makeMessage(13), makeMessage(14)];
 			houseTalk.show(longerTalk);
 			assertEqual([listNode.scrollTop, newestButton.hidden, newestButton.querySelector(".count").textContent].join(), "40,false,2", "above the end it stays, and says how many came");
+			newestButton.focus();
 			newestButton.click();
 			await waitTurn();
-			assertEqual([isAtEnd(), newestButton.hidden].join(), "true,true", "a press leads to the end");
+			assertEqual([isAtEnd(), newestButton.hidden, document.activeElement === listNode].join(), "true,true,true", "a press leads to the end, and the list has the focus of the button that goes");
 			listNode.scrollTop = 40;
 			await waitTurn();
 			houseTalk.show([makeMessage("older"), ...longerTalk]);
@@ -1120,8 +1121,9 @@ const testCases = {
 			paperAnswers[1].findDone({ rows: [makeRow("Plan of the yard")] });
 			await waitTime(0);
 			assertEqual([shownRows(), countNode.textContent].join(), "[Rooms 1],Small hall,[Papers ],failed No answer,1", "a failure is said, and a late answer dropped");
+			listNode.querySelector("find-fault button").focus();
 			listNode.querySelector("find-fault button").click();
-			assertEqual([askedTexts.join(), shownRows()].join(), "hall,yard,small,small,[Rooms 1],Small hall,[Papers  busy]", "asked again by a press");
+			assertEqual([askedTexts.join(), shownRows(), document.activeElement === inputNode].join(), "hall,yard,small,small,[Rooms 1],Small hall,[Papers  busy],true", "asked again by a press, and the field has the focus of the button that goes");
 			paperAnswers[3].findDone([]);
 			await waitTime(0);
 			assertEqual(shownRows(), "[Rooms 1],Small hall", "a kind with no find has no head");
@@ -2491,6 +2493,11 @@ const testCases = {
 		assertEqual(key("account/language/more"), null, "left closes");
 		press("ArrowUp");
 		assertEqual(focusedKey(), "account/clear", "up");
+		const shownKeys = [...key("account/clear").getRootNode().querySelectorAll("[data-menu-key]")].map((keyNode) => keyNode.dataset.menuKey);
+		press("End");
+		assertEqual(focusedKey(), shownKeys.at(-1), "the last one");
+		press("Home");
+		assertEqual(focusedKey(), shownKeys[0], "the first one");
 	},
 
 	async "styles: a skin of one number moves the context pane to the other side"() {

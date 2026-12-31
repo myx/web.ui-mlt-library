@@ -447,6 +447,7 @@ A row is `{ id, cells, isMarked, command, argument }`. `id` is a text, and `cell
 - A row with no value in the ordered column stands last, in both directions.
 - `filters` has the ID of an option or the typed text, by the name of the column.
 - A refused read shows its reason over the rows, with a button to try again.
+- Where a pressed button goes away, the focus stays in the table: after the last page on the last of the rows before it, after a new try on the table, and with nothing picked any more on the box for all.
 - An act gets only rows that are seen: one that a filter takes away is picked no more. `pickedRows` gives them, and `unpick()` clears them.
 - `refresh()` reads as many rows again as there are. A row is drawn anew only where it changed.
 - On a narrow plane a row is a small card, and a choice over the rows orders them. For this the table stands inside a plane.

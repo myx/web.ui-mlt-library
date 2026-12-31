@@ -192,7 +192,7 @@
 		--look-pressed: inset .1em .1em .1em rgb(0 0 0 / .75), .01em .01em .01em rgb(0 0 0 / .25);
 		--look-chosen: inset 0 0 .6em .1em #7ff, 0 0 0 .12em var(--ui-title), 0 0 .6em .5em #7ff;
 	}
-	:is(button, a, input, select, textarea, summary):focus-visible { outline: .15em solid var(--ui-title); outline-offset: .1em; box-shadow: 0 0 .5em .45em #7ff; }
+	:is(button, a, input:not(search-field > input), select, textarea, summary):focus-visible { outline: .15em solid var(--ui-title); outline-offset: var(--lt-ring-gap, .1em); box-shadow: 0 0 .5em .45em #7ff; }
 	/* counted from the corner above, so the stripes of a head that sticks there go on in the pane */
 	body, context-screen, menu-section[data-menu=top] > menu-head { background-image: repeating-linear-gradient(225deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
 	:is(screen.session, screen.task) > screen-head { background-image: repeating-linear-gradient(-45deg, var(--ui-pane) 0 10px, var(--ui-pane-stripe) 10px 20px); }
@@ -202,7 +202,7 @@
 	/* a shadow on a masked picture is cut by its mask, so it is given to the element around it */
 	header-side > button, header-logo { filter: drop-shadow(0 0 .75pt currentColor); } view-image[data-i] { filter: drop-shadow(.1em .1em .1em #000) drop-shadow(-.1em -.1em .1em #fff); }
 	screen-head input[type=search]:not(search-field > input) { border-width: .1em; border-radius: 2em; }
-	search-field { border-width: .1em; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); } search-field:focus-within { outline: .15em solid var(--ui-title); outline-offset: .1em; box-shadow: 0 0 .5em .45em #7ff; }
+	search-field { border-width: .1em; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); } search-field:has(> input:focus-visible) { outline: .15em solid var(--ui-title); outline-offset: .1em; box-shadow: 0 0 .5em .45em #7ff; }
 	modal-body :is(form-row, form-search) > :is(input:not([type=checkbox]), select, textarea) { border-width: .1em; border-radius: 1em; box-shadow: inset .125em .125em .2em rgb(0 0 0 / .5); }
 	screen-body input:not([type=checkbox], [type=radio], modal-body *, search-field > *) { border-radius: .5em; }
 	index-header, :is(.card, .card > view-block:first-child) > h2 { background-image: linear-gradient(rgb(255 255 255 / .22), transparent 55%, rgb(0 0 0 / .18)); } index-header { box-shadow: .1em .25em .4em rgb(0 0 0 / .45); } .card > index-header { box-shadow: none; }

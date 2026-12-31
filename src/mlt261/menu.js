@@ -258,18 +258,17 @@ export class MenuStack {
 		return el("menu-branch", null, buttonNode, isOpen ? el("menu-entries", null, ...entryData.entries().filter(Boolean).map((innerData) => this.#buildEntry(innerData, entryKey))) : null);
 	}
 
-	/** Up and down go through what is shown, right opens, left closes or goes to the entry above. */
+	/** Up and down go through what is shown, Home and End to its ends, right opens, left closes or goes to the entry above. */
 	#onKeyDown(keyEvent) {
 		const focusedNode = keyEvent.target.closest("[data-menu-key]");
-		const isPulled = focusedNode?.type === "range" && (keyEvent.key === "ArrowLeft" || keyEvent.key === "ArrowRight");
+		const isPulled = focusedNode?.type === "range" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(keyEvent.key);
 		if (!focusedNode || isPulled || keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) {
 			return;
 		}
-		const stepSize = { ArrowDown: 1, ArrowUp: -1 }[keyEvent.key];
 		const isOpen = focusedNode.getAttribute("aria-expanded");
-		if (stepSize) {
-			const keyNodes = [...this.#hostNode.querySelectorAll("[data-menu-key]")];
-			keyNodes[keyNodes.indexOf(focusedNode) + stepSize]?.focus();
+		if (["ArrowDown", "ArrowUp", "Home", "End"].includes(keyEvent.key)) {
+			const keyNodes = [...this.#hostNode.querySelectorAll("[data-menu-key]")], focusedIndex = keyNodes.indexOf(focusedNode);
+			keyNodes[{ ArrowDown: focusedIndex + 1, ArrowUp: focusedIndex - 1, Home: 0, End: keyNodes.length - 1 }[keyEvent.key]]?.focus();
 		} else if ((keyEvent.key === "ArrowRight" && isOpen === "false") || (keyEvent.key === "ArrowLeft" && isOpen === "true")) {
 			this.#turnEntry(focusedNode.dataset.menuToggle);
 		} else if (keyEvent.key === "ArrowLeft") {

@@ -77,6 +77,10 @@ const testCases = {
 		assertEqual([itemList.pickedItems.map(({ id: itemId }) => itemId).join(""), allBox.checked], ["bcd", true], "one that is gone is chosen no more");
 		itemList.show(WORK_ITEMS);
 		assertEqual([itemList.pickedItems.map(({ id: itemId }) => itemId).join(""), allBox.indeterminate], ["bcd", true], "nor when it comes back");
+		barNode.querySelector(".act-close").focus();
+		itemList.unpick();
+		assertEqual(document.activeElement === allBox, true, "the bar goes, and the box for all has the focus");
+		pickItem(hostNode, "a");
 		barNode.querySelector(".button-clear").click();
 		assertEqual([itemList.pickedItems.length, barNode.checkVisibility(), hostNode.querySelectorAll("input:checked").length], [0, false, 0], "none again");
 	},

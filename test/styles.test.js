@@ -230,6 +230,35 @@ const testCases = {
 		assertEqual([pictureStyle.display, parseFloat(pictureStyle.width) >= 12, parseFloat(pictureStyle.width) <= 1.3 * parseFloat(getComputedStyle(helpButton.parentNode).fontSize), getComputedStyle(helpButton, "::after").fontSize, buttonWidth >= 24 && buttonHeight >= 24], ["block", true, true, "0px", true], lookName);
 	}),
 
+	async "the ring of the focus is there and whole, also in a place that scrolls, in every style"() {
+		const blocksSheet = await new CSSStyleSheet().replace(await fetchText("../src/mlt261-blocks/mlt-blocks.css")), oneButton = "<button type='button'>Hall</button>";
+		// no window is in front of this page, so a class stands for the focus of the keys
+		const keyRules = (ruleList) => [...ruleList].forEach((oneRule) => {
+			if (oneRule.selectorText?.includes(":focus-")) {
+				oneRule.selectorText = oneRule.selectorText.replaceAll(":focus-visible", ".keyed").replaceAll(":focus-within", ":has(.keyed)");
+			}
+			oneRule.cssRules && keyRules(oneRule.cssRules);
+		});
+		return eachLook(`<plane style='position: relative; display: block; width: 400px; height: 1500px'><screen><screen-head><header-body><search-field data-i='search'><input class='keyed' type='search'></search-field></header-body></screen-head><screen-body><view-block>
+			<tab-list>${oneButton}</tab-list><text-parts><nav><ol><li>${oneButton}</li></ol></nav></text-parts><block-table><table><tr><td>${oneButton}</td></tr></table></block-table></view-block>
+			<stage-board><stage-tabs>${oneButton}</stage-tabs></stage-board><record-table><record-rows><table><tr><td>${oneButton}</td></tr></table></record-rows></record-table></screen-body></screen></plane>`, (lookStage, styleName, lookName) => {
+			document.adoptedStyleSheets.includes(blocksSheet) || (document.adoptedStyleSheets = [...document.adoptedStyleSheets, blocksSheet]);
+			document.adoptedStyleSheets.forEach(({ cssRules }) => keyRules(cssRules));
+			assertEqual(getComputedStyle(lookStage.querySelector("search-field > input")).outlineStyle, "none", `${lookName}, a search has one ring, around the field`);
+			for (const ringNode of lookStage.querySelectorAll("search-field, button")) {
+				ringNode.localName === "button" && ringNode.classList.add("keyed");
+				const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(ringNode), ringRoom = Math.max(0, parseFloat(outlineWidth) + parseFloat(outlineOffset)), ringBox = ringNode.getBoundingClientRect(), placeName = `${lookName}, ${ringNode.parentNode.localName}`;
+				assertEqual([outlineStyle, parseFloat(outlineWidth) >= 2], ["solid", true], placeName);
+				for (let placeNode = ringNode.parentNode; placeNode !== lookStage; placeNode = placeNode.parentNode) {
+					if (getComputedStyle(placeNode).overflow !== "visible") {
+						const placeBox = placeNode.getBoundingClientRect();
+						assertEqual([ringBox.left - placeBox.left, ringBox.top - placeBox.top, placeBox.right - ringBox.right, placeBox.bottom - ringBox.bottom].map((sideRoom) => sideRoom - ringRoom > -.5), [true, true, true, true], `${placeName}, cut by ${placeNode.localName}`);
+					}
+				}
+			}
+		});
+	},
+
 	"the button that empties a search shows its picture alone, in every style": () => eachLook("<search-field data-i='search'><input type='search'><button class='button-clear' data-i='close'></button></search-field>", (lookStage, styleName, lookName) => {
 		const clearButton = lookStage.querySelector("button");
 		// an inline picture has no size

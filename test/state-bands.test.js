@@ -135,8 +135,10 @@ const testCases = {
 	"all changes stand in a list, the latest first, with how long each lasted"() {
 		const drawnNode = drawBands([{ id: "a", name: "Host a", changes: SHORT_FAILURE }, { id: "b", changes: [{ at: hourMoment(3), state: "running", note: "By hand" }] }]), listNode = drawnNode.querySelector("details.all-changes");
 		assertEqual(listNode.querySelectorAll("li").length, 0, "nothing is built before it is opened");
+		listNode.querySelector("summary").focus();
 		listNode.open = true;
 		listNode.dispatchEvent(new Event("toggle"));
+		assertEqual(document.activeElement === listNode.querySelector("summary"), true, "the line that opened it keeps the focus");
 		const rowTexts = [...listNode.querySelectorAll("li")].map((rowNode) => [rowNode.querySelector("b").textContent, rowNode.querySelector(".state").dataset.state]);
 		assertEqual([rowTexts, listNode.querySelectorAll("li")[2].textContent.includes("By hand")], [[["Host a", "check-well"], ["Host a", "check-failed"], ["b", "running"], ["Host a", "check-well"]], true], "four of them");
 	},

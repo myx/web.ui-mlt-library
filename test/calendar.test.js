@@ -219,7 +219,9 @@ const testCases = {
 		await nextTurn();
 		const faultNode = hostNode.querySelector("find-fault");
 		assertEqual([faultNode.firstChild.textContent, faultNode.getAttribute("role"), hostNode.firstElementChild.getAttribute("aria-busy")], ["The rig rests", "alert", null], "failed");
+		faultNode.querySelector("button").focus();
 		faultNode.querySelector("button").click();
+		assertEqual(document.activeElement === viewButton(hostNode, "week"), true, "the pressed button is gone, and the name of the view has the focus");
 		openAnswers[2].resolve([]);
 		await nextTurn();
 		assertEqual([openAnswers.length, hostNode.querySelector("find-fault")], [3, null], "asked again");

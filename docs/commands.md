@@ -194,7 +194,7 @@ model.addEventListener("change", () => menu.draw());
 
   A refusal of `send` stands in the form, and what was typed stays. A value that is not set may be a word of yours, as an element.
 - `draw` touches nothing where nothing changed, and keeps the focus where something did. The scroll stays too, but for a new `subject`.
-- Up and down go through the entries, right opens one, and left closes it or goes to the one above. On a slider, left and right move it.
+- Up and down go through the entries, Home and End to the first and the last, right opens one, and left closes it or goes to the one above. On a slider, left, right, Home and End move it.
 
 | Call | What it does |
 |---|---|

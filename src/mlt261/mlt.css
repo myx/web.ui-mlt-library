@@ -45,7 +45,7 @@
 
 	:focus-visible {
 		outline: 2px solid currentColor;
-		outline-offset: 2px;
+		outline-offset: var(--lt-ring-gap, 2px);
 	}
 
 	[hidden] {
@@ -250,6 +250,9 @@
 		min-inline-size: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+
+		/* the ring of the focus stands around the field */
+		&:has(search-field) { overflow: visible; }
 	}
 
 	header-side {
@@ -656,6 +659,17 @@
 		background: none;
 		border: 0;
 		outline: 0;
+	}
+
+	/* the focus is on the input, and shown on the field */
+	search-field:has(> input:focus-visible) {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
+	}
+
+	/* a place that scrolls cuts what stands out of it, so the ring of the focus lies inside each button there */
+	:is(stage-tabs, record-rows) {
+		--lt-ring-gap: -.2em;
 	}
 
 	/* a broken line with the word "or", between two ways */

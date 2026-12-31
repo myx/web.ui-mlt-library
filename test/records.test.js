@@ -188,6 +188,34 @@ const testCases = {
 		assertEqual([recordTable.pickedRows, pickedBar.hidden, hostNode.querySelectorAll("tr.picked, tbody input:checked").length], [[], true, 0], "none");
 	},
 
+	async "a button that goes away by its press leaves the focus in the table"() {
+		const actNodes = () => [el("button", { type: "button", class: "act" }, "Off")], { hostNode: pickHost, recordTable: pickTable } = drawTable({ actNodes });
+		pickTable.show(LOG_ROWS);
+		pickHost.querySelector("tbody input").click();
+		const actButton = pickHost.querySelector(".act");
+		actButton.focus();
+		pickTable.show(LOG_ROWS.map((rowData) => ({ ...rowData })));
+		assertEqual(document.activeElement === actButton, true, "newer data with the same picked rows leaves their buttons alone");
+		pickTable.unpick();
+		assertEqual(document.activeElement === pickHost.querySelector(".pick-all input"), true, "the bar of the picked rows goes, and the box for all has the focus");
+
+		const { askedPages, readPage } = slowService(), { hostNode, recordTable } = drawTable({ readPage }), moreButton = hostNode.querySelector(".button-show-more"), tableNode = hostNode.querySelector("record-table");
+		const pressButton = (pressedButton) => { pressedButton.focus(); pressedButton.click(); };
+		recordTable.show(LOG_ROWS.slice(0, 2), { hasMore: true });
+		pressButton(moreButton);
+		askedPages[0].reject(new Error("The hall does not answer"));
+		await waitUntil(() => hostNode.querySelector("record-fault"), "the refusal");
+		pressButton(hostNode.querySelector(".button-retry"));
+		assertEqual(document.activeElement === tableNode, true, "the table holds the focus while it asks again");
+		askedPages[1].reject(new Error("The hall does not answer"));
+		await waitUntil(() => hostNode.querySelector("record-fault"), "the second refusal");
+		assertEqual(document.activeElement === hostNode.querySelector(".button-retry"), true, "refused again, the button has it back");
+		pressButton(moreButton);
+		askedPages[2].resolve({ rows: [LOG_ROWS[2]], hasMore: false });
+		await waitUntil(() => moreButton.hidden, "the last page");
+		assertEqual(document.activeElement === hostNode.querySelectorAll("tbody > tr")[1], true, "the last of the rows before, so the next key goes into the new ones");
+	},
+
 	"a box to pick and a choice are drawn as such, and each button has its picture beside its word"() {
 		const { hostNode, recordTable } = drawTable({ order: { by: "at", isDown: false }, readPage: () => new Promise(() => {}), actNodes: () => [mlt.buttonNode("remove")], menuNode: () => mlt.buttonNode("menu") });
 		recordTable.show(LOG_ROWS, { hasMore: true });
