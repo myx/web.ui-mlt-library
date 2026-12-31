@@ -2824,6 +2824,12 @@
 		text-align: start;
 	}
 
+	menu-head > menu-title {
+		display: flex;
+		align-items: center;
+		gap: calc(var(--lt-gap) * 1.5);
+	}
+
 	/* the button gives way first: its word goes to a second line, which is cut off, and its picture stays */
 	menu-head > :is(.button-back, .button-clear) {
 		flex: 0 9999 auto;

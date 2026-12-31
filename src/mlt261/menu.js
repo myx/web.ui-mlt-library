@@ -10,6 +10,9 @@ const OPEN_PLACES = 3, ROW_LETTERS = 2.75;
 /** The words of an entry: a text of the application's data, or a class the stylesheet of the language gives words to. */
 const labelProps = (entryData) => ({ class: entryData.label ? null : `menu-word menu-${entryData.id}` });
 
+/** The picture before a title. One with no `icon` has that of its `id`, and a name with no picture shows the neutral one, so no title stands bare. */
+const titleIcon = (titleData) => titleData.icon ?? buttonIcon(titleData.id) ?? titleData.id;
+
 /** What an element of the pane stands for. One with no key of its own, as a block, is known by its place. */
 const standsFor = (menuNode) => `${menuNode.nodeName} ${menuNode.dataset?.menu ?? menuNode.dataset?.menuKey ?? menuNode.firstElementChild?.dataset.menuKey ?? ""}`;
 
@@ -206,10 +209,10 @@ export class MenuStack {
 	}
 
 	#buildMenu(menuData, isCard) {
-		const isFolded = !isCard && this.#foldedIds.has(menuData.id);
+		const isFolded = !isCard && this.#foldedIds.has(menuData.id), headProps = { ...labelProps(menuData), "data-icon": titleIcon(menuData) };
 		const titleNode = isCard
-			? el("menu-title", labelProps(menuData), menuData.label)
-			: el("button", { type: "button", ...labelProps(menuData), "data-icon": menuData.icon, "data-menu-key": menuData.id, "data-menu-toggle": menuData.id, "aria-expanded": String(!isFolded) }, menuData.label, el("menu-arrow"));
+			? el("menu-title", headProps, menuData.label)
+			: el("button", { type: "button", ...headProps, "data-menu-key": menuData.id, "data-menu-toggle": menuData.id, "aria-expanded": String(!isFolded) }, menuData.label, el("menu-arrow"));
 		return el("menu-section", { "data-menu": menuData.id },
 			menuData.hasNoHead ? null : el("menu-head", null,
 				isCard ? el("button", { type: "button", class: "button-back", "data-i": buttonIcon("back"), "data-menu-key": "back", "data-menu-back": true }) : null,
@@ -226,7 +229,7 @@ export class MenuStack {
 
 	#buildEntry(entryData, parentKey) {
 		if (entryData.isHeading) {
-			return el("menu-heading", { ...labelProps(entryData), "data-icon": entryData.icon }, entryData.label);
+			return el("menu-heading", { ...labelProps(entryData), "data-icon": titleIcon(entryData) }, entryData.label);
 		}
 		const entryKey = `${parentKey}/${entryData.id}${entryData.argument === undefined ? "" : `:${entryData.argument}`}`;
 		if (entryData.isGauge) {

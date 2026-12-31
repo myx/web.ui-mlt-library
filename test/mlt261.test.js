@@ -2493,6 +2493,22 @@ const testCases = {
 		assertEqual([hostNode.children.length, hostNode.firstElementChild === leaveSection].join(), "1,true", "what is left");
 	},
 
+	async "menu: every title of a block has a picture before it, in the stack, as a card and as a heading"() {
+		const layoutLink = await addLayout();
+		try {
+			for (const [iconName, shownName] of [["account", "account"], [undefined, "lamps"]]) {
+				const menuData = { id: "lamps", icon: iconName, label: "Lamps", blocks: [[{ id: "lamps", icon: iconName, label: "Lamps", isHeading: true }]] };
+				const { menu, hostNode } = createMenu([menuData]), stackTitles = [...hostNode.querySelectorAll("[data-menu-toggle], menu-heading")];
+				const readTitle = (titleNode) => [titleNode.dataset.icon, getComputedStyle(titleNode).display, getComputedStyle(titleNode, "::before").content].join();
+				assertEqual(stackTitles.map(readTitle).join("|"), `${shownName},flex,""|${shownName},flex,""`, `in the stack, with the icon ${iconName}`);
+				menu.openCard(() => menuData);
+				assertEqual(readTitle(hostNode.querySelector("menu-title")), `${shownName},flex,""`, `as a card, with the icon ${iconName}`);
+			}
+		} finally {
+			layoutLink.remove();
+		}
+	},
+
 	"menu: a card takes the whole pane, goes back, and leaves when its subject is gone"() {
 		let cardData = { id: "person", label: "Ada", clearCommand: "unpick", blocks: [[{ id: "write" }]] };
 		const { menu, hostNode, keys } = createMenu(TWO_MENUS());

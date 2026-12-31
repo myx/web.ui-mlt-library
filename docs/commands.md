@@ -162,7 +162,7 @@ model.addEventListener("change", () => menu.draw());
 | `about` | An element that shows what the menu is about |
 | `facts` | What is known of the thing, in one card: a list of `{ id, label, value, isLong }`. The name comes from `label`, or from the class `menu-<id>`, and a fact with neither has only its value. `value` is a text or an element. A value with `isLong` stands under its name, over the whole width. A fact that is `null` or `false` is left out |
 | `blocks` | Lists of entries. An empty block, and an entry or a menu that is `null` or `false`, is left out |
-| `icon` | The picture of its head, as `data-icon`, see "The set of buttons" |
+| `icon` | The picture before its title, as `data-icon`, see "The set of buttons". Every title has one, in the stack and as a card: with no `icon`, the picture is that of the `id`, and a name with no picture shows the neutral one |
 | `clearCommand` | The command of a button in the head that drops the selection. Where the pane has no room for its word, the button has its picture alone |
 | `hasNoHead` | A menu that is always there and never folds |
 
@@ -174,7 +174,7 @@ model.addEventListener("change", () => menu.draw());
 | `isPressed`, `isChosen`, `isDanger` | A state, one choice of several, a look of its own. `icon` is its picture, as `data-icon`. That of a choice stands beside its ring |
 | `isAsking` | It opens a box first. The entry ends with three dots, and a screen reader is told of the box |
 | `refusal` | Why the entry cannot be used now, a text or an element. It stands under the word, and the entry raises nothing. The keyboard still reaches it, so a screen reader reads the reason |
-| `isHeading` | A line of text over the entries after it, such as the name over the choices of one block. `icon` is its picture |
+| `isHeading` | A line of text over the entries after it, such as the name over the choices of one block. `icon` is its picture, as of a menu |
 | `isGauge` | A slider for a number, with `value`, `min`, `max` and `step`. The value stands beside the word, with `unit` after it. Once the person lets go, the command comes with `{ text }` as its `data` |
 
 - **Give every menu that fits what is chosen, the most relevant first**: the chosen item, its group, the view itself, then the rest. One that does not fit is `null`.
