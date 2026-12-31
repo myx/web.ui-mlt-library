@@ -78,7 +78,7 @@ export class MenuStack {
 		hostNode.addEventListener("click", (clickEvent) => {
 			const keyNode = clickEvent.target.closest("[data-menu-toggle]");
 			if (keyNode) {
-				this.#toggleEntry(keyNode.dataset.menuToggle);
+				this.#turnEntry(keyNode.dataset.menuToggle);
 			} else if (clickEvent.target.closest("[data-menu-back]")) {
 				this.back();
 			}
@@ -185,6 +185,21 @@ export class MenuStack {
 		this.draw();
 	}
 
+	/** A person folds or unfolds. What is unfolded comes into view, just far enough, and where it does not fit its head stands at the top. */
+	#turnEntry(entryKey) {
+		this.#toggleEntry(entryKey);
+		const keyNode = this.#findKey(entryKey);
+		if (keyNode?.getAttribute("aria-expanded") !== "true") {
+			return;
+		}
+		const turnedNode = keyNode.closest("menu-branch, menu-section"), turnedBox = turnedNode.getBoundingClientRect(), hostBox = this.#hostNode.getBoundingClientRect(), hostStyle = getComputedStyle(this.#hostNode);
+		// the head of a menu stays at the top while its rows go by, so a branch begins under it
+		const headHeight = turnedNode.localName === "menu-branch" ? turnedNode.closest("menu-section").querySelector("menu-head")?.offsetHeight ?? 0 : 0;
+		// a pane scrolls by whole pixels
+		const scrollStep = Math.min(Math.ceil(turnedBox.bottom - hostBox.bottom + parseFloat(hostStyle.paddingBottom)), Math.floor(turnedBox.top - hostBox.top - parseFloat(hostStyle.paddingTop) - headHeight));
+		scrollStep > 0 && this.#hostNode.scrollBy({ top: scrollStep, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+	}
+
 	#buildMenu(menuData, isCard) {
 		const isFolded = !isCard && this.#foldedIds.has(menuData.id);
 		const titleNode = isCard
@@ -251,7 +266,7 @@ export class MenuStack {
 			const keyNodes = [...this.#hostNode.querySelectorAll("[data-menu-key]")];
 			keyNodes[keyNodes.indexOf(focusedNode) + stepSize]?.focus();
 		} else if ((keyEvent.key === "ArrowRight" && isOpen === "false") || (keyEvent.key === "ArrowLeft" && isOpen === "true")) {
-			this.#toggleEntry(focusedNode.dataset.menuToggle);
+			this.#turnEntry(focusedNode.dataset.menuToggle);
 		} else if (keyEvent.key === "ArrowLeft") {
 			focusedNode.closest("menu-entries")?.parentNode.firstElementChild.focus();
 		} else {

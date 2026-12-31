@@ -612,6 +612,53 @@ const testCases = {
 		}
 	},
 
+	async "what a person unfolds comes into view, no further than needed, and nothing else scrolls"() {
+		const manyEntries = (namePart) => Array.from({ length: 40 }, (_, entryIndex) => ({ id: `${namePart}${entryIndex}`, label: `Entry ${entryIndex}` }));
+		const layoutLink = await addLayout(), ownMatch = window.matchMedia, scrollWays = [];
+		const shownMenus = [
+			{ id: "index", label: "Index", blocks: [manyEntries("row").slice(0, 5)] }, { id: "account", label: "Account", blocks: [manyEntries("own").slice(0, 3)] },
+			{ id: "long", label: "Long", blocks: [[...manyEntries("far").slice(0, 3), { id: "branch", label: "Branch", entries: () => manyEntries("in") }]] }
+		];
+		const { hostNode, menu, key: findKey, press } = createMenu(shownMenus, { openKeys: ["account", "long"] });
+		const boxOf = (entryKey, holderName) => findKey(entryKey).closest(holderName).getBoundingClientRect(), isNear = (oneEdge, otherEdge) => Math.abs(oneEdge - otherEdge) < 1.01;
+		hostNode.scrollBy = ({ top: scrollStep, behavior: scrollWay }) => { scrollWays.push(scrollWay); hostNode.scrollTop += scrollStep; };
+		try {
+			const hostTop = hostNode.getBoundingClientRect().top, lastHead = boxOf("account", "menu-section"), paneHeight = Math.ceil(lastHead.bottom - hostTop) + 10;
+			hostNode.style.cssText = `box-sizing: border-box; block-size: ${paneHeight}px; padding-block: 0 10px`;
+			window.matchMedia = () => ({ matches: true });
+			findKey("account").click();
+			const roomBelow = paneHeight - 10 - (boxOf("account", "menu-section").bottom - hostTop);
+			assertEqual([hostNode.scrollTop > 0, roomBelow >= 0, roomBelow < 1.01].join(), "true,true,true", `its last row stands at the lower edge, ${roomBelow}`);
+			findKey("account").click();
+			assertEqual(scrollWays.join(), "auto", "folding scrolls nothing, and less motion jumps");
+			hostNode.style.blockSize = `${3 * paneHeight}px`;
+			findKey("account").click();
+			assertEqual(scrollWays.join(), "auto", "what is in view does not move");
+			findKey("account").click();
+			hostNode.style.blockSize = `${paneHeight}px`;
+			hostNode.scrollTop = 0;
+			menu.open("account");
+			shownMenus[1].blocks[0].push({ id: "new", label: "New" });
+			menu.draw();
+			assertEqual([hostNode.scrollTop, scrollWays.length].join(), "0,1", "neither the application nor new data scrolls");
+			window.matchMedia = () => ({ matches: false });
+			findKey("long").focus({ preventScroll: true });
+			press("ArrowRight");
+			assertEqual([scrollWays.join(), document.activeElement === findKey("long")].join(), "auto,smooth,true", "it glides, and by the keyboard the focus stays on the head");
+			findKey("long/branch").click();
+			assertEqual(isNear(boxOf("long/branch", "menu-branch").top, boxOf("long", "menu-head").bottom), true, "a branch that does not fit begins under the head of its menu");
+			hostNode.scrollTop = 0;
+			const scrollCount = scrollWays.length;
+			findKey("long").click();
+			assertEqual([hostNode.scrollTop, scrollWays.length - scrollCount].join(), "0,0", "folding one below the edge scrolls nothing");
+			findKey("long").click();
+			assertEqual(isNear(boxOf("long", "menu-section").top, hostTop), true, "a menu that does not fit has its head at the top");
+		} finally {
+			window.matchMedia = ownMatch;
+			layoutLink.remove();
+		}
+	},
+
 	async "the menu of the interface follows what is set for everyone, and the looks on offer now"() {
 		const { interfaceMenu } = await import("../src/mlt261/interface.js"), rootNode = document.documentElement, keptTexts = new Map([["look", "soft"], ["lang", "system"]]), appliedLooks = [], appliedLanguages = [], hearSide = () => rootNode.style.getPropertyValue("--lt-pane-start");
 		let openLooks = ["plain", "soft"], commonLook = "plain", commonSide = "start";
