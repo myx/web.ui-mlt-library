@@ -215,6 +215,11 @@ const testCases = {
 		assertEqual(raisedCommands.join(), "retry", "its button");
 		testPlane.openState("offline");
 		assertEqual(["offline", "connecting"].map(isShown).join(), "false,false", "over the state itself");
+		const startPlane = createPlane(), startNode = startPlane.view.screen;
+		startNode.classList.add("connecting");
+		startPlane.showConnection("offline").enter(new PlainScreen());
+		await finishMotion();
+		assertEqual([startNode.isConnected, startPlane.element.querySelector("net-line.connection").getClientRects().length].join(), "true,1", "once the first screen of the page is left, though it stays there unseen");
 		layoutLinks.forEach((layoutLink) => layoutLink.remove());
 	},
 
