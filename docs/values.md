@@ -15,7 +15,7 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 
 | Kind of the field | Value | Written as |
 |---|---|---|
-| `number` | A number | As the language of the page writes it, with the `digits` and the `unit` of the field |
+| `number` | A number | As the language of the page writes it, with the `digits` and the `unit` of the field. With `isCompact`, in short units to three significant digits, and its whole value in its hint |
 | `day`, `clock` | `YYYY-MM-DD`, `HH:MM` | A date or a time alone, as the language of the page writes it. No time zone shifts it |
 | `week` | A list of `{ day, from, to }` | Seven days, each with a bar from midnight to midnight and its hours |
 | `flag` as `{ until }` | A moment | The box and the moment. Once it is over the box is empty |
@@ -50,7 +50,7 @@ Any other kind is a plain text, and so is a value that is not what its kind take
 
 **Times and numbers follow the language of the page while they stand there**: a moment, a day, a month, a clock, an `elapsed`, a number, an amount, a share, a size, a period and the names of the days in a `week`. A name, a hint and any text made from the `textContent` of a value do not, so draw them again after a change of the language.
 
-A number is given as a text node, and a list with a number in it as a fragment. Put the answer in the page, or read its `textContent`. A copy made by `cloneNode` follows nothing.
+A number is given as a text node, but a compact number as a `span` whose `title` holds its whole number. A list with a number in it is a fragment. Put the answer in the page, or read its `textContent`. A copy made by `cloneNode` follows nothing.
 
 | Call | Gives |
 |---|---|

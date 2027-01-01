@@ -1527,6 +1527,16 @@ const testCases = {
 		}
 	},
 
+	"compact numbers use short units and keep the exact number in their hint"() {
+		for (const [numberCount, compactText, exactText] of [[999, "999", "999"], [1000, "1K", "1,000"], [1500000, "1.5M", "1,500,000"], [179106192, "179M", "179,106,192"], [3383843740, "3.38B", "3,383,843,740"]]) {
+			const numberNode = valueNode(numberCount, { kind: "number", isCompact: true });
+			assertEqual(`${numberNode.textContent}\t${numberNode.title}`, `${compactText}\t${exactText}`, `${numberCount} as a compact number`);
+		}
+		const unitNode = valueNode(1500000, { kind: "number", isCompact: true, unit: "kg" });
+		assertEqual(`${unitNode.textContent}\t${unitNode.title}`, "1.5M kg\t1,500,000 kg", "a compact number with a unit");
+		assertEqual(valueNode("many", { kind: "number", isCompact: true }), "many", "a compact number that is not a number");
+	},
+
 	async "reset and retry stand side by side, each with a picture of its own"() {
 		const layoutLink = await addLayout();
 		try {
