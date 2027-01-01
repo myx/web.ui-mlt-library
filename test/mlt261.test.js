@@ -1527,14 +1527,17 @@ const testCases = {
 		}
 	},
 
-	"compact numbers use short units and keep the exact number in their hint"() {
+	"numbers use short units and keep the exact number in their hint"() {
 		for (const [numberCount, compactText, exactText] of [[999, "999", "999"], [1000, "1K", "1,000"], [1500000, "1.5M", "1,500,000"], [179106192, "179M", "179,106,192"], [3383843740, "3.38B", "3,383,843,740"]]) {
-			const numberNode = valueNode(numberCount, { kind: "number", isCompact: true });
-			assertEqual(`${numberNode.textContent}\t${numberNode.title}`, `${compactText}\t${exactText}`, `${numberCount} as a compact number`);
+			const numberNode = valueNode(numberCount, { kind: "number" });
+			assertEqual(numberNode.textContent, compactText, `${numberCount} as a short number`);
+			if (compactText !== exactText) {
+				assertEqual(numberNode.title, exactText, `${numberCount} with its whole value in the hint`);
+			}
 		}
-		const unitNode = valueNode(1500000, { kind: "number", isCompact: true, unit: "kg" });
+		const unitNode = valueNode(1500000, { kind: "number", unit: "kg" });
 		assertEqual(`${unitNode.textContent}\t${unitNode.title}`, "1.5M kg\t1,500,000 kg", "a compact number with a unit");
-		assertEqual(valueNode("many", { kind: "number", isCompact: true }), "many", "a compact number that is not a number");
+		assertEqual(valueNode("many", { kind: "number" }), "many", "a number that is not a number");
 	},
 
 	async "reset and retry stand side by side, each with a picture of its own"() {
@@ -1646,7 +1649,7 @@ const testCases = {
 			[{ kind: "clock" }, "soon", "soon"], [{ kind: "clock" }, "24:00", "24:00"], [{ kind: "clock" }, "9:05", "9:05"],
 			[{ kind: "mail" }, "a.b+c@rig", '<a href="mailto:a.b+c@rig" rel="noreferrer">a.b+c@rig</a>'], [{ kind: "mail" }, "a?subject=x@rig", '<a href="mailto:a%3Fsubject=x@rig" rel="noreferrer">a?subject=x@rig</a>'], [{ kind: "mail" }, "nobody <b>", "nobody <b>"],
 			[{ kind: "phone" }, "+372 (5) 12.34-56", '<a href="tel:+3725123456" rel="noreferrer">+372 (5) 12.34-56</a>'], [{ kind: "phone" }, "(+44) 20 7946", '<a href="tel:+44207946" rel="noreferrer">(+44) 20 7946</a>'], [{ kind: "phone" }, "555-0100+2", '<a href="tel:55501002" rel="noreferrer">555-0100+2</a>'], [{ kind: "phone" }, "ask <b>", "ask <b>"],
-			[{ kind: "number" }, 1234.5, "1,234.5"], [{ kind: "number", digits: 2 }, 1234.5, "1,234.50"], [{ kind: "number", digits: 0 }, 2.7, "3"], [{ kind: "number", unit: "kg" }, 0, "0 kg"], [{ kind: "number", digits: 1, unit: "%" }, 45, "45.0 %"], [{ kind: "number", unit: "kg" }, "many", "many"],
+			[{ kind: "number" }, 1234.5, '<span title="1,234.5">1.23K</span>'], [{ kind: "number", digits: 2 }, 1234.5, "1,234.50"], [{ kind: "number", digits: 0 }, 2.7, "3"], [{ kind: "number", unit: "kg" }, 0, "0 kg"], [{ kind: "number", digits: 1, unit: "%" }, 45, "45.0 %"], [{ kind: "number", unit: "kg" }, "many", "many"],
 			[{ kind: "flag", isOpen: true }, null, '<span class="flag-unanswered"></span>'], [{ kind: "flag", isOpen: true }, undefined, '<span class="flag-unanswered"></span>'], [{ kind: "flag", isOpen: true, label: "Lit" }, false, '<input type="checkbox" disabled="" aria-label="Lit">'], [{ kind: "flag" }, null, ""],
 			[{ kind: "map" }, JSON.parse('{"__proto__": "<b>", "constructor": "c"}'), "<dl><dt>__proto__</dt><dd>&lt;b&gt;</dd><dt>constructor</dt><dd>c</dd></dl>"], [{ kind: "map" }, {}, "<dl></dl>"], [{ kind: "map" }, "none", "none"]]) {
 			assertEqual(writtenValue(shownValue, fieldData), expectedText, `${fieldData.kind} of ${JSON.stringify(shownValue)}`);

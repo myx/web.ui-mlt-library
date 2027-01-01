@@ -293,7 +293,7 @@ const testCases = {
 	"a stretch of the hours is drawn alone, and the others go round the end"() {
 		const drawnNode = drawHours("day-part"), keysOf = (keyList) => keyList.forEach((keyName, keyIndex) => drawnNode.querySelector("chart-plot").dispatchEvent(new KeyboardEvent("keydown", { key: keyName, shiftKey: keyIndex > 6 && keyName !== "Enter", bubbles: true, cancelable: true })));
 		keysOf(["Home", ...Array(6).fill("ArrowRight"), ...Array(15).fill("ArrowRight"), "Enter"]);
-		assertEqual([drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelector("chart-head").textContent], [16, `${clockText(6)} – ${clockText(22)}1,600`], "from 6 to 22 hours");
+		assertEqual([drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelector("chart-head").textContent], [16, `${clockText(6)} – ${clockText(22)}1.6K`], "from 6 to 22 hours");
 		drawnNode.querySelector(".other-groups").focus();
 		drawnNode.querySelector(".other-groups").click();
 		assertEqual([drawnNode.querySelectorAll("chart-bucket").length, drawnNode.querySelector("chart-head").textContent, document.activeElement.className], [8, `${clockText(22)} – ${clockText(6)}80`, "other-groups"], "the others go round the end, and the focus stays");

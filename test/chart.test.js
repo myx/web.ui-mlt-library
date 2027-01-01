@@ -227,7 +227,7 @@ const testCases = {
 
 	"the rest is grey, last, and says how many it holds. One source alone has no legend"() {
 		const drawnNode = drawChart({ ...AMOUNT, ...THREE_HOURS, sources: manySources(76) }), restNode = drawnNode.querySelector("chart-legend li:last-child");
-		assertEqual([restNode.querySelector("i").dataset.series, restNode.querySelector("small").textContent, restNode.querySelector("b").textContent], ["other", "67", "2,278"], "the rest in the legend");
+		assertEqual([restNode.querySelector("i").dataset.series, restNode.querySelector("small").textContent, restNode.querySelector("b").textContent], ["other", "67", "2.28K"], "the rest in the legend");
 		assertEqual(getComputedStyle(restNode.querySelector(".chart-rest"), "::before").content, "\"The Rest\"", "its name");
 		assertEqual([...drawnNode.querySelectorAll("chart-bucket > i")].at(-1).dataset.series, "other", "the outer edge of the stack");
 		assertEqual(drawChart({ ...AMOUNT, ...manyDays(2), sources: [{ id: "hall", values: [1, 2] }] }).querySelectorAll("chart-legend").length, 0, "one source");
@@ -941,7 +941,7 @@ const testCases = {
 		assertEqual(waysOf(drawnNode), ["areas lines pie table share", "areas"], "bars have no room");
 		assertEqual(waysOf(drawChart({ ...longData, measure: AMOUNT.measure, sources: [{ id: "one", values: moments.map(() => -1) }] })), ["lines table", "lines"], "and with a figure below zero there are lines");
 		pointAt(drawnNode.querySelector("chart-plot"), 3333, minuteCount);
-		assertEqual(textsOf(drawnNode, "chart-legend b"), ["1,000", "100"], "pointing finds every bucket");
+		assertEqual(textsOf(drawnNode, "chart-legend b"), ["1K", "100"], "pointing finds every bucket");
 	},
 
 	"new figures come in, and the focus and what is pointed at stay"() {
