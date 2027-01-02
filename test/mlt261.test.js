@@ -2,7 +2,7 @@
 
 import {
 	VERSION, TemplateSet, Plane, BackSteps, MenuStack, ScreenInitial, ScreenBlocker, ScreenModal, ScreenFullView,
-	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, tagsNode, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, entryButton, toolItemReader, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox, OutputView
+	StyleChannel, looks, html, el, setText, replaceChildren, safeUrl, tagsNode, valueNode, linkNode, copyNode, momentNode, textNodes, itemNode, openEntries, addButtons, buttonIcon, buttonNode, addCommands, commandEntries, commandButtons, entryButton, toolItemReader, syncList, openPanel, menuButton, frameNode, TreeList, TalkView, FindBox, OutputView, saveFile
 } from "../src/mlt261/index.js";
 import { moveNode } from "../src/mlt261/motion.js";
 
@@ -2865,6 +2865,23 @@ const testCases = {
 		assertEqual(swapFailure.includes("failed to load"), true, "the absent stylesheet is refused");
 		assertEqual(swapChannel.current, "normal", "current style");
 		assertEqual(document.querySelectorAll("[id^=testSwapCss]").length, 1, "stylesheet links");
+	},
+
+	async "a document is saved under its name and type, and its download link is let go"() {
+		const originalObjectUrl = URL.createObjectURL, originalRevoke = URL.revokeObjectURL, originalClick = HTMLAnchorElement.prototype.click;
+		let savedBlob = null, savedUrl = null, revokedUrl = null, clickedNode = null;
+		URL.createObjectURL = (blob) => { savedBlob = blob; return savedUrl = "blob:saved-document"; };
+		URL.revokeObjectURL = (url) => { revokedUrl = url; };
+		HTMLAnchorElement.prototype.click = function () { clickedNode = this; };
+		try {
+			saveFile("lamp report.html", "<p>Lamp</p>", { type: "text/html;charset=utf-8" });
+			await new Promise((endWait) => setTimeout(endWait));
+			assertEqual([savedBlob.type, await savedBlob.text(), clickedNode?.download, clickedNode?.href, clickedNode?.isConnected, revokedUrl, document.querySelectorAll("a[download]").length].join("|"), ["text/html;charset=utf-8", "<p>Lamp</p>", "lamp report.html", savedUrl, false, savedUrl, 0].join("|"), "the saved file and the released link");
+		} finally {
+			URL.createObjectURL = originalObjectUrl;
+			URL.revokeObjectURL = originalRevoke;
+			HTMLAnchorElement.prototype.click = originalClick;
+		}
 	}
 };
 

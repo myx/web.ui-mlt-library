@@ -2,7 +2,7 @@
 
 import { addCommands, el, entryButton, itemNode, stepNode, syncList, toolItemReader, valueNode, ZOOM_NAMES, zoomOf } from "../src/mlt261/index.js";
 
-const { addBlockKinds, blockNode, showPart, updateBlock } = await import(
+const { addBlockKinds, blockNode, readerDocument, showPart, updateBlock } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`
 );
 
@@ -1536,6 +1536,40 @@ const testCases = {
 		assertEqual(pathOf([0, 1, 2, 3, 4].map((dayIndex) => ({ moment: 1000 * dayIndex, value: [0, 10, null, 5, 5][dayIndex] })), "moment"), "M0 100L25 0M75 50L100 50", "a gap");
 		assertEqual([pathOf([{ moment: "2026-05-04", value: 3 }, { moment: "2026-05-05", value: 3 }]), pathOf([{ moment: "2026-05-04", value: 3 }])], ["M0 50L100 50", "M50 50Z"], "no change, and one point alone");
 		assertEqual([[], [{ moment: "2026-05-04", value: null }]].map((pointList) => drawBlock({ kind: "line", points: pointList }).querySelectorAll("line-none").length), [1, 1], "nothing yet");
+	},
+
+	"a reader document draws blocks detached without controls, and gives a complete HTML source"() {
+		const blockList = [
+			{ kind: "record", title: "Lamp", fields: [["Name", "Hall"], ["State", "On"]], commands: [{ name: "Off" }], help: "Read the lamp." },
+			{ kind: "list", items: ["One", "Two", "Three"], maxShown: 1 },
+			{ kind: "table", columns: ["A", "B"], rows: [{ cells: ["x", "y"], menu: [{ name: "Open" }] }] },
+			{ kind: "menu", items: [{ name: "Off" }] }
+		];
+		const { node, html } = readerDocument(blockList, { title: "Report <today>", lang: "de", styles: ["https://example.org/look.css"], path: "report" });
+		assertEqual([node.isConnected, node.localName, textsOf(node, "h1")], [false, "view-document", ["Report <today>"]], "the detached document and its title");
+		assertEqual([textsOf(node, "dt"), textsOf(node, "dd"), textsOf(node, "li")], [["Name", "State"], ["Hall", "On"], ["One", "Two", "Three"]], "the reader content, with every folded row");
+		assertEqual(node.querySelectorAll("button, form, view-commands, details, [mlt-click], [mlt-input], [tabindex]").length, 0, "no control or live binding");
+		assertEqual([html.startsWith("<!doctype html>"), html.includes('<html lang="de">'), html.includes("<title>Report &lt;today&gt;</title>"), html.includes('href="https://example.org/look.css"'), html.includes("<script")], [true, true, true, true, false], "the source for a converter or a save");
+	},
+
+	"a reader document gives one plain-text line for each field, item and row for logs"() {
+		const { text } = readerDocument([
+			{ kind: "record", title: "Lamp", fields: [["Name", "Hall"], ["State", "On"]] },
+			{ kind: "list", items: ["One", "Two"] },
+			{ kind: "table", columns: ["A", "B"], rows: [["x", "y"]] },
+			{ kind: "text", text: "Last line" }
+		], { title: "Status" });
+		assertEqual(text, ["Status", "Lamp", "Name: Hall", "State: On", "- One", "- Two", "A\tB", "x\ty", "Last line"].join("\n"), "the log text");
+	},
+
+	"a reader document keeps the whole content of a chart, a state list and a comparison, with no control"() {
+		const { node } = readerDocument([
+			{ kind: "states", maxShown: 1, items: [{ id: "a", name: "Lamp A", state: "done" }, { id: "b", name: "Lamp B", state: "done" }] },
+			{ kind: "compare", before: "one\ntwo\nthree\nfour\nfive\nsix\nseven", after: "one\nTWO\nthree\nfour\nfive\nsix\nseven", around: 1 },
+			{ kind: "chart", label: "Lamps", measure: { kind: "number", addsUp: "always" }, categories: [{ id: "on", name: "On" }], sources: [{ id: "a", name: "Hall", values: [3] }] }
+		], { path: "reading" });
+		assertEqual(node.querySelectorAll("button, input, select, textarea, form, details, [mlt-input], [tabindex]").length, 0, "no control, fold or bus hook");
+		assertEqual([["Lamp A", "Lamp B"].every((itemName) => node.textContent.includes(itemName)), node.querySelectorAll("text-compare tbody[hidden]").length, node.textContent.includes("TWO")], [true, 0, true], "all the reader content");
 	}
 };
 

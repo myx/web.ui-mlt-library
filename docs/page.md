@@ -244,6 +244,7 @@ backSteps.update();
 | `replaceChildren(node, ...children)`, `removeNode(node)` | The content of an element, and its end |
 | `safeUrl(address)` | The address, or nothing where it is not allowed |
 | `openTab(address)` | Opens a tab, and says whether the browser did |
+| `saveFile(fileName, content, { type })` | Saves text or a Blob as a download, in the turn of a person's press |
 
 **Never put data into markup.** What a service, a file or a person gives goes through `el` or `setText`, which make texts of it.
 

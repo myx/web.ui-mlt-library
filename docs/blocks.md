@@ -29,6 +29,7 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 | `readAskedChart(addressText)` | `{ chart, askedFor }` of the address of a chart, or `null`, see "A chart in a view of its own" in [charts.md](charts.md) |
 | `addChartForms({ <id>: { draw, isTrend, isStacked, fits } })` | Nothing. A chart can be drawn so, see [charts.md](charts.md) |
 | `addBlockKinds({ <kind>: draw })` | Nothing. The kind is drawn so in every answer, and takes the place of one with that name |
+| `readerDocument(blocks, options)` | A whole reader document from one block or a list: `{ node, html, text }`, see [documents.md](documents.md) |
 
 ## Zoom
 
@@ -40,7 +41,7 @@ A `Container` is a place of a component that accepts another component. `contain
 
 ## Reader and print
 
-With `blockTools.isReader`, a block draws its content but omits its command bar and help control. A form block becomes a record of its fields and their values, with no form control. A menu block is omitted entirely. A tabs block shows the blocks of all its pages in a columns block, with no tab controls. A select block shows the blocks of all its options in a columns block, with no details controls. ItemsNode controls and table row menus are omitted in reader mode, and a link block with `hasCopy` keeps its link but not its copy button. Print also hides buttons and the view and form command bars.
+With `blockTools.isReader`, a block draws its content but omits its command bar and help control. A form block becomes a record of its fields and their values, with no form control. A menu block is omitted entirely. A tabs block shows the blocks of all its pages in a columns block, with no tab controls. A select block shows the blocks of all its options in a columns block, with no details controls. ItemsNode controls and table row menus are omitted in reader mode, and a link block with `hasCopy` keeps its link but not its copy button. A fold is open, a calendar, chart and comparison keep only their content, and a table of commands keeps the name of each act as plain text. Every listener and bus binding is gone, because the reader node is a clone. Print also hides buttons and the view and form command bars. `readerDocument` gives this presentation with its HTML source and a plain text log, see [documents.md](documents.md).
 
 ## Ae3 layout returns
 

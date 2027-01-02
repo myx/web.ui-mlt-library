@@ -112,6 +112,7 @@ One folder is one version, and its name is the version. A published version is n
 | [docs/forms.md](docs/forms.md), [docs/fields.md](docs/fields.md) | Forms, and every kind of field |
 | [docs/dialogs.md](docs/dialogs.md) | The dialogs, by their IDs |
 | [docs/blocks.md](docs/blocks.md), [docs/values.md](docs/values.md) | The blocks of an answer, and how a value is written |
+| [docs/documents.md](docs/documents.md) | A reader document, its HTML source for a converter or save, and its plain text for a log |
 | [docs/charts.md](docs/charts.md) | Charts: their data, their forms, their controls, and pointing at a moment |
 | [docs/gauges.md](docs/gauges.md) | Values of now against their limits |
 | [docs/parts.md](docs/parts.md) | What fills a whole, in one bar |
