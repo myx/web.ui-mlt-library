@@ -1,6 +1,6 @@
 // Runs in blocks.html. A test passes when its function returns, and fails when it throws.
 
-import { addCommands, el, entryButton, itemNode, stepNode, syncList, toolItemReader, valueNode } from "../src/mlt261/index.js";
+import { addCommands, el, entryButton, itemNode, stepNode, syncList, toolItemReader, valueNode, ZOOM_NAMES, zoomOf } from "../src/mlt261/index.js";
 
 const { addBlockKinds, blockNode, showPart, updateBlock } = await import(
 	`${new URLSearchParams(location.search).get("library") || "../src/mlt261-blocks"}/index.js`
@@ -68,6 +68,51 @@ const testCases = {
 		}
 	},
 
+	"a block instance updates itself in place and keeps its listener"() {
+		const drawnBlock = testStage.appendChild(blockNode({ kind: "text", text: "first" }, "account", testTools));
+		let heardCount = 0;
+		drawnBlock.addEventListener("mlt:command", () => { heardCount += 1; });
+		drawnBlock.mltUpdate({ kind: "text", text: "second" });
+		assertEqual([drawnBlock.querySelector("p").textContent, heardCount], ["second", 0], "the same block with its new text");
+		drawnBlock.dispatchEvent(new CustomEvent("mlt:command", { detail: { command: "account-refresh" } }));
+		assertEqual(heardCount, 1, "the listener stays on the instance");
+	},
+
+	"a table exposes its cells as containers that accept any component"() {
+		const tableBlock = drawBlock({ kind: "table", columns: [{ name: "a", label: "A" }, { name: "b", label: "B" }], rows: [["a0", "b0"], ["a1", "b1"]] });
+		const cellContainer = tableBlock.cell(0, 1);
+		assertEqual(typeof cellContainer?.setContent, "function", "a container for the cell");
+		cellContainer.setContent(blockNode({ kind: "text", text: "in the cell" }, "cell", testTools));
+		assertEqual(textsOf(tableBlock, "tbody tr:first-child td[data-column]"), ["a0", "in the cell"], "the cell takes the component");
+		const innerBlock = blockNode({ kind: "table", columns: [{ name: "c", label: "C" }], rows: [["nested"]] }, "inner", testTools);
+		cellContainer.setContent(innerBlock);
+		innerBlock.cell(0, 0).setContent(blockNode({ kind: "text", text: "deep" }, "deep", testTools));
+		assertEqual(textsOf(innerBlock, "tbody td[data-column]"), ["deep"], "a table in a table cell gives its own cell containers");
+	},
+
+	"a block carries its zoom, and what stands inside inherits it"() {
+		const outerBlock = drawBlock({ kind: "text", text: "outer", zoom: "compact" });
+		const innerBlock = outerBlock.appendChild(blockNode({ kind: "text", text: "inner" }, "inner", testTools));
+		assertEqual([outerBlock.dataset.zoom, zoomOf(outerBlock)], ["compact", "compact"], "the block's own zoom");
+		assertEqual(zoomOf(innerBlock.querySelector("p")), "compact", "the zoom it inherits");
+		innerBlock.dataset.zoom = "row";
+		assertEqual(zoomOf(innerBlock.querySelector("p")), "row", "a closer zoom of its own");
+		assertEqual(zoomOf(document.body), "window", "the default zoom");
+	},
+
+	"an application drawing keeps its data at every zoom at the root and in a nested table cell"() {
+		const zoomDrawings = { byKind: { "test-zoom": (blockData) => el("p", null, blockData.value) } };
+		for (const zoomName of ZOOM_NAMES) {
+			const blockTools = { ...testTools, drawings: zoomDrawings };
+			const rootBlock = drawBlock({ kind: "test-zoom", value: "account", zoom: zoomName }, blockTools);
+			assertEqual([textsOf(rootBlock, "p"), zoomOf(rootBlock.querySelector("p"))], [["account"], zoomName], `the root at ${zoomName}`);
+			const tableBlock = drawBlock({ kind: "table", columns: ["Data"], rows: [["base"]], zoom: zoomName });
+			const cellBlock = blockNode({ kind: "test-zoom", value: "account" }, "cell", blockTools);
+			tableBlock.cell(0, 0).setContent(cellBlock);
+			assertEqual([textsOf(tableBlock, "tbody td p"), zoomOf(cellBlock.querySelector("p"))], [["account"], zoomName], `the nested cell at ${zoomName}`);
+		}
+	},
+
 	"a block that changes in place has its numbers and times in the language the page has now, also with the same data"() {
 		const tenDays = Array.from({ length: 10 }, (emptySlot, dayIndex) => `2026-05-${String(dayIndex + 1).padStart(2, "0")}`), bigMeasure = { kind: "number", digits: 1 }, bigFigures = tenDays.map((dayText, dayIndex) => 1234567.5 + dayIndex);
 		const textsWithin = (blockNodes) => [...blockNodes.querySelectorAll("*")].flatMap((partNode) => [partNode.getAttribute("aria-label"), partNode.title, partNode.getAttribute("aria-valuetext"), ...[...partNode.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE).map(({ data }) => data)]).filter(Boolean).join("|");
@@ -118,7 +163,7 @@ const testCases = {
 	"a value may be an element of the application, wherever a value stands, and a secret stays unsaid"() {
 		const lampNode = () => el("em", null, "Hall"), lampField = { name: "lamp", label: "Lamp" };
 		const drawnBlocks = [
-			{ kind: "record", fields: [["Lamp", lampNode()]] }, { kind: "record", fields: [{ ...lampField, value: lampNode() }] }, { kind: "record", fields: [{ ...lampField, kind: "text" }], values: { lamp: lampNode() } },
+			{ kind: "record", fields: [["Lamp", lampNode()]] }, { kind: "record", fields: [{ ...lampField, value: lampNode() }] }, { kind: "record", fields: [{ ...lampField, kind: "string" }], values: { lamp: lampNode() } },
 			{ kind: "table", columns: [lampField], rows: [[lampNode()]] }, { kind: "list", items: [lampNode()] }, { kind: "value", value: lampNode() }
 		].map((blockData) => drawBlock(blockData));
 		assertEqual(drawnBlocks.map((drawnNode) => drawnNode.querySelector(":is(dd, td, li, block-value) > em")?.textContent), Array(6).fill("Hall"), "the element itself");
@@ -142,8 +187,277 @@ const testCases = {
 		assertEqual(textsOf(drawBlock({ kind: "record", fields: [["Name", "Hall"], ["Lamps", 0], ["Note", null]] }), "dl > *"), ["Name", "Hall", "Lamps", "0", "Note", ""], "the pairs");
 	},
 
+	"an ae3 field keeps its title and reads its variant as the MLT field kind"() {
+		const recordNode = drawBlock({ kind: "record", fields: [
+			{ name: "valid", title: "Is Valid?", variant: "boolean" },
+			{ name: "size", title: "Size", variant: "bytes" },
+			{ name: "kind", title: "Kind of thing", type: "boolean" },
+			{ name: "location", title: "Current Location", titleShort: "Where" }
+		], values: { valid: true, size: 1500, kind: false } });
+		assertEqual(textsOf(recordNode, "dt"), ["Is Valid?", "Size", "Kind of thing", "Where"], "the ae3 titles and short title");
+		assertEqual(textsOf(recordNode, "dd"), ["", "1.5 kB", "", ""], "the variant and type kinds");
+		assertEqual(recordNode.querySelectorAll("dd input:checked").length, 1, "the selected boolean");
+	},
+
+	"ae3 data-view and data-table returns draw through the MLT record and table blocks"() {
+		const viewBlock = drawBlock({ layout: "data-view", attributes: { title: "License Check" }, fields: [
+			{ name: "key", title: "License Key" },
+			{ name: "valid", title: "Is Valid?", variant: "boolean" }
+		], values: { key: "ABC", valid: true } });
+		assertEqual([textsOf(viewBlock, "h2"), textsOf(viewBlock, "dt")], [["License Check"], ["License Key", "Is Valid?"]], "the view title and field titles");
+		assertEqual(viewBlock.querySelectorAll("dd input:checked").length, 1, "the view value");
+		const tableBlock = drawBlock({ layout: "data-table", columns: [
+			{ id: "name", title: "Service Name" },
+			{ id: "enabled", title: "Is Enabled?", type: "boolean", variant: "boolean" }
+		], rows: [{ name: "lamps", enabled: true }] });
+		assertEqual(textsOf(tableBlock, "th"), ["Service Name", "Is Enabled?"], "the table titles");
+		assertEqual(tableBlock.querySelectorAll("td input:checked").length, 1, "the table value");
+		const listBlock = drawBlock({ layout: "data-list", columns: [{ id: "host", title: "Host Name" }], rows: [{ host: "node-1" }] });
+		assertEqual(textsOf(listBlock, "th"), ["Host Name"], "the data-list column");
+		assertEqual(textsOf(listBlock, "tbody td"), ["node-1"], "the data-list row");
+	},
+
+	"an ae3 data-form return enters the form block with its fields and labels"() {
+		let seenForm = null;
+		const formTools = { ...testTools, formNode: (formData) => { seenForm = formData; return el("form"); } };
+		const formBlock = drawBlock({ layout: "data-form", attributes: { title: "Reset NDMP Data" }, fields: [
+			{ name: "operation", title: "Reset", type: "select", icon: "zoom", options: [{ value: "all", title: "All NDMP Data", titleShort: "All" }] },
+			{ name: "license", title: "License", type: "string", value: "123" },
+			{ name: "note", title: "Note", type: "text", value: "A note" },
+			{ name: "back", title: "Back", type: "hidden", value: "home" }
+		], submit: { icon: "cross", title: "Reset NDMP Data" } }, formTools);
+		assertEqual([seenForm.kind, seenForm.title, textsOf(formBlock, "h2")], ["form", "Reset NDMP Data", ["Reset NDMP Data"]], "the form block and title");
+		assertEqual(seenForm.fields.map((fieldData) => [fieldData.name, fieldData.label, fieldData.kind, fieldData.hidden]), [
+			["operation", "Reset", "choice", undefined],
+			["license", "License", "string", undefined],
+			["note", "Note", "text", undefined],
+			["back", "Back", "string", true]
+		], "the field names, labels and kinds");
+		assertEqual([seenForm.fields[0].options[0].id, seenForm.fields[0].options[0].name, seenForm.fields[0].options[0].titleShort], ["all", "All NDMP Data", "All"], "the option id, name and short name");
+		assertEqual(seenForm.fields[0].options[0].icon, "zoom", "the field icon reaches its option");
+		assertEqual(seenForm.submit.title, "Reset NDMP Data", "the submit label");
+		assertEqual(seenForm.commands.map((command) => [command.name, command.label, command.icon]), [["Reset NDMP Data", "Reset NDMP Data", "cross"]], "the submit command");
+	},
+
+	"an ae3 select-view return draws its options as an MLT select block"() {
+		const selectBlock = drawBlock({ layout: "select-view", attributes: { title: "Choose one" }, options: [
+			{ title: "Upgrades", value: 1, icon: "info", layout: "data-form", fields: [{ name: "license", title: "License", type: "string" }] },
+			{ title: "Settings", value: 2, layout: "data-form", fields: [{ name: "mode", title: "Mode", type: "select", options: [{ value: "a", title: "A" }] }] }
+		] });
+		assertEqual([textsOf(selectBlock, ":scope > h2"), textsOf(selectBlock, "summary"), selectBlock.querySelectorAll("form").length, selectBlock.querySelector("summary").dataset.icon], [["Choose one"], ["Upgrades", "Settings"], 2, "info"], "the select title, option names, icons and nested blocks");
+	},
+
+	"an ae3 view return draws its wrapped fields as an MLT record"() {
+		const viewBlock = drawBlock({ layout: "view", fields: { field: [{ name: "state", title: "State" }, { name: "alias", title: "Alias" }] }, values: { state: "ready", alias: "abc" } });
+		assertEqual([textsOf(viewBlock, "dt"), textsOf(viewBlock, "dd")], [["State", "Alias"], ["ready", "abc"]], "the wrapped fields and values");
+		const inlineView = drawBlock({ layout: "view", fields: { field: [{ name: "alias", title: "Alias" }] }, alias: "abc" });
+		assertEqual(textsOf(inlineView, "dd"), ["abc"], "a view with values at the top");
+	},
+
+	"an ae3 form layout draws its wrapped fields and submit commands"() {
+		let seenForm = null;
+		const formTools = { ...testTools, formNode: (formData) => { seenForm = formData; return el("form"); } };
+		const formBlock = drawBlock({ layout: "form", attributes: { title: "Search" }, fields: {
+			field: [{ name: "keyword", title: "Keyword" }, { name: "ui", title: "User", type: "hidden", value: true }],
+			submit: [{ icon: "zoom", title: "Search..." }]
+		} }, formTools);
+		assertEqual([seenForm.kind, textsOf(formBlock, "h2")], ["form", ["Search"]], "the form block and title");
+		assertEqual(seenForm.fields.map((fieldData) => [fieldData.name, fieldData.label, fieldData.kind, fieldData.hidden]), [
+			["keyword", "Keyword", "string", undefined],
+			["ui", "User", "string", true]
+		], "the default field kind and hidden field");
+		assertEqual(seenForm.commands.map((command) => [command.name, command.label, command.icon]), [["Search...", "Search...", "zoom"]], "the submit command");
+	},
+
+	"an ae3 formatted link or icon is drawn by valueNode"() {
+		const linkBlock = valueNode({ layout: "formatted", variant: "link", href: "https://example.org/products", value: [
+			{ layout: "formatted", variant: "icon", icon: "images" },
+			" Product List"
+		] });
+		assertEqual([linkBlock.localName, linkBlock.getAttribute("href"), linkBlock.textContent, linkBlock.querySelector("value-icon")?.dataset.icon], ["a", "https://example.org/products", " Product List", "images"], "the link and its icon and text");
+		const iconBlock = valueNode({ layout: "formatted", variant: "icon", icon: "zoom_in" });
+		assertEqual([iconBlock.localName, iconBlock.dataset.icon], ["value-icon", "zoom_in"], "the icon value");
+		const booleanBlock = valueNode({ layout: "formatted", variant: "boolean", value: true });
+		assertEqual([booleanBlock.localName, booleanBlock.type, booleanBlock.checked], ["input", "checkbox", true], "the boolean value");
+		const sequenceBlock = valueNode({ layout: "formatted", variant: "sequence", elementName: "span", sequence: { span: ["Jump to ", { layout: "formatted", variant: "icon", icon: "images" }, " list"] } });
+		assertEqual([sequenceBlock.textContent, sequenceBlock.querySelector("value-icon")?.dataset.icon], ["Jump to  list", "images"], "the sequence and its nested icon");
+		const xmlBlock = valueNode("<device/>", { layout: "formatted", variant: "xml-source-code" });
+		assertEqual([xmlBlock.localName, xmlBlock.textContent], ["code", "<device/>"], "the xml source code value");
+	},
+
+	"an ae3 document-url field builds a link from its prefix and field"() {
+		const documentLink = valueNode({ "ui-state": "mode=readState" }, { variant: "document-url", prefix: "https://example.org/read?", field: "ui-state" });
+		assertEqual([documentLink.localName, documentLink.getAttribute("href"), documentLink.textContent], ["a", "https://example.org/read?mode=readState", "https://example.org/read?mode=readState"], "the document-url link");
+		const formattedLink = valueNode({ layout: "formatted", variant: "document-url", prefix: "https://example.org/read?", field: "ui-state", value: { "ui-state": "mode=readState" } });
+		assertEqual([formattedLink.localName, formattedLink.getAttribute("href")], ["a", "https://example.org/read?mode=readState"], "the formatted document-url link");
+	},
+
+	"an ae3 data-list dot column reads the whole row"() {
+		const listBlock = drawBlock({ layout: "data-list", columns: [{ id: ".", title: "Service Status Report", variant: "document-url", prefix: "https://example.org/read?", field: "ui-state" }], rows: [{ "ui-state": "mode=readState" }] });
+		assertEqual([textsOf(listBlock, "th"), listBlock.querySelector("a")?.getAttribute("href")], [["Service Status Report"], "https://example.org/read?mode=readState"], "the dot column and its document-url");
+	},
+
+	"an ae3 view field value draws its nested fields as a record"() {
+		const outerRecord = drawBlock({ kind: "record", fields: [
+			{ name: "info", title: "Info", variant: "view", fields: { field: [{ name: "state", title: "State" }] } }
+		], values: { info: { state: "ready" } } });
+		assertEqual([textsOf(outerRecord, ":scope > dl > dt"), textsOf(outerRecord, "dd dl > dt"), textsOf(outerRecord, "dd dl > dd")], [["Info"], ["State"], ["ready"]], "the nested view field");
+	},
+
+	"a formatted view value draws its fields as a record"() {
+		const formattedView = drawBlock({ kind: "value", value: { layout: "formatted", variant: "view", fields: { field: [{ name: "state", title: "State" }] }, value: { state: "ready" } } });
+		assertEqual([textsOf(formattedView, "dt"), textsOf(formattedView, "dd")], [["State"], ["ready"]], "the formatted view record");
+	},
+
+	"an ae3 layout prefix section is drawn before its main content"() {
+		const composedView = drawBlock({ layout: "data-view", attributes: { title: "Check" }, fields: [{ name: "state", title: "State" }], values: { state: "ready" }, prefix: { layout: "data-view", attributes: { title: "Query Parameters" }, fields: [{ name: "license", title: "License" }], values: {} } });
+		assertEqual([textsOf(composedView, "dt"), textsOf(composedView, "h2")], [["License", "State"], ["Query Parameters", "Check"]], "the prefix then the main view");
+	},
+
+	"formatted rows and list values with fields draw as tables"() {
+		const formattedRows = drawBlock({ kind: "value", value: { layout: "formatted", variant: "rows", fields: [{ name: "port", title: "Port" }], value: [{ port: 80 }] } });
+		assertEqual(textsOf(formattedRows, "th"), ["Port"], "the formatted rows table");
+		const formattedList = drawBlock({ kind: "value", value: { layout: "formatted", variant: "list", columns: [{ id: "name", title: "Name" }], value: [{ name: "lamp" }] } });
+		assertEqual(textsOf(formattedList, "th"), ["Name"], "the formatted list table");
+	},
+
+	"an ae3 list field with columns draws rows as an MLT table"() {
+		const servicesBlock = drawBlock({ kind: "record", fields: [
+			{ name: "services", title: "Services", variant: "list", columns: [{ id: "id", title: "Service" }, { id: "available", title: "Available?", variant: "boolean" }] }
+		], values: { services: [{ id: "x", available: true }] } });
+		assertEqual([textsOf(servicesBlock, "th"), textsOf(servicesBlock, "tbody td")], [["Service", "Available?"], ["x", ""]], "the list field table");
+	},
+
+	"an ae3 rows field with fields draws as an MLT table"() {
+		const portsBlock = drawBlock({ kind: "record", fields: [
+			{ name: "ports", title: "Ports", variant: "rows", fields: [{ name: "port", title: "Port" }, { name: "open", title: "Open", variant: "boolean" }] }
+		], values: { ports: [{ port: 80, open: true }] } });
+		assertEqual([textsOf(portsBlock, "th"), textsOf(portsBlock, "tbody td")], [["Port", "Open"], ["80", ""]], "the rows field table");
+	},
+
+	"a reader block keeps its content and omits its commands and help control"() {
+		const readerBlock = drawBlock({ kind: "text", title: "Lamp", text: "On", commands: [{ name: "Off" }], help: "Read the lamp." }, { ...testTools, isReader: true });
+		assertEqual([textsOf(readerBlock, "p"), readerBlock.querySelectorAll("button").length, readerBlock.querySelector("view-commands")], [["On"], 0, null], "the reader content and no controls");
+		const liveBlock = drawBlock({ kind: "text", title: "Lamp", text: "On", commands: [{ name: "Off" }], help: "Read the lamp." });
+		assertEqual(liveBlock.querySelectorAll("button").length, 2, "the live help and command controls");
+	},
+
+	"a reader form becomes a record of its field values without a form control"() {
+		const readerForm = drawBlock({ kind: "form", fields: [
+			{ name: "name", label: "Name", kind: "string", value: "Ada" },
+			{ name: "lit", label: "Lit", kind: "flag", value: true }
+		], commands: ["save"] }, { ...testTools, isReader: true, formNode: () => { throw new Error("reader draws no form control"); } });
+		assertEqual([textsOf(readerForm, "dt"), readerForm.querySelector("form"), readerForm.querySelector("view-commands")], [["Name", "Lit"], null, null], "the read-only field record");
+	},
+
+	"a reader omits a menu block entirely"() {
+		assertEqual(blockNode({ kind: "menu", title: "Commands", items: [{ name: "Off" }] }, "menu", { ...testTools, isReader: true }), null, "the menu is control only");
+	},
+
+	"a reader tabs block shows all page content without tab controls"() {
+		const readerTabs = drawBlock({ kind: "tabs", pages: [{ name: "One", block: { kind: "text", text: "1" } }, { name: "Two", block: { kind: "text", text: "2" } }] }, { ...testTools, isReader: true });
+		assertEqual([textsOf(readerTabs, "p"), readerTabs.querySelectorAll("button").length], [["1", "2"], 0], "all pages without tabs");
+	},
+
+	"a reader select block shows all option content without details controls"() {
+		const readerSelect = drawBlock({ kind: "select", options: [{ name: "One", block: { kind: "text", text: "1" } }, { name: "Two", block: { kind: "text", text: "2" } }] }, { ...testTools, isReader: true });
+		assertEqual([textsOf(readerSelect, "p"), readerSelect.querySelectorAll("details, summary, button").length], [["1", "2"], 0], "all options without details controls");
+	},
+
+	"a reader table omits its row menus and other itemsNode controls"() {
+		const tableData = { kind: "table", columns: ["A"], rows: [{ cells: ["x"], menu: [{ name: "Open" }] }] };
+		const liveTable = drawBlock(tableData), readerTable = drawBlock(tableData, { ...testTools, isReader: true });
+		assertEqual([liveTable.querySelectorAll("button").length > 0, readerTable.querySelectorAll("button").length], [true, 0], "only the live table has a row menu");
+	},
+
+	"a reader link keeps the link and omits its copy button"() {
+		const readerLink = drawBlock({ kind: "link", address: "https://example.org/", name: "Example", hasCopy: true }, { ...testTools, isReader: true });
+		assertEqual([textsOf(readerLink, "a"), readerLink.querySelector("button")], [["Example"], null], "the reader link without a copy control");
+	},
+
+	"one page tree draws live and as reader with a field, list, view, form and block"() {
+		const pageData = { kind: "columns", blocks: [
+			{ kind: "record", fields: [{ name: "name", label: "Name" }], values: { name: "Ada" } },
+			{ kind: "list", items: ["Lamp", { kind: "text", text: "Two lamps" }] },
+			{ layout: "data-view", attributes: { title: "View" }, fields: [{ name: "state", title: "State" }], values: { state: "ready" } },
+			{ kind: "form", fields: [{ name: "note", label: "Note", kind: "string", value: "hi" }], commands: ["save"] },
+			{ kind: "text", text: "a block" }
+		] };
+		const livePage = drawBlock(pageData), readerPage = drawBlock(pageData, { ...testTools, isReader: true });
+		assertEqual([textsOf(readerPage, "dt"), textsOf(readerPage, "dd")], [["Name", "State", "Note"], ["Ada", "ready", "hi"]], "the reader fields and values");
+		assertEqual([readerPage.querySelectorAll("button, form, view-commands").length, livePage.querySelectorAll("button, form, view-commands").length > 0], [0, true], "the reader keeps the content and omits controls");
+	},
+
+	"a columns block exposes its child array as containers and keeps them across updates"() {
+		const columnsBlock = drawBlock({ kind: "columns", blocks: [{ kind: "text", text: "one" }, { kind: "text", text: "two" }] });
+		columnsBlock.column(1).setContent(blockNode({ kind: "text", text: "changed" }, "changed", testTools));
+		assertEqual([textsOf(columnsBlock, "p"), columnsBlock.column(5)], [["one", "changed"], null], "the second column container");
+		columnsBlock.mltUpdate({ kind: "columns", blocks: [{ kind: "text", text: "new" }] });
+		columnsBlock.column(0).setContent(blockNode({ kind: "text", text: "updated" }, "updated", testTools));
+		assertEqual(textsOf(columnsBlock, "p"), ["updated"], "the containers follow a block update");
+	},
+
+	"a tabs block exposes its rendered pages as containers"() {
+		const tabsBlock = drawBlock({ kind: "tabs", pages: [{ name: "One", block: { kind: "text", text: "1" } }, { name: "Two", block: { kind: "text", text: "2" } }] });
+		tabsBlock.page(1).setContent(blockNode({ kind: "text", text: "two changed" }, "changed", testTools));
+		assertEqual(textsOf(tabsBlock, "tab-page p"), ["1", "two changed"], "the second tab page container");
+		tabsBlock.mltUpdate({ kind: "tabs", pages: [{ name: "New", block: { kind: "text", text: "new" } }] });
+		tabsBlock.page(0).setContent(blockNode({ kind: "text", text: "updated" }, "updated", testTools));
+		assertEqual(textsOf(tabsBlock, "tab-page p"), ["updated"], "the pages follow a block update");
+	},
+
+	"a select block exposes its option blocks as containers"() {
+		const selectBlock = drawBlock({ kind: "select", options: [{ name: "One", block: { kind: "text", text: "1" } }, { name: "Two", block: { kind: "text", text: "2" } }] });
+		selectBlock.option(1).setContent(blockNode({ kind: "text", text: "two changed" }, "changed", testTools));
+		assertEqual(textsOf(selectBlock, "details > view-block p"), ["1", "two changed"], "the second option container");
+		selectBlock.mltUpdate({ kind: "select", options: [{ name: "New", block: { kind: "text", text: "new" } }] });
+		selectBlock.option(0).setContent(blockNode({ kind: "text", text: "updated" }, "updated", testTools));
+		assertEqual(textsOf(selectBlock, "details > view-block p"), ["updated"], "the options follow a block update");
+	},
+
+	"a card block exposes its pages as containers"() {
+		const cardBlock = drawBlock({ kind: "card", item: { name: "Ada" }, pages: [{ name: "One", block: { kind: "text", text: "1" } }, { name: "Two", block: { kind: "text", text: "2" } }] });
+		cardBlock.page(1).setContent(blockNode({ kind: "text", text: "two changed" }, "changed", testTools));
+		assertEqual(textsOf(cardBlock, "tab-page p"), ["1", "two changed"], "the second card page container");
+		cardBlock.mltUpdate({ kind: "card", item: { name: "Ada" }, pages: [{ name: "New", block: { kind: "text", text: "new" } }] });
+		cardBlock.page(0).setContent(blockNode({ kind: "text", text: "updated" }, "updated", testTools));
+		assertEqual(textsOf(cardBlock, "tab-page p"), ["updated"], "the card pages follow a block update");
+	},
+
+	"a list block exposes its items as containers"() {
+		const listBlock = drawBlock({ kind: "list", items: [{ kind: "text", text: "one" }, { kind: "text", text: "two" }] });
+		listBlock.item(1).setContent(blockNode({ kind: "text", text: "two changed" }, "changed", testTools));
+		assertEqual(textsOf(listBlock, "li > view-block p"), ["one", "two changed"], "the second list item container");
+		listBlock.mltUpdate({ kind: "list", items: [{ kind: "text", text: "new" }] });
+		listBlock.item(0).setContent(blockNode({ kind: "text", text: "updated" }, "updated", testTools));
+		assertEqual(textsOf(listBlock, "li > view-block p"), ["updated"], "the items follow a block update");
+	},
+
+	"a record block exposes its field values as containers"() {
+		const recordBlock = drawBlock({ kind: "record", fields: [{ name: "name", label: "Name" }, { name: "note", label: "Note" }], values: { name: "Ada", note: "first" } });
+		recordBlock.field("note").setContent(blockNode({ kind: "text", text: "changed" }, "changed", testTools));
+		assertEqual([textsOf(recordBlock, "dd"), recordBlock.field("missing")], [["Ada", "changed"], null], "the note field container");
+		recordBlock.mltUpdate({ kind: "record", fields: [{ name: "name", label: "Name" }], values: { name: "Ada" } });
+		recordBlock.field("name").setContent(blockNode({ kind: "text", text: "updated" }, "updated", testTools));
+		assertEqual(textsOf(recordBlock, "dd"), ["updated"], "the field containers follow a block update");
+	},
+
+	"nested group fields are drawn by their own declarations"() {
+		const fieldList = [{ name: "site", label: "Site", kind: "group", fields: [
+			{ name: "name", label: "Name", kind: "string" },
+			{ name: "address", label: "Address", kind: "group", fields: [
+				{ name: "city", label: "City", kind: "string" },
+				{ name: "size", label: "Size", kind: "number" }
+			] }
+		] }], shownValues = { site: { name: "Hall", address: { city: "Riga", size: 1500 } } };
+		for (const drawnNode of [drawBlock({ kind: "record", fields: fieldList, values: shownValues }), drawBlock({ kind: "table", columns: fieldList, rows: [{ cells: shownValues }] })]) {
+			const groupNode = drawnNode.querySelector("view-block view-block[data-kind=record]");
+			assertEqual([textsOf(groupNode, "dt"), groupNode.textContent.includes("Riga"), groupNode.querySelectorAll("dl").length], [["Name", "Address", "City", "Size"], true, 2], "the group and its nested group");
+		}
+	},
+
 	"a field declared once is drawn in a record and in a table"() {
-		const fieldList = [{ name: "id", kind: "text", hidden: true }, { name: "size", label: "Size", kind: "bytes" }, { name: "lit", kind: "flag" }, { name: "place", label: "Place", kind: "choice", options: [{ id: "h", name: "Hall" }], value: "h" }];
+		const fieldList = [{ name: "id", kind: "string", hidden: true }, { name: "size", label: "Size", kind: "bytes" }, { name: "lit", kind: "flag" }, { name: "place", label: "Place", kind: "choice", options: [{ id: "h", name: "Hall" }], value: "h" }];
 		const recordNode = drawBlock({ kind: "record", fields: fieldList, values: { id: "7", size: 1500, lit: true } });
 		assertEqual([textsOf(recordNode, "dt"), textsOf(recordNode, "dd"), recordNode.querySelectorAll("dd input:checked").length], [["Size", "lit", "Place"], ["1.5 kB", "", "Hall"], 1], "the record");
 		const tableNode = drawBlock({ kind: "table", columns: fieldList, rows: [["7", 1500, true, "h"], { cells: { place: "h", size: 2000 } }] });
@@ -267,7 +581,7 @@ const testCases = {
 	},
 
 	"a declared field may hold a block, or rows of fields"() {
-		const drawnNode = drawBlock({ kind: "record", fields: [{ name: "act", kind: "text" }, { name: "lamps", kind: "rows", fields: [{ name: "name", label: "Lamp", kind: "text" }, { name: "use", label: "Use", kind: "period" }] }], values: { act: { kind: "menu", items: [{ name: "Off" }] }, lamps: [{ name: "Hall", use: 60 }] } });
+		const drawnNode = drawBlock({ kind: "record", fields: [{ name: "act", kind: "string" }, { name: "lamps", kind: "rows", fields: [{ name: "name", label: "Lamp", kind: "string" }, { name: "use", label: "Use", kind: "period" }] }], values: { act: { kind: "menu", items: [{ name: "Off" }] }, lamps: [{ name: "Hall", use: 60 }] } });
 		assertEqual([drawnNode.querySelector("[data-path]").dataset.path, textsOf(drawnNode, "th"), textsOf(drawnNode, "td")], ["4/0/0", ["Lamp", "Use"], ["Hall", "1 min"]], "inside");
 	},
 
@@ -450,9 +764,10 @@ const testCases = {
 
 	"a link stands on its own, with its icon, its hint and its copy"() {
 		const linkBlock = { kind: "link", address: "https://example.org/a", name: "Lamp <b>", icon: "lamp", hint: "The shop" };
-		const plainNode = drawBlock(linkBlock), copyBlock = drawBlock({ ...linkBlock, hasCopy: true });
+		const plainNode = drawBlock(linkBlock), copyBlock = drawBlock({ ...linkBlock, hasCopy: true }), noCopyNode = drawBlock({ ...linkBlock, hasCopy: false });
 		assertEqual([plainNode.querySelector("a").target, plainNode.querySelector("a").dataset.icon, textsOf(plainNode, "a"), textsOf(plainNode, "small")], ["_blank", "lamp", ["Lamp <b>"], ["The shop"]], "the link");
 		assertEqual([textsOf(copyBlock, "b"), textsOf(copyBlock, "value-copy > a"), copyBlock.querySelectorAll("button.button-copy").length], [["Lamp <b>"], ["https://example.org/a"], 1], "with the address to copy");
+		assertEqual([plainNode.querySelectorAll("button.button-copy").length, noCopyNode.querySelectorAll("button.button-copy").length], [1, 0], "a copy button by default, and hasCopy false hides it");
 		assertEqual([drawBlock({ kind: "link", address: "javascript:alert(1)", name: "Lamp" }).querySelectorAll("a").length, textsOf(drawBlock({ kind: "link", address: "https://example.org/a" }), "a")], [0, ["https://example.org/a"]], "no address of a page is none, and no name shows the address");
 	},
 
@@ -502,7 +817,7 @@ const testCases = {
 	},
 
 	"a view shows the hint, the icon and the mark of a field, and keeps the rest under All fields"() {
-		const viewNode = drawBlock({ kind: "record", fields: [{ name: "lamp", label: "Name of the lamp", shortLabel: "Lamp", icon: "lamp", hint: "As the shop calls it", isMarked: true }, { name: "size", kind: "bytes", isExtra: true }], values: { lamp: "Hall", size: 1500 } });
+		const viewNode = drawBlock({ kind: "record", fields: [{ name: "lamp", label: "Name of the lamp", titleShort: "Lamp", icon: "lamp", hint: "As the shop calls it", isMarked: true }, { name: "size", kind: "bytes", isExtra: true }], values: { lamp: "Hall", size: 1500 } });
 		const nameNode = viewNode.querySelector("dt");
 		assertEqual([nameNode.textContent, nameNode.title, nameNode.dataset.icon, nameNode.className], ["Lamp", "Name of the lamp", "lamp", "marked"], "the name");
 		assertEqual([textsOf(viewNode, ":scope > dl > dd > small"), textsOf(viewNode, "details:not([open]) > dl > *"), getComputedStyle(viewNode.querySelector("summary.all-fields"), "::after").content], [["As the shop calls it"], ["size", "1.5 kB"], '"All fields"'], "the hint and the rest");

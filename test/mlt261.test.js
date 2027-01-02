@@ -917,7 +917,7 @@ const testCases = {
 		const layoutLink = await addLayout(), testPlane = createPlane(), hostNode = testPlane.element.appendChild(el("context-body", { style: { display: "block", "inline-size": "220px" } })), settingMenu = new MenuStack(hostNode), askedSettings = [];
 		let mailText = "ada.miller@lamps-and-sons.example";
 		testPlane.addDialogs({ "ask-value": async (dialogPlane, { fields: [{ name: fieldName }], values: fieldValues, send: sendValues }) => { askedSettings.push([fieldName, fieldValues[fieldName]].join()); await sendValues({ [fieldName]: "ada@example.org" }); } });
-		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => commandName === "ask-setting" && testPlane.openDialog("ask-value", { fields: [{ name: pressedNode.dataset.arg, kind: "text" }], values: { [pressedNode.dataset.arg]: mailText }, send: async ({ mail: newText }) => { mailText = newText; settingMenu.draw(); } }));
+		testPlane.onCommand(({ detail: { command: commandName, target: pressedNode } }) => commandName === "ask-setting" && testPlane.openDialog("ask-value", { fields: [{ name: pressedNode.dataset.arg, kind: "string" }], values: { [pressedNode.dataset.arg]: mailText }, send: async ({ mail: newText }) => { mailText = newText; settingMenu.draw(); } }));
 		try {
 			settingMenu.show(() => [{ id: "account", blocks: [[{ id: "setting-mail", label: "E-mail address", value: mailText, command: "ask-setting", argument: "mail", isAsking: true }, { id: "setting-zone", label: "Time zone", value: "Europe/Riga", command: "ask-setting", argument: "zone", isAsking: true }]] }]);
 			const settingButtons = [...hostNode.querySelectorAll("button:has(> menu-value)")];
@@ -1522,6 +1522,7 @@ const testCases = {
 		// a service may send one value where a list is due
 		assertEqual(["several", "list", "tags"].map((fieldKind) => el("div", null, valueNode("h", { kind: fieldKind, options: lampOptions })).textContent.trim()).join(), "Hall,Hall,h", "one value in place of a list");
 		assertEqual(writtenValue(1200, { kind: "list" }), "1,200", "one number in place of a list");
+		assertEqual(["a|b", "a|b|", "a|b"].map((listedText, textIndex) => writtenValue(listedText, { kind: "list", separator: textIndex === 2 ? "" : "|" })).join("|"), ["a, b", "a, b", ""].join("|"), "a list split by its separator");
 		for (const fieldKind of [undefined, "number", "moment", "flag", "choice", "several", "link", "code", "bytes", "period", "list", "password"]) {
 			assertEqual(writtenValue(null, { kind: fieldKind }), "", `no value of ${fieldKind}`);
 		}
@@ -1538,6 +1539,13 @@ const testCases = {
 		const unitNode = valueNode(1500000, { kind: "number", unit: "kg" });
 		assertEqual(`${unitNode.textContent}\t${unitNode.title}`, "1.5M kg\t1,500,000 kg", "a compact number with a unit");
 		assertEqual(valueNode("many", { kind: "number" }), "many", "a number that is not a number");
+	},
+
+	"a geo value shows a country flag, and a geo row shows the code beside it"() {
+		const geoNode = valueNode("nz", { kind: "geo" });
+		assertEqual(`${geoNode.textContent}\t${geoNode.title}`, "🇳🇿\tnz", "the flag and its code");
+		assertEqual(valueNode("nz", { kind: "geo-row" }).textContent, "nz 🇳🇿", "the row");
+		assertEqual(String(valueNode("**", { kind: "geo" }).textContent ?? valueNode("**", { kind: "geo" })), "??", "no country");
 	},
 
 	async "reset and retry stand side by side, each with a picture of its own"() {

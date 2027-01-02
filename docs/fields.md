@@ -6,10 +6,10 @@ Audience: developers who build an application with MLT.
 
 ```js
 fields: [
-	{ name: "place", kind: "text", label: "Place", required: true, max: 40 },
-	{ name: "way", kind: "choice", label: "Way", value: "mail", options: [{ id: "mail", name: "By mail" }, { id: "post", name: "By post", fields: [{ name: "street", kind: "text", label: "Street", required: true }] }] },
+	{ name: "place", kind: "string", label: "Place", required: true, max: 40 },
+	{ name: "way", kind: "choice", label: "Way", value: "mail", options: [{ id: "mail", name: "By mail" }, { id: "post", name: "By post", fields: [{ name: "street", kind: "string", label: "Street", required: true }] }] },
 	{ name: "since", kind: "day", label: "Since" },
-	{ name: "note", kind: "long", label: "Note", when: { field: "way", is: ["mail"] } }
+	{ name: "note", kind: "text", label: "Note", when: { field: "way", is: ["mail"] } }
 ]
 ```
 
@@ -19,7 +19,9 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 
 | Kind | Value |
 |---|---|
-| `text`, `long`, `password` | A text |
+| `string` | A line of text |
+| `text` | A text block, typed in a text area |
+| `password` | A text without its letters shown |
 | `number` | A number or `null` |
 | `percent` | As `number`, with the sign after it: 12.5 is 12.5% |
 | `money` | `{ amount, currency }`, or `null` with no amount. It takes no part less than the least coin of the currency |
@@ -40,15 +42,15 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `person`, `team` | As `record`: the `id` as a text, or `null` |
 | `icon` | The name of an icon, or `null`. It is picked among radios over the `options` |
 | `image` | `{ address, text }`, an address alone, or `null`. Nobody types it: it is shown as [values.md](values.md) says |
-| `code` | With `isTyped`, a text or `null`. `max` and `pattern` hold as for a `text`. Without it, see `link` |
+| `code` | With `isTyped`, a text or `null`. `max` and `pattern` hold as for a `string`. Without it, see `link` |
 | `moment` | Date and time in UTC, or `null`. The person sees local time. It may start as seconds since 1970, a number or `{ time }` |
 | `colour` | A colour as `#rrggbb`, or `null`. The person picks it or types its code |
 | `file` | A `File` or `null` |
 | `rows` | A list of records |
 | `group` | A record by the names of its fields |
 | `copy` | None. It shows a text, or the link of an address, with the button that copies it: see "A link, and a text to copy" in [controls.md](controls.md) |
-| `link` | With `isTyped`, a whole address of `https`, `http`, `mailto` or `tel` as a text, or `null`. `max` and `pattern` hold as for a `text`. An address of `http` is taken, and only one of the page's own origin gets a link |
-| `link`, `code` and `period` with no `isTyped`, `bytes`, `elapsed`, `list` | As it came. It is shown as [values.md](values.md) says, and nobody types it |
+| `link` | With `isTyped`, a whole address of `https`, `http`, `mailto` or `tel` as a text, or `null`. `max` and `pattern` hold as for a `string`. An address of `http` is taken, and only one of the page's own origin gets a link |
+| `link`, `code` and `period` with no `isTyped`, `bytes`, `elapsed`, `list`, `geo`, `geo-row` | As it came. It is shown as [values.md](values.md) says, and nobody types it |
 | `block` | None, and no control: see "A block among the fields" |
 
 ## The declaration of a field
@@ -68,14 +70,14 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `unit` | Of `number`: a text after the input, in an element `form-unit`, and after the number in a view |
 | `isOpen` | Of `flag`: it is a choice of Yes and No with no answer at the start. Of `span`: one end may stay empty |
 | `hasEnd` | Of `flag`: the moment it ends may be given, and is never over already |
-| `format` | Of `text`: it stands in groups while it is typed, see "A text in groups" |
-| `hasGo` | Of `text`, `mail` and `password`: a button inside the field, there once something is typed, runs the first command of the form |
+| `format` | Of `string`: it stands in groups while it is typed, see "A text in groups" |
+| `hasGo` | Of `string`, `mail` and `password`: a button inside the field, there once something is typed, runs the first command of the form |
 | `length`, `isSending` | Of `passcode`: how many figures, 6 where nothing is said, and whether the form sends itself once they are all there |
 | `of` | Of `span`: the kind of its ends, `day` where nothing is said, `moment`, `month` or `clock` |
 | `units` | Of a typed `period`: any of `day`, `hour`, `minute` and `second`. Hours and minutes where nothing is said |
 | `currencies` | Of `money`: the codes offered, such as `["NZD", "EUR"]`. A value in another currency has to be chosen anew |
 | `pattern` | An expression the whole text must match |
-| `autocomplete` | Of `text`, `password` and `mail`: what the browser may fill in, such as `one-time-code`. With none it fills in nothing |
+| `autocomplete` | Of `string`, `password` and `mail`: what the browser may fill in, such as `one-time-code`. With none it fills in nothing |
 | `isTyped` | Of `period`: it is typed. Of `code`: it is typed in a field of fixed width, which scrolls inside itself. The key Tab leaves it as any other. Of `link`: the address is typed, and a link beside it opens it |
 | `language` | Of `code`: the `data-language` of the field and of the written `code`, for the application's own stylesheet or drawing |
 | `options` | Of `choice`, `several` and `icon`: texts, or records with `id` and `name`, see the next table. A name may be an element, see "A name that is an element" |
@@ -92,15 +94,17 @@ A form takes them, see [forms.md](forms.md). A view, a table and a single value 
 | `hint` | Shown under the name. In a `menu` it is the `title` |
 | `refusal` | Why it cannot be chosen now. The option is disabled, and the text stands in place of the hint. In a `menu` it follows the name in brackets. A value that is chosen already stays chosen |
 | `icon` | A picture before the name, by its name as in [commands.md](commands.md), "The set of buttons". Not in a `menu`, and not in a table. In a field of the kind `icon`, an option with none has its `id` as the icon |
-| `shortName` | What `tabs` show, with the name as `title` |
+| `titleShort` | What `tabs` show, with the name as `title` |
 | `fields` | Of `choice` alone: see "Fields inside fields" |
 | `cells` | With `columns`: the values of its row, a list in the order of the columns or a record by their names |
+
+For an option, the value is `id`, else `value`; the shown name is `title`, else `titleShort`, else `name`, else the value. A title may be an element like a name. An option with no icon uses the icon of its field. On a plane narrower than 30em, or in `column`, `cell` or `compact` zoom, an option shows `titleShort` in place of its full label when there is one.
 
 ## A text in groups
 
 ```js
-{ name: "licence", kind: "text", label: "Licence", max: 16, format: { groups: [4], separator: "-", isUpper: true } }
-{ name: "card", kind: "text", label: "Address of the card", max: 12, format: { groups: [2], separator: ":", characters: "0-9A-F", isUpper: true } }
+{ name: "licence", kind: "string", label: "Licence", max: 16, format: { groups: [4], separator: "-", isUpper: true } }
+{ name: "card", kind: "string", label: "Address of the card", max: 12, format: { groups: [2], separator: ":", characters: "0-9A-F", isUpper: true } }
 ```
 
 - `groups` are the sizes in their order, and the last one goes on to the end. `separator` is a space where nothing is said.
@@ -115,7 +119,7 @@ A `group` and each row of `rows` hold fields of their own, to any depth, and `re
 
 `shows: "search"` of a `choice` or `several`, and so of `record`, `person` and `team`, is a text input with a list under it, in a `form-search`. With no `shows` and no `columns`, a field of more than 20 options is one too.
 
-- Typed words, split at blanks, must all stand in the `name`, `shortName`, `hint` or `id` of an option, in any order. Case and accents do not count. Where nothing fits, a `search-none` says so.
+- Typed words, split at blanks, must all stand in the `name`, `titleShort`, `hint` or `id` of an option, in any order. Case and accents do not count. Where nothing fits, a `search-none` says so.
 - A press on the input, typing, or an arrow key opens the list. The focus alone does not. The list of a `choice` opens where the chosen option is in sight. Leaving the field closes it and puts the text back.
 - A `choice` shows the name of the chosen option in the input. `several` shows each chosen one as a button before the input, in the order they were taken, and a press takes it out.
 - The value of `several` is in the order of the options. Text that is typed and not taken is no value.
@@ -146,7 +150,7 @@ The `name` of an option may be an element, or a list of elements and texts. So i
 - Each drawing gets a copy, so the same options may be drawn many times. A listener on the element is not copied.
 - A menu, the input of a search and the accessible name of a row take text alone. They get the words as the page shows them, with what `::before` and `::after` write. They get them anew after each stylesheet that a `<link>` loads. A search finds an option by those words.
 - While there are no words yet, the `id` stands there.
-- Give such an option a `shortName` only where the short text tells enough: it has no full name on hover. The same holds for an `icon`, whose name on hover is the `id`.
+- Give such an option a `titleShort` only where the short text tells enough: it has no full name on hover. The same holds for an `icon`, whose name on hover is the `id`.
 - A table orders by the text inside the element, and with none by the `id`.
 
 ## Options found at the service

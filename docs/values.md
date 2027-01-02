@@ -24,13 +24,13 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 | `span` | `{ from, to }` | Both ends by the kind `of`, with a dash between. An end that is not there is left out |
 | `money` | `{ amount, currency }` | The amount with its currency, as the language of the page writes it |
 | `percent` | A number, 12.5 for 12.5% | With its sign, as the language of the page writes it |
-| `text` with a `format` | A text | In its groups, see "A text in groups" in [fields.md](fields.md) |
+| `string` with a `format` | A text | In its groups, see "A text in groups" in [fields.md](fields.md) |
 | `moment` | `{ time }` or a number, in seconds since 1970, or a text in UTC | Date and time where the person is |
 | `flag` | `true` or `false` | A box, checked or not, that cannot be changed. With `isOpen`, `null` is the words "Not answered" |
 | `mail`, `phone` | A text | A link that writes to it or calls it. A `phone` with `isGrouped` stands in the groups of its country |
 | `map` | A record of texts | The names with their values |
 | `choice`, `record` | The `id` of an option | Its name, or the `id` where no option has it |
-| `several`, `list` | A list. One value alone is a list of one | The names or values, with commas |
+| `several`, `list` | A list. One value alone is a list of one. A text with `separator` is split by it | The names or values, with commas |
 | `tags` | A list of short texts, or one | Each as a mark of its own, in a `value-tags` |
 | `link` | An address, or `{ address, name, icon }` | A link, for `https`, `mailto`, `tel`, and `http` at the page's own origin |
 | `code` | A text | Code, with the `language` of the field as `data-language` |
@@ -38,6 +38,8 @@ valueNode("2026-05-04T09:30:00.000Z", { kind: "elapsed" });
 | `icon` | The name of an icon | A `value-icon` with `data-icon`, and the name as its `title` and its accessible name. An option of the field gives its own `icon` and `name` |
 | `image` | `{ address, text }`, or an address | An `img` with the `text` as `alt`, loaded late, with no referrer, never wider than its place. It stands in a button that [opens it large](controls.md#a-picture-that-opens-large). Only an `https:`, a `blob:` or a `data:image/` address that is not SVG is loaded. Any other is written as the `text`, or else as the address, and nothing is loaded |
 | `bytes` | A number of bytes | In the unit that fits, a thousand to each step |
+| `geo` | A country code of two letters | Its flag, with the code as its title. `??` where there is none |
+| `geo-row` | A country code of two letters | The code, then its flag |
 | `period` | A number of seconds | In the greatest unit that fits and the one after it |
 | `elapsed` | A moment, as of `moment` | How long ago it was, or "in" how long it comes, as a `period` that counts on by itself. The moment stands in its hint |
 | `state` | The name of a state | The mark of an item's state, with its words from the stylesheet of the language. That of a check has a picture too, see "An item" in [controls.md](controls.md) |

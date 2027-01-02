@@ -64,7 +64,7 @@ plane.onCommand(async ({ detail: { command, target } }) => {
 	if (command === "pick") {
 		plane.say(`Lamp ${target.dataset.arg}`);
 	} else if (command === "add") {
-		const answer = await plane.openDialog("ask-value", { title: "A new lamp", fields: [{ name: "place", kind: "text", label: "Place", required: true }] });
+		const answer = await plane.openDialog("ask-value", { title: "A new lamp", fields: [{ name: "place", kind: "string", label: "Place", required: true }] });
 		if (answer) {
 			lampList = [...lampList, { id: lampList.length + 1, name: answer.values.place }];
 			drawLamps();

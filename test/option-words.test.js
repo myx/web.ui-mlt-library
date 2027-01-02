@@ -1,6 +1,6 @@
 // Runs in option-words.html. A test passes when its function returns, and fails when it throws.
 
-import { RecordTable, StyleChannel, el, optionName, valueNode } from "../src/mlt261/index.js";
+import { RecordTable, StyleChannel, el, optionId, optionName, valueNode } from "../src/mlt261/index.js";
 
 const { Form } = await import(`${new URLSearchParams(location.search).get("library") || "../src/mlt261-forms"}/index.js`), { blockNode } = await import("../src/mlt261-blocks/index.js");
 
@@ -109,6 +109,7 @@ const testCases = {
 		assertEqual([shownNodes.map(wordAt), shownNodes[1].textContent, valueNode("cost", { kind: "choice", options: fieldOptions })], [Array(3).fill('"Runs"'), ", Cost", "Cost"], "a view");
 		assertEqual(wordAt(testStage.appendChild(valueNode({ id: "a", name: el("span", { "data-t": "runs" }) }, { kind: "person" })).parentNode.lastElementChild), '"Runs"', "a person with a name of its own");
 		assertEqual([optionName(fieldOptions[0]), optionName(fieldOptions[1]), optionName({ id: 1, name: "" })], ["runs", " (1000)", ""], "the text of a name, else the ID");
+		assertEqual([optionId({ value: 0, title: "None" }), optionName({ value: 0, title: "None" }), optionName({ id: "a", name: "A", value: "b", title: "B" }), optionName({ value: "v", titleShort: "Short" }), optionName({ name: "A", title: "A title", titleShort: "AS" }), optionName({ name: "A", titleShort: "AS" })], ["0", "None", "B", "Short", "A title", "AS"], "title then titleShort, then name");
 		const hostNode = testStage.appendChild(el("div"));
 		new RecordTable(hostNode, { label: "Lamps", command: "lamps-view", columns: [{ name: "what", label: "What", kind: "choice", options: fieldOptions, canFilter: true }] }).show([]);
 		assertEqual(menuLabels(hostNode.querySelector("record-filter")), ["What", "Runs", "Tokens (1000)", "Cost"], "the filter");

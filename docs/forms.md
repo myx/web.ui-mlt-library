@@ -16,7 +16,7 @@ const form = new Form({
 	title: "Start a session",
 	fields: [
 		{ name: "member", kind: "record", collection: "people", label: "Member", required: true },
-		{ name: "goal", kind: "long", label: "Goal", required: true, max: 2000 }
+		{ name: "goal", kind: "text", label: "Goal", required: true, max: 2000 }
 	],
 	commands: [{ name: "launch", label: "Start" }]
 }, {
@@ -86,7 +86,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 A form is known by its ID. `addForms` adds one, and `new Form({ id })` or a dialog with that `formId` draws it:
 
 ```js
-addForms({ lamp: { icon: "lamp", fields: [{ name: "place", kind: "text", required: true }], commands: ["add"] } });
+addForms({ lamp: { icon: "lamp", fields: [{ name: "place", kind: "string", required: true }], commands: ["add"] } });
 const form = new Form({ id: "lamp" }, { send: (commandName, formValues) => service.ask("add-lamp", formValues) });
 plane.openDialog("ask-value", { formId: "lamp", send: (formValues) => service.ask("add-lamp", formValues) });
 ```

@@ -73,21 +73,21 @@ const nextTurn = () => new Promise((resolve) => setTimeout(resolve));
 /** A group in a group, beside a list of rows. */
 const NESTED_FIELDS = [
 	{ name: "site", kind: "group", label: "Site", fields: [
-		{ name: "title", kind: "text", label: "Title" },
+		{ name: "title", kind: "string", label: "Title" },
 		{ name: "address", kind: "group", label: "Address", fields: [
-			{ name: "city", kind: "text", label: "City", required: true },
-			{ name: "zip", kind: "text", label: "Zip", value: "000" }
+			{ name: "city", kind: "string", label: "City", required: true },
+			{ name: "zip", kind: "string", label: "Zip", value: "000" }
 		] }
 	] },
 	{ name: "ports", kind: "rows", label: "Ports", fields: [{ name: "port", kind: "number", label: "Port" }] },
-	{ name: "note", kind: "text", label: "Note" }
+	{ name: "note", kind: "string", label: "Note" }
 ];
 const NESTED_VALUES = { site: { title: "t", address: { city: "c" } }, ports: [{ port: 1 }, { port: 2 }] };
 
 const HINTED_OPTIONS = [{ id: "a", name: "Ay", hint: "first" }, { id: "b", name: "Bee", hint: "second" }];
 const REFUSED_OPTIONS = [{ id: "a", name: "Ay", hint: "first" }, { id: "b", name: "Bee", hint: "second", refusal: "Full" }];
 
-const TWO_FIELDS = [{ name: "first", kind: "text", label: "First", required: true }, { name: "second", kind: "text", label: "Second" }];
+const TWO_FIELDS = [{ name: "first", kind: "string", label: "First", required: true }, { name: "second", kind: "string", label: "Second" }];
 
 /** The rules every form keeps, with a template of its own and without. */
 const sharedCases = {
@@ -235,7 +235,7 @@ const testCases = {
 	async "a dialog gives the command and the values, and nothing where it was closed"() {
 		const { plane, box, press } = createDialogs();
 		const sentValues = [];
-		const givenAnswer = plane.openDialog("ask-value", { title: "Name", text: "How is it called?", fields: [{ name: "first", kind: "text", required: true }], values: { first: "hall" }, commands: ["add"], send: async (formValues, commandName) => { sentValues.push([commandName, formValues]); return "kept"; } });
+		const givenAnswer = plane.openDialog("ask-value", { title: "Name of the lamp", titleShort: "Name", text: "How is it called?", fields: [{ name: "first", kind: "string", required: true }], values: { first: "hall" }, commands: ["add"], send: async (formValues, commandName) => { sentValues.push([commandName, formValues]); return "kept"; } });
 		assertEqual([box().querySelector("header-body").textContent, box().querySelector("view-text").textContent, document.activeElement.localName], ["Name", "How is it called?", "input"], "its words, and the focus in the first field");
 		press("button[type=submit]");
 		assertEqual([await givenAnswer, sentValues], [{ command: "add", values: { first: "hall" }, result: "kept" }, [["add", { first: "hall" }]]], "sent");
@@ -272,7 +272,7 @@ const testCases = {
 	},
 	async "a typed text is not lost by Escape or a press beside the box, and Cancel still closes"() {
 		const { plane, box, press } = createDialogs();
-		const boxAnswer = plane.openDialog("ask-value", { fields: [{ name: "first", kind: "text" }] });
+		const boxAnswer = plane.openDialog("ask-value", { fields: [{ name: "first", kind: "string" }] });
 		assertEqual(plane.view.isTouched, false, "nothing typed");
 		const inputNode = box().querySelector("input");
 		inputNode.value = "x";
@@ -291,7 +291,7 @@ const testCases = {
 		const areCommandsShown = () => getComputedStyle(box().querySelector("form-commands")).display !== "none";
 		let finishSend;
 		const openTyped = () => {
-			const boxAnswer = plane.openDialog("ask-value", { fields: [{ name: "first", kind: "text" }, { name: "second", kind: "text" }], send: () => new Promise((resolveSend) => { finishSend = resolveSend; }) });
+			const boxAnswer = plane.openDialog("ask-value", { fields: [{ name: "first", kind: "string" }, { name: "second", kind: "string" }], send: () => new Promise((resolveSend) => { finishSend = resolveSend; }) });
 			const secondInput = box().querySelectorAll("input")[1];
 			secondInput.focus();
 			secondInput.value = "x";
@@ -370,7 +370,7 @@ const testCases = {
 	},
 	async "the fields of a sign-in tell the browser what they hold"() {
 		const { plane, box } = createDialogs();
-		plane.openDialog("sign-in-password", { fields: [{ name: "note", kind: "text" }] });
+		plane.openDialog("sign-in-password", { fields: [{ name: "note", kind: "string" }] });
 		assertEqual([...box().querySelectorAll("form-row input")].map((inputNode) => [inputNode.type, inputNode.autocomplete]), [["email", "username"], ["password", "current-password"], ["text", "off"]], "password, and a field added by the data");
 		plane.openDialog("sign-in-code");
 		assertEqual(box().querySelector("input").autocomplete, "one-time-code", "code");
@@ -408,15 +408,15 @@ const testCases = {
 
 	"every kind starts with its value and gives it back"() {
 		const options = [{ id: 1, name: "One" }, "two"];
-		const startValues = { text: "a", long: "b\nc", password: "p ", number: 0, flag: true, choice: "1", several: ["1", "two"], moment: "2026-05-04T09:30:00.000Z", record: "r2", colour: "#1177cc", rows: [{ port: 80 }, { port: 443 }] };
+		const startValues = { string: "a", text: "b\nc", password: "p ", number: 0, flag: true, choice: "1", several: ["1", "two"], moment: "2026-05-04T09:30:00.000Z", record: "r2", colour: "#1177cc", rows: [{ port: 80 }, { port: 443 }] };
 		const fieldList = Object.keys(startValues).map((kind) => ({ name: kind, kind, label: kind, options, collection: "rigs", fields: [{ name: "port", kind: "number" }] }));
 		const toolOptions = { records: (collectionName) => (collectionName === "rigs" ? [{ id: "r1", name: "R1" }, { id: "r2", name: "R2" }] : []) };
 		assertEqual(createForm([...fieldList, { name: "file", kind: "file" }], { ...toolOptions, values: startValues }).form.values(), { ...startValues, file: null }, "given values");
-		assertEqual(createForm(fieldList, toolOptions).form.values(), { text: "", long: "", password: "", number: null, flag: false, choice: null, several: [], moment: null, record: null, colour: null, rows: [] }, "no values");
+		assertEqual(createForm(fieldList, toolOptions).form.values(), { string: "", text: "", password: "", number: null, flag: false, choice: null, several: [], moment: null, record: null, colour: null, rows: [] }, "no values");
 	},
 
 	"a value of an earlier run goes before the default, and data is text"() {
-		const { form } = createForm([{ name: "one", kind: "text", label: "<b>One</b>", hint: "<i>hint</i>", value: "default" }, { name: "two", kind: "text", value: "default" }], { values: { one: "earlier" } });
+		const { form } = createForm([{ name: "one", kind: "string", label: "<b>One</b>", hint: "<i>hint</i>", value: "default" }, { name: "two", kind: "string", value: "default" }], { values: { one: "earlier" } });
 		assertEqual(form.values(), { one: "earlier", two: "default" }, "values");
 		assertEqual([form.node.querySelector("b, i"), form.node.querySelector("form-hint").textContent, form.node.querySelectorAll("label")[1].className], [null, "<i>hint</i>", "label-two"], "texts");
 	},
@@ -424,10 +424,10 @@ const testCases = {
 	async "limits, patterns and needed fields each have their word"() {
 		const { form } = createForm([
 			{ name: "low", kind: "number", label: "Low", min: 5 }, { name: "high", kind: "number", label: "High", max: 5 },
-			{ name: "long", kind: "text", label: "Long", max: 3 }, { name: "wrong", kind: "text", label: "Wrong", pattern: "[a-z]+" },
+			{ name: "long", kind: "string", label: "Long", max: 3 }, { name: "wrong", kind: "string", label: "Wrong", pattern: "[a-z]+" },
 			{ name: "agree", kind: "flag", label: "Agree", required: true }, { name: "pick", kind: "several", label: "Pick", options: ["x"], required: true },
-			{ name: "blank", kind: "text", label: "Blank", required: true }, { name: "zero", kind: "number", label: "Zero", required: true },
-			{ name: "free", kind: "text", label: "Free", pattern: "[a-z]+", max: 3 }
+			{ name: "blank", kind: "string", label: "Blank", required: true }, { name: "zero", kind: "number", label: "Zero", required: true },
+			{ name: "free", kind: "string", label: "Free", pattern: "[a-z]+", max: 3 }
 		], { values: { low: 4, high: 6, long: "abcd", wrong: "abc1", blank: "  ", zero: 0 } });
 		await form.submit("confirm");
 		assertEqual(["Low", "High", "Long", "Wrong", "Agree", "Pick", "Blank", "Zero", "Free"].map((labelText) => faultOf(form, labelText)), ["low", "high", "long", "wrong", "required", "required", "required", "", ""], "words");
@@ -455,7 +455,7 @@ const testCases = {
 
 	async "read only is shown and sent as it was, hidden is only sent"() {
 		const { form, sent } = createForm([
-			{ name: "version", kind: "number", hidden: true, value: 7 }, { name: "terms", kind: "long", label: "Terms", readOnly: true, value: "The text", required: true },
+			{ name: "version", kind: "number", hidden: true, value: 7 }, { name: "terms", kind: "text", label: "Terms", readOnly: true, value: "The text", required: true },
 			{ name: "rig", kind: "choice", label: "Rig", options: ["a"], value: "gone", readOnly: true, required: true }
 		]);
 		assertEqual([rowOf(form, "Terms").querySelector("textarea").readOnly, rowOf(form, "Rig").querySelector("select").disabled, form.node.querySelectorAll("form-row").length], [true, true, 2], "on screen");
@@ -486,7 +486,7 @@ const testCases = {
 	},
 
 	"a template places what it names, and nothing is lost"() {
-		const { form } = createForm([...TWO_FIELDS, { name: "newer", kind: "text", label: "Newer" }], {}, { id: "placed", title: "Title" });
+		const { form } = createForm([...TWO_FIELDS, { name: "newer", kind: "string", label: "Newer" }], {}, { id: "placed", title: "Title" });
 		const layoutNode = form.node.querySelector("form-layout.two-columns");
 		assertEqual([...layoutNode.children].map((partNode) => partNode.querySelector("label")?.textContent ?? partNode.localName), ["Second", "form-commands", "First"], "in the template");
 		assertEqual([...form.node.children].map((partNode) => partNode.querySelector(":scope > label")?.textContent ?? partNode.localName), ["form-layout", "Newer", "form-message"], "after it");
@@ -497,7 +497,7 @@ const testCases = {
 			const inputNode = el("input", { type: "text", "data-mark": markText });
 			return { node: inputNode, read: () => `${markText}:${inputNode.value}`, write(newValue) { inputNode.value = newValue ?? ""; } };
 		};
-		const { form } = createForm([{ name: "host", kind: "text", value: "h" }, { name: "other", kind: "text", value: "o" }, { name: "plain", kind: "long", value: "p" }], { controls: { byName: { host: createMarked("name") }, byKind: { text: createMarked("kind") } } });
+		const { form } = createForm([{ name: "host", kind: "string", value: "h" }, { name: "other", kind: "string", value: "o" }, { name: "plain", kind: "text", value: "p" }], { controls: { byName: { host: createMarked("name") }, byKind: { string: createMarked("kind") } } });
 		assertEqual(form.values(), { host: "name:h", other: "kind:o", plain: "p" }, "values");
 	},
 
@@ -517,19 +517,19 @@ const testCases = {
 	async "a form is known by its ID, with its fields and its commands, and what is given goes before"() {
 		const formOptions = { send: async () => {} }, partsOf = (formData) => { const { node } = new Form(formData, formOptions); return [[...node.querySelectorAll("form-row label")].map((labelNode) => labelNode.className), [...node.querySelectorAll("form-commands > button")].map((buttonNode) => buttonNode.value)]; };
 		assertThrows(() => new Form({ id: "test-lamp" }, formOptions), /no form 'test-lamp'/u, "before it is added");
-		addForms({ "test-lamp": { icon: "lamp", fields: [{ name: "place", kind: "text" }], commands: ["add"] } });
+		addForms({ "test-lamp": { icon: "lamp", fields: [{ name: "place", kind: "string" }], commands: ["add"] } });
 		assertEqual(partsOf({ id: "test-lamp" }), [["label-place"], ["add"]], "by the ID alone");
-		assertEqual(partsOf({ id: "test-lamp", fields: [{ name: "colour", kind: "text" }] }), [["label-colour"], ["add"]], "other fields are given");
+		assertEqual(partsOf({ id: "test-lamp", fields: [{ name: "colour", kind: "string" }] }), [["label-colour"], ["add"]], "other fields are given");
 		const { plane, box } = createDialogs();
-		plane.openDialog("ask-value", { formId: "test-lamp", fields: [{ name: "note", kind: "text" }] });
+		plane.openDialog("ask-value", { formId: "test-lamp", fields: [{ name: "note", kind: "string" }] });
 		assertEqual([box().querySelector("header-body > b").className, box().dataset.tone, [...box().querySelectorAll("form-row label")].map((labelNode) => labelNode.className), box().querySelector("button[type=submit]").value], ["dialog-test-lamp", "lamp", ["label-place", "label-note"], "add"], "in a box, with one field more");
 		plane.closeModal();
-		addForms({ "test-lamp": { fields: [{ name: "room", kind: "text" }], commands: ["save"] } });
+		addForms({ "test-lamp": { fields: [{ name: "room", kind: "string" }], commands: ["save"] } });
 		assertEqual(partsOf({ id: "test-lamp" }), [["label-room"], ["save"]], "a later layer takes its place");
 	},
 
 	async "commands: the pressed one is sent, a broken connection keeps the form"() {
-		const created = createForm([{ name: "text", kind: "text", label: "Text" }], {}, { commands: [{ name: "save", label: "Save" }, { name: "stop", isDanger: true }] });
+		const created = createForm([{ name: "text", kind: "string", label: "Text" }], {}, { commands: [{ name: "save", label: "Save" }, { name: "stop", isDanger: true }] });
 		const [saveNode, stopNode] = created.form.node.querySelectorAll("form-commands > button");
 		assertEqual([saveNode.textContent, saveNode.className, stopNode.textContent, stopNode.className], ["Save", "", "", "button-stop danger"], "buttons");
 		enterValue(created.form, "Text", "typed");
@@ -654,7 +654,7 @@ const testCases = {
 
 	async "read only holds for all inside a group"() {
 		const frozenRecord = { line: "x", pick: "a", deep: { flag: true } };
-		const { form, sent } = createForm([{ name: "frozen", kind: "group", label: "Frozen", readOnly: true, value: frozenRecord, fields: [{ name: "line", kind: "text", required: true }, { name: "pick", kind: "choice", options: HINTED_OPTIONS }, { name: "deep", kind: "group", fields: [{ name: "flag", kind: "flag" }] }] }]);
+		const { form, sent } = createForm([{ name: "frozen", kind: "group", label: "Frozen", readOnly: true, value: frozenRecord, fields: [{ name: "line", kind: "string", required: true }, { name: "pick", kind: "choice", options: HINTED_OPTIONS }, { name: "deep", kind: "group", fields: [{ name: "flag", kind: "flag" }] }] }]);
 		assertEqual([...form.node.querySelectorAll("input")].map((inputNode) => inputNode.readOnly || inputNode.disabled), [true, true, true, true, true], "nothing can be changed");
 		await form.submit("confirm");
 		assertEqual(sent, [["confirm", { frozen: frozenRecord }]], "sent");
@@ -678,11 +678,11 @@ const testCases = {
 		const fieldList = [{ name: "how", kind: "choice", label: "How", value: "now", options: [
 			{ id: "now", name: "Now" },
 			{ id: "later", name: "Later", fields: [
-				{ name: "at", kind: "text", label: "At", required: true },
+				{ name: "at", kind: "string", label: "At", required: true },
 				{ name: "again", kind: "choice", label: "Again", options: [{ id: "no", name: "No" }, { id: "yes", name: "Yes", fields: [{ name: "days", kind: "number", label: "Days", required: true }] }] }
 			] },
-			{ id: "mail", name: "Mail", fields: [{ name: "copy", kind: "flag", label: "Copy" }, { name: "to", kind: "text", label: "To", required: true, when: { field: "copy", is: [true] } }] }
-		] }, { name: "after", kind: "text", label: "After" }];
+			{ id: "mail", name: "Mail", fields: [{ name: "copy", kind: "flag", label: "Copy" }, { name: "to", kind: "string", label: "To", required: true, when: { field: "copy", is: [true] } }] }
+		] }, { name: "after", kind: "string", label: "After" }];
 		const { form, sent } = createForm(fieldList);
 		assertEqual([...form.node.querySelectorAll("form-row > label")].map((labelNode) => labelNode.textContent), ["How", "At", "Again", "Days", "Copy", "To", "After"], "the order");
 		assertEqual([shownLabels(form), form.values()], [["How", "After"], { how: "now", after: "" }], "now");
@@ -703,9 +703,9 @@ const testCases = {
 		pickOption(form, "How", "now");
 		await form.submit("confirm");
 		assertEqual(sent, [["confirm", { how: "now", after: "" }]], "neither checked nor sent");
-		const keptForm = createForm([{ name: "one", kind: "choice", readOnly: true, value: 1, options: [{ id: 1, name: "One", fields: [{ name: "part", kind: "text", value: "p" }] }] }]);
+		const keptForm = createForm([{ name: "one", kind: "choice", readOnly: true, value: 1, options: [{ id: 1, name: "One", fields: [{ name: "part", kind: "string", value: "p" }] }] }]);
 		assertEqual(keptForm.form.values(), { one: 1, part: "p" }, "a read-only choice with a number as its id");
-		assertThrows(() => createForm([{ name: "a", kind: "choice", options: [{ id: 1, name: "One", fields: [{ name: "b", kind: "text" }] }, { id: 2, name: "Two", fields: [{ name: "b", kind: "text" }] }] }]), /two fields have the name 'b'/, "one name in two options");
+		assertThrows(() => createForm([{ name: "a", kind: "choice", options: [{ id: 1, name: "One", fields: [{ name: "b", kind: "string" }] }, { id: 2, name: "Two", fields: [{ name: "b", kind: "string" }] }] }]), /two fields have the name 'b'/, "one name in two options");
 	},
 
 	"a choice is a menu, radios or tabs, as it says or as its options need"() {
@@ -784,12 +784,13 @@ const testCases = {
 	},
 
 	"an option has its icon, its hint and its short name"() {
-		const shownOptions = [{ id: "a", name: "Alpha long", shortName: "A", icon: "disk", hint: "first" }, "plain"];
+		const shownOptions = [{ id: "a", name: "Alpha long", title: "Alpha long", titleShort: "A", icon: "disk", hint: "first" }, "plain"];
 		const { form } = createForm([{ name: "tabs", kind: "choice", label: "Tabs", shows: "tabs", required: true, options: shownOptions }, { name: "radio", kind: "choice", label: "Radio", required: true, options: shownOptions }, { name: "many", kind: "several", label: "Many", options: shownOptions, value: ["a"] }]);
 		const shownName = (labelText) => [...rowOf(form, labelText).querySelectorAll("option-name")].map((nameNode) => [nameNode.textContent, nameNode.title, nameNode.dataset.icon ?? null]);
 		assertEqual(shownName("Tabs"), [["A", "Alpha long", "disk"], ["plain", "", null]], "tabs");
 		assertEqual(shownName("Radio"), [["Alpha long", "", "disk"], ["plain", "", null]], "radios");
 		assertEqual(shownName("Many"), [["Alpha long", "", "disk"], ["plain", "", null]], "several");
+		assertEqual([rowOf(form, "Radio").querySelector("option-full")?.textContent, rowOf(form, "Radio").querySelector("option-short")?.dataset.short], ["Alpha long", "A"], "the full and short labels for a narrow plane");
 		assertEqual([rowOf(form, "Many").querySelector("small").textContent, form.values().many], ["first", ["a"]], "the hint of several");
 	},
 
@@ -869,7 +870,7 @@ const testCases = {
 	async "a flag that is open has Yes and No and no answer at the start, and No is an answer"() {
 		const { form, sent } = createForm([
 			{ name: "answer", kind: "flag", isOpen: true, label: "Answer", required: true },
-			{ name: "why", kind: "text", label: "Why", when: { field: "answer", is: [false] } },
+			{ name: "why", kind: "string", label: "Why", when: { field: "answer", is: [false] } },
 			{ name: "free", kind: "flag", isOpen: true, label: "Free" },
 			{ name: "kept", kind: "flag", isOpen: true, label: "Kept", value: false, readOnly: true },
 			{ name: "told", kind: "flag", isOpen: true, label: "Told", value: true }
@@ -950,7 +951,7 @@ const testCases = {
 	},
 
 	"a declaration that cannot work is refused"() {
-		assertThrows(() => createForm([{ name: "a", kind: "text" }, { name: "a", kind: "text" }]), /two fields have the name 'a'/, "one name twice");
+		assertThrows(() => createForm([{ name: "a", kind: "string" }, { name: "a", kind: "string" }]), /two fields have the name 'a'/, "one name twice");
 		assertThrows(() => createForm([{ name: "a", kind: "shade" }]), /'a' is of an unknown kind 'shade'/, "an unknown kind");
 	}
 };
@@ -1094,7 +1095,7 @@ testCases["a person, a team, an icon, an image and code keep within 320 px, and 
 
 testCases["a menu has an arrow at its inline end, room kept for it, and the height of a text input"] = () => {
 	const manyNode = () => ({ node: el("select", { multiple: true }), read: () => null, write() {} });
-	const { form } = createForm([{ name: "menu", kind: "choice", label: "Menu", options: ["a"] }, { name: "person", kind: "person", label: "Person" }, { name: "text", kind: "text", label: "Text" }, { name: "many", kind: "text", label: "Many" }], { records: () => [], controls: { byName: { many: manyNode } } });
+	const { form } = createForm([{ name: "menu", kind: "choice", label: "Menu", options: ["a"] }, { name: "person", kind: "person", label: "Person" }, { name: "text", kind: "string", label: "Text" }, { name: "many", kind: "string", label: "Many" }], { records: () => [], controls: { byName: { many: manyNode } } });
 	for (const textDirection of ["ltr", "rtl"]) {
 		form.node.dir = textDirection;
 		for (const labelText of ["Menu", "Person"]) {
@@ -1226,7 +1227,7 @@ testCases["a press on a link or a button in a cell does that alone, and a press 
 };
 
 testCases["the fields a row brings are shown, checked and sent below the table only while it is chosen"] = async () => {
-	const { form, sent } = createForm([{ name: "how", kind: "choice", label: "How", value: "now", columns: ["When"], options: [{ id: "now", cells: ["Now"] }, { id: "later", cells: ["Later"], fields: [{ name: "at", kind: "text", label: "At", required: true }] }] }]);
+	const { form, sent } = createForm([{ name: "how", kind: "choice", label: "How", value: "now", columns: ["When"], options: [{ id: "now", cells: ["Now"] }, { id: "later", cells: ["Later"], fields: [{ name: "at", kind: "string", label: "At", required: true }] }] }]);
 	assertEqual([shownLabels(form), form.values()], [["How"], { how: "now" }], "now");
 	pressRow(form, "How", 2);
 	assertEqual([shownLabels(form), rowOf(form, "At").getBoundingClientRect().top >= rowOf(form, "How").getBoundingClientRect().bottom], [["How", "At"], true], "below the table");
@@ -1264,7 +1265,7 @@ testCases["an option with an id alone shows its id, in a menu, among radios and 
 };
 
 testCases["a field with a way on has it inside, only with a text, and a press runs the first command"] = async () => {
-	const { form, sent } = createForm([{ name: "place", kind: "text", label: "Place", hasGo: true }, { name: "plain", kind: "text", label: "Plain" }], {}, { commands: ["ok", "cancel"] });
+	const { form, sent } = createForm([{ name: "place", kind: "string", label: "Place", hasGo: true }, { name: "plain", kind: "string", label: "Plain" }], {}, { commands: ["ok", "cancel"] });
 	const [goNode, noNode] = [...form.node.querySelectorAll("form-row")].map((rowNode) => rowNode.querySelector(".button-go")), inputNode = form.node.querySelector("input");
 	assertEqual([noNode, goNode.offsetWidth], [null, 0], "an empty field has none");
 	inputNode.value = "hall";
@@ -1320,7 +1321,7 @@ testCases["the focus goes to the table: to the chosen row, else to the first tha
 		form.focus();
 		assertEqual([document.activeElement.closest("tbody") !== null, document.activeElement.value], [true, focusedId], `${fieldKind} of ${startValue}`);
 	}
-	const { form } = createForm([{ name: "text", kind: "text", label: "Text" }, { name: "rig", kind: "several", label: "Rig", required: true, columns, options }]);
+	const { form } = createForm([{ name: "text", kind: "string", label: "Text" }, { name: "rig", kind: "several", label: "Rig", required: true, columns, options }]);
 	await form.submit("confirm");
 	assertEqual([faultOf(form, "Rig"), document.activeElement === picksOf(form, "Rig")[1]], ["required", true], "at a fault");
 };
@@ -1381,7 +1382,7 @@ testCases["200 rows on a phone 320 px wide are cards with nothing over the side,
 	assertEqual(createForm([{ name: "rigs", kind: "several", label: "Rigs", columns: TABLE_COLUMNS, options }], { values: { rigs: rowIds.slice().reverse() } }).form.values().rigs, rowIds, "200 written");
 };
 
-const PLACE_OPTIONS = [{ id: "zh", name: "Zürich Main", shortName: "ZRH", hint: "by the lake" }, ...Array.from({ length: 199 }, (_, placeIndex) => ({ id: `p${placeIndex + 1}`, name: `Place ${placeIndex + 1}` }))];
+const PLACE_OPTIONS = [{ id: "zh", name: "Zürich Main", title: "Zürich Main", titleShort: "ZRH", hint: "by the lake" }, ...Array.from({ length: 199 }, (_, placeIndex) => ({ id: `p${placeIndex + 1}`, name: `Place ${placeIndex + 1}` }))];
 
 const searchOf = (form, labelText) => rowOf(form, labelText).querySelector("form-search");
 const comboOf = (form, labelText) => searchOf(form, labelText).querySelector("input");
@@ -1486,7 +1487,7 @@ testCases["200 options of several are used with no pointer, and the values are i
 testCases["a box is called by its title for a screen reader, also while the one before it goes"] = () => {
 	const { plane, box } = createDialogs();
 	const titleOf = () => document.getElementById(box().getAttribute("aria-labelledby"))?.querySelector("b");
-	plane.openDialog("ask-value", { title: "Name of the lamp", fields: [{ name: "first", kind: "text" }] });
+	plane.openDialog("ask-value", { title: "Name of the lamp", fields: [{ name: "first", kind: "string" }] });
 	const firstBox = box();
 	assertEqual(titleOf()?.textContent, "Name of the lamp", "a title of the application");
 	plane.openDialog("confirm");
@@ -1816,7 +1817,7 @@ testCases["a searched field is marked, focused and kept read only as the other s
 };
 
 testCases["a searched field starts with its value and leaves out what is no option, and a taken option brings its fields"] = () => {
-	const options = [...PLACE_OPTIONS, { id: "own", name: "Own", fields: [{ name: "at", kind: "text", label: "At" }] }];
+	const options = [...PLACE_OPTIONS, { id: "own", name: "Own", fields: [{ name: "at", kind: "string", label: "At" }] }];
 	const { form } = createForm([{ name: "one", kind: "choice", label: "One", options }, { name: "gone", kind: "choice", label: "Gone", options: PLACE_OPTIONS }, { name: "many", kind: "several", label: "Many", options }], { values: { gone: "x", many: ["p9", "x", "zh"] } });
 	assertEqual([form.values(), comboOf(form, "Gone").value, chosenNames(form, "Many")], [{ one: null, gone: null, many: ["zh", "p9"] }, "", ["Zürich Main", "Place 9"]], "the start values");
 	assertEqual(shownLabels(form), ["One", "Gone", "Many"], "not brought yet");
@@ -1896,7 +1897,7 @@ async function bringIntoView(shownNode) {
 testCases["a block given at once is shown at once: its label and what the application gives, and no hint, unit or error"] = () => {
 	const askedFields = [];
 	const blockFields = [{ name: "table", kind: "block", label: "Rigs", block: "one", hint: "no", unit: "no" }, { name: "note", kind: "block", block: "two" }];
-	const { form } = createForm([...blockFields, { name: "first", kind: "text", label: "First" }], {
+	const { form } = createForm([...blockFields, { name: "first", kind: "string", label: "First" }], {
 		blocks(fieldData) {
 			askedFields.push(fieldData.name);
 			return fieldData.block === "one" ? el("p", null, "a table") : [el("p", null, "a "), el("p", null, "warning")];
@@ -1969,7 +1970,7 @@ testCases["a block that fails, or throws at once, leaves its text and a retry, a
 		late: () => Promise.reject(Object.assign(new Error("refused"), { detail: "The rigs are away" })),
 		now: () => { throw new Error("No such rig"); }
 	};
-	const { form, sent } = createForm([{ name: "late", kind: "block", label: "Late", block: "late" }, { name: "now", kind: "block", label: "Now", block: "now" }, { name: "first", kind: "text", label: "First" }], {
+	const { form, sent } = createForm([{ name: "late", kind: "block", label: "Late", block: "late" }, { name: "now", kind: "block", label: "Now", block: "now" }, { name: "first", kind: "string", label: "First" }], {
 		blocks: (fieldData) => failures[fieldData.block]()
 	});
 	await nextTurn();
@@ -2000,7 +2001,7 @@ testCases["a retry that fails again leaves one line, with the new text"] = async
 testCases["a block is no value: not sent, not checked, and no field hangs on it"] = async () => {
 	const { form, sent } = createForm([
 		{ name: "table", kind: "block", label: "Rigs", block: "one", value: "x", required: true },
-		{ name: "after", kind: "text", label: "After", when: { field: "table", is: ["x", "y"] } },
+		{ name: "after", kind: "string", label: "After", when: { field: "table", is: ["x", "y"] } },
 		{ name: "unseen", kind: "block", block: "one", value: "x", hidden: true }
 	], { values: { table: "y" }, blocks: () => el("p", null, "a table") });
 	const outcome = await form.submit("confirm");
@@ -2009,7 +2010,7 @@ testCases["a block is no value: not sent, not checked, and no field hangs on it"
 };
 
 testCases["a refusal that names a block is shown in the message of the form"] = async () => {
-	const created = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "first", kind: "text", label: "First" }], { blocks: () => el("p", null, "a table") });
+	const created = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "first", kind: "string", label: "First" }], { blocks: () => el("p", null, "a table") });
 	created.answer = () => Promise.reject(Object.assign(new Error("refused"), { fields: { table: "Gone", first: "Taken" } }));
 	await created.form.submit("confirm");
 	const plainTexts = [messageOf(created.form), faultOf(created.form, "First")];
@@ -2022,7 +2023,7 @@ testCases["typing in a block touches nothing: not the form, not a review, not a 
 	const insideBlock = () => el("input", { type: "text", class: "inside" });
 	const { form } = createForm([
 		{ name: "more", kind: "flag", label: "More" },
-		{ name: "after", kind: "text", label: "After", when: { field: "more", is: [true] } },
+		{ name: "after", kind: "string", label: "After", when: { field: "more", is: [true] } },
 		{ name: "table", kind: "block", label: "Rigs", block: "one" },
 		{ name: "ports", kind: "rows", label: "Ports", value: [{}], fields: [{ name: "port", kind: "number", label: "Port", required: true }, { name: "seen", kind: "block", block: "one" }] }
 	], { blocks: insideBlock, plan: () => el("p", null, "planned") }, { commands: [{ name: "drop", plan: "drop-plan" }] });
@@ -2046,7 +2047,7 @@ testCases["typing in a block touches nothing: not the form, not a review, not a 
 };
 
 testCases["a form that a block shows keeps its own typing and its own focus"] = () => {
-	const { form: innerForm } = createForm([{ name: "inner", kind: "text", label: "Inner" }]);
+	const { form: innerForm } = createForm([{ name: "inner", kind: "string", label: "Inner" }]);
 	const { form } = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }], { blocks: () => innerForm.node });
 	innerForm.focus();
 	const isFocused = document.activeElement === inputOf(innerForm, "Inner");
@@ -2056,7 +2057,7 @@ testCases["a form that a block shows keeps its own typing and its own focus"] = 
 
 testCases["the first focus of a form never lands in a block"] = () => {
 	const blocks = () => [el("input", { type: "text" }), el("button", { type: "submit" }, "inside")];
-	const { form } = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "first", kind: "text", label: "First" }], { blocks });
+	const { form } = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "first", kind: "string", label: "First" }], { blocks });
 	form.focus();
 	const fieldFocused = document.activeElement === rowOf(form, "First").querySelector("input");
 	const bare = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }], { blocks }).form;
@@ -2080,8 +2081,8 @@ testCases["a block stands in each row of a list, and among the fields an option 
 };
 
 testCases["the Enter key in an input of a block sends no form around it, and every other input keeps it"] = () => {
-	const { form: innerForm } = createForm([{ name: "inner", kind: "text", label: "Inner" }]);
-	const { form } = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "held", kind: "block", label: "Held", block: "two" }, { name: "first", kind: "text", label: "First" }], {
+	const { form: innerForm } = createForm([{ name: "inner", kind: "string", label: "Inner" }]);
+	const { form } = createForm([{ name: "table", kind: "block", label: "Rigs", block: "one" }, { name: "held", kind: "block", label: "Held", block: "two" }, { name: "first", kind: "string", label: "First" }], {
 		blocks: (fieldData) => fieldData.block === "one" ? [el("input", { type: "text" }), el("input", { type: "checkbox" }), el("input", { type: "button" })] : innerForm.node
 	});
 	// a made-up key sends nothing by itself, so the case reads whether the browser would still do its own work
@@ -2095,7 +2096,7 @@ testCases["the Enter key in an input of a block sends no form around it, and eve
 
 testCases["the focus stays in a block whose retry is pressed, and goes to the new retry where it fails again"] = async () => {
 	const pendingReads = [];
-	const { form } = createForm([{ name: "late", kind: "block", label: "Late", block: "late" }, { name: "now", kind: "block", label: "Now", block: "now" }, { name: "first", kind: "text", label: "First" }], {
+	const { form } = createForm([{ name: "late", kind: "block", label: "Late", block: "late" }, { name: "now", kind: "block", label: "Now", block: "now" }, { name: "first", kind: "string", label: "First" }], {
 		blocks(fieldData) {
 			if (fieldData.block === "now") {
 				throw new Error("away");
@@ -2156,7 +2157,7 @@ testCases["Add sets the focus on the first input of the new row that is of no bl
 
 testCases["a template places a block by its name"] = () => {
 	const { form } = createForm([{ name: "gone", kind: "block", block: "one" }, ...TWO_FIELDS], { blocks: () => el("p", null, "a table") }, { id: "placed" });
-	assertEqual([...form.node.querySelector("form-layout").children].map((childNode) => childNode.dataset.kind ?? childNode.localName), ["text", "block", "form-commands", "text"], "placed");
+	assertEqual([...form.node.querySelector("form-layout").children].map((childNode) => childNode.dataset.kind ?? childNode.localName), ["string", "block", "form-commands", "string"], "placed");
 };
 
 testCases["a form with a block and no `blocks` is an error"] = () => {

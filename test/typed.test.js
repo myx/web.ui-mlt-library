@@ -35,7 +35,7 @@ const shownText = (shownValue, fieldData) => {
 
 const testCases = {
 	"a text keeps its groups while it is typed, and is sent without them"() {
-		const { inputNodes: [inputNode], readField } = drawField({ kind: "text", max: 12, format: { groups: [2], separator: ":", characters: "0-9A-F", isUpper: true } }, "a1b2");
+		const { inputNodes: [inputNode], readField } = drawField({ kind: "string", max: 12, format: { groups: [2], separator: ":", characters: "0-9A-F", isUpper: true } }, "a1b2");
 		assertEqual([inputNode.value, readField()], ["A1:B2", "A1B2"], "at the start");
 		typeInto(inputNode, "a1-b2 c3.d4:e5:f6 77");
 		assertEqual([inputNode.value, readField()], ["A1:B2:C3:D4:E5:F6", "A1B2C3D4E5F6"], "any paste is taken, up to its length");
@@ -44,14 +44,14 @@ const testCases = {
 	},
 
 	"groups of several sizes come in their order, and the last size goes on"() {
-		const { inputNodes: [inputNode] } = drawField({ kind: "text", format: { groups: [3, 2], separator: "-" } });
+		const { inputNodes: [inputNode] } = drawField({ kind: "string", format: { groups: [3, 2], separator: "-" } });
 		typeInto(inputNode, "abc12345");
 		assertEqual(inputNode.value, "abc-12-34-5", "the groups");
-		assertEqual(shownText("abc12345", { kind: "text", format: { groups: [3, 2], separator: "-" } }), "abc-12-34-5", "in a view too");
+		assertEqual(shownText("abc12345", { kind: "string", format: { groups: [3, 2], separator: "-" } }), "abc-12-34-5", "in a view too");
 	},
 
 	"the caret stays at the character where it was, and no key is stuck at a separator"() {
-		const { inputNodes: [inputNode] } = drawField({ kind: "text", format: { groups: [3], separator: "-" } }, "123456");
+		const { inputNodes: [inputNode] } = drawField({ kind: "string", format: { groups: [3], separator: "-" } }, "123456");
 		const typeAt = (typedText, caretPlace, inputType) => {
 			inputNode.value = typedText;
 			inputNode.setSelectionRange(caretPlace, caretPlace);
@@ -64,7 +64,7 @@ const testCases = {
 	},
 
 	async "a pattern is asked of the text without its separators"() {
-		const licenceField = { kind: "text", pattern: "[A-Z]{6}", format: { groups: [3], separator: "-", isUpper: true } };
+		const licenceField = { kind: "string", pattern: "[A-Z]{6}", format: { groups: [3], separator: "-", isUpper: true } };
 		const wrongField = drawField(licenceField, "abc"), rightField = drawField(licenceField, "abcdef");
 		assertEqual([await faultWord(wrongField.fieldForm), await faultWord(rightField.fieldForm), rightField.sentValues], ["wrong", "", ["ABCDEF"]], "the faults");
 	},

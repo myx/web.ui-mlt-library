@@ -20,6 +20,6 @@ Audience: developers who change or extend what MLT brings.
 - An unknown kind of field, form, dialog or state is an error. A block of an unknown kind shows its `text`, so that a newer service stays readable.
 
 ```js
-addForms({ "sign-in-code": { icon: "key", fields: [{ name: "code", kind: "text", required: true, max: 8, autocomplete: "one-time-code" }], commands: ["sign-in"] } });
+addForms({ "sign-in-code": { icon: "key", fields: [{ name: "code", kind: "string", required: true, max: 8, autocomplete: "one-time-code" }], commands: ["sign-in"] } });
 plane.addDialogs({ message: (messagePlane, { text }) => showInMyOwnBox(text) });
 ```

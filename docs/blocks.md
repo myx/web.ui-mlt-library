@@ -21,13 +21,30 @@ The page links `mlt261/mlt.css` and `mlt261-blocks/mlt-blocks.css`. Colours come
 
 | Call | Gives |
 |---|---|
-| `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id` |
+| `blockNode(blockData, blockPath, blockTools)` | One `view-block` element, with the kind in `data-kind` and the `id` in `data-id`. It carries `mltUpdate(blockData)`, which updates the same instance and keeps its listeners |
 | `updateBlock(drawnBlock, blockData, blockPath, blockTools)` | Nothing. The block that stands shows newer data. A `chart` with `sources`, `day-bars`, `gauges`, `figures`, `day-strip`, `heat-calendar`, `parts`, `ranked`, `state-bands` and `states` change in place, and any other content is built again. A block whose buttons were drawn in another language than the page has now is built again too |
+| `drawnBlock.mltUpdate(blockData)` | The same as `updateBlock` with the path and tools the block was built with |
 | `markdownNodes(markdownText)` | The elements a text of Markdown gives, for a place that is no block |
 | `BLOCK_KINDS` | The function of each kind, by its name |
 | `readAskedChart(addressText)` | `{ chart, askedFor }` of the address of a chart, or `null`, see "A chart in a view of its own" in [charts.md](charts.md) |
 | `addChartForms({ <id>: { draw, isTrend, isStacked, fits } })` | Nothing. A chart can be drawn so, see [charts.md](charts.md) |
 | `addBlockKinds({ <kind>: draw })` | Nothing. The kind is drawn so in every answer, and takes the place of one with that name |
+
+## Zoom
+
+`blockData.zoom` sets the presentation context of a block and its contents: `window`, `document`, `row`, `column`, `cell`, `compact`, `wide` or `screen`. A root without one is `window`. `zoomOf(node)` reads the nearest set zoom, so a nested block inherits it until it sets its own.
+
+## Containers
+
+A `Container` is a place of a component that accepts another component. `container.setContent(component)` replaces what it holds; `null` clears it. A component names its containers in its own API. A table block's `cell(rowIndex, columnIndex)` gives the `Container` of one content cell, and a table inserted in a cell gives containers for its own cells. A `columns` block's `column(index)` gives the `Container` of one child block. A `tabs` block's `page(index)` gives the `Container` of one rendered tab page. A `select` block's `option(index)` gives the `Container` of one option block. A `card` block's `page(index)` gives the `Container` of one rendered page. A `list` block's `item(index)` gives the `Container` of one rendered item. A `record` block's `field(name)` gives the `Container` of one field value.
+
+## Reader and print
+
+With `blockTools.isReader`, a block draws its content but omits its command bar and help control. A form block becomes a record of its fields and their values, with no form control. A menu block is omitted entirely. A tabs block shows the blocks of all its pages in a columns block, with no tab controls. A select block shows the blocks of all its options in a columns block, with no details controls. ItemsNode controls and table row menus are omitted in reader mode, and a link block with `hasCopy` keeps its link but not its copy button. Print also hides buttons and the view and form command bars.
+
+## Ae3 layout returns
+
+A return with `layout` instead of `kind` is drawn by its MLT block: `data-view` and `view` by a `record`, `data-table` and `data-list` by a `table`, `data-form` and `form` by a `form`, `select-view` by a `select`, and `message` by a `message`. `attributes.title` is its title, a column's `id` is its field name, and a field's `title` and `variant` or `type` stand as its label and kind. `titleShort` is its short label or, on an option, its short name. `string` is MLT's line-of-text field kind; `text` is its text-area block kind. A data-form option's `value` and `title` stand as its `id` and `name`. A select-view option's `title` is its name, and its layout is its block. A view's `fields.field` is its field list; without `values`, its top-level properties are its values. A form's `fields.field` is its field list and an untyped form field is `string`; its `fields.submit` or a data-form `submit` becomes an MLT command with its title and icon. A `formatted` value uses its variant's MLT value kind where one exists, such as `boolean`, `icon` or `link`; a link value may nest formatted icons and text. A `formatted` `sequence` is a fragment of its element's items, with nested formatted values. A field with `variant: "document-url"` resolves its `field` and `prefix` (or `href`/`url`) to a link. The same works on a `formatted` value. A table column named `.` reads the whole row. A `formatted` value with `xml-source-code` uses the `code` kind. A field value with `variant: "view"` draws its nested `fields.field` as a record. A field value with `variant: "list"` and `columns` draws as a table. A field value with `variant: "rows"` and field declarations draws as a table. A `formatted` `view` value draws its fields as a record. A `formatted` `rows` or `list` value with fields or columns draws as a table. An ae3 layout `prefix` and `suffix` are drawn before and after its main block through a list.
 
 ## The declaration
 
@@ -42,10 +59,10 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `table` | `rows`, `columns`, `hasNumbers` | A column is a name or a declaration, which may have an `icon` and a `group`, the common head of columns side by side. A row is a list of values, or `{ cells, menu }`. `cells` is a list, or a record by the names of the columns. With the kind `command` a cell is an item as in a menu, or nothing. `hasNumbers` counts the rows |
 | `menu` | `items`, each with a `name`, and `isMore`, or a subject | A row of buttons. Those with `isMore` stand under "More". For a subject see below |
 | `form` | `name`, `isFolded` and what the application reads | A form that folds. With no `name` it does not |
-| `select` | `options` of `name`, `block`, `isOpen` | Several offers, of which a person opens one. A browser older than 2024 may leave two open |
+| `select` | `options` of `name`, `icon`, `block`, `isOpen` | Several offers, of which a person opens one. A browser older than 2024 may leave two open |
 | `tabs` | `pages` of `name`, `icon`, `isOpen`, and `block`, or `address` with `values` | Pages behind tabs, one shown. A page with an `address` is read when it is first opened, and again after a failure |
 | `columns` | `blocks`, `columnCount` | Blocks side by side, two in a row or `columnCount`, and fewer where the place is narrow |
-| `link` | `address`, `name`, `icon`, `hint`, `hasCopy` | A link. With `hasCopy` the address is shown, with the button that copies it |
+| `link` | `address`, `name`, `icon`, `hint`, `hasCopy` | A link. In a wide layout it has a small copy button; `hasCopy: false` hides it, and `hasCopy: true` also shows the address with its copy button. In `compact`, `cell` or `column` zoom the button is hidden |
 | `video` | `address`, `name`, `poster` | A film, played in its place, see below |
 | `value` | `value`, `field` | One value alone, written as its `field` declares |
 | `list` | `items`, `isNumbered`, `maxShown` | A list, plain or numbered. An item is a value or a block. What is over `maxShown` folds under its number, and with no `maxShown` nothing folds. Newer data leaves an open rest open |
@@ -69,8 +86,8 @@ Every block has a `kind`, and may have a `title`, an `id`, a `help` and `command
 | `chart` | `items` of `name`, `value`, `label` | One bar a name, from zero up, with its value beside it. It takes no value below zero |
 
 - **A value is a text, a number, `{ time }`, a block of its own or an element.** An element is one the application made, and stands as it is. Give a new one for each drawing. A block stands as a value in a `record`, in a cell of a `table` and in the `detail` of a `message`, at any depth. `{ time }` is a moment in seconds since 1970. Numbers and moments are written as the language of the page writes them, and a moment in the time zone of the person.
-- **A field is declared as a form declares it**: `name`, `label`, `kind`, `options`, `value`, `hidden`. One declaration serves a record, a table and a form.
-- **A field may say more.** `shortLabel` stands in place of the `label`, which is then a hint. `addressFrom` is the name of the field that holds an address, and the value is a link to it. A `record` reads that address from its `values`. It also takes a `hint`, a text or an element, shown below the value. A `span` with `data-i` in it, or in the `note` of a figure, shows its picture before its words. It takes an `icon` beside the name, `isMarked` for a field that matters most, and `isExtra` for one that stands folded under "All fields".
+- **A field is declared as a form declares it**: `name`, `label`, `kind`, `options`, `value`, `hidden`. One declaration serves a record, a table and a form. A `group` field draws a nested `record` by its own fields, and a `rows` field a `table`, at any depth. An ae3 layout field may use `title` for `label` and `variant` or `type` for `kind`; its title is kept.
+- **A field may say more.** `titleShort` stands in place of the `label`, which is then a hint. `addressFrom` is the name of the field that holds an address, and the value is a link to it. A `record` reads that address from its `values`. It also takes a `hint`, a text or an element, shown below the value. A `span` with `data-i` in it, or in the `note` of a figure, shows its picture before its words. It takes an `icon` beside the name, `isMarked` for a field that matters most, and `isExtra` for one that stands folded under "All fields".
 - A figure and a bar take a `kind` too.
 - **A block is never markup.** Whatever a service sends is shown as text.
 - A kind the library does not know shows its `text`, so an older application can still read a newer service.

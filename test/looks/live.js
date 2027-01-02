@@ -84,13 +84,13 @@ new ItemCalendar(lampScreen.screen.querySelector("screen-body"), { label: "Routi
 	];
 } }).open();
 livePlane.contextBody.replaceChildren();
-const readTester = askedLook.has("tester") && testerMenu(livePlane, { dialogs: { "confirm-word": { word: "hall" }, "ask-value": { fields: [{ name: "name", kind: "text", label: "Name" }] } }, drawPage: () => livePlane.enter(lampScreen) });
+const readTester = askedLook.has("tester") && testerMenu(livePlane, { dialogs: { "confirm-word": { word: "hall" }, "ask-value": { fields: [{ name: "name", kind: "string", label: "Name" }] } }, drawPage: () => livePlane.enter(lampScreen) });
 new MenuStack(livePlane.contextBody).show(() => [readTester && readTester(), { id: "lamp", label: "Hall", icon: "info", blocks: [[{ id: "add", icon: "add", label: "Add" }, { id: "retry", icon: "retry", label: "Restart" }], [{ id: "copy", icon: "copy", label: "Copy" }], [{ isHeading: true, icon: "account", label: "Light" }, { id: "bright", label: "Bright light", isChosen: true }, { id: "soft", label: "Soft light", isChosen: false }], [{ id: "remove", icon: "remove", label: "Remove", isDanger: true, isAsking: true }]] }]);
 livePlane.onCommand(({ detail: { command: commandName, data: commandData } }) => {
 	if (commandName === "find") {
 		drawLamps(commandData.text);
 	} else if (commandName === "form") {
-		livePlane.openDialog("ask-value", { title: "A new lamp", fields: [{ name: "name", kind: "text", label: "Name", hasGo: true }, { name: "room", kind: "choice", shows: "search", label: "Room", options: ["Hall", "Kitchen", "Yard"] }, { name: "owner", kind: "person", isRemote: true, label: "Owner" }, { name: "project", kind: "record", collection: "projects", isRemote: true, isPaged: true, label: "Project" }, { name: "before", kind: "record", collection: "projects", isRemote: true, isPaged: true, label: "Project before" }], values: { room: "Hall", project: "p7", before: "p99" } });
+		livePlane.openDialog("ask-value", { title: "A new lamp", fields: [{ name: "name", kind: "string", label: "Name", hasGo: true }, { name: "room", kind: "choice", shows: "search", label: "Room", options: ["Hall", "Kitchen", "Yard"] }, { name: "owner", kind: "person", isRemote: true, label: "Owner" }, { name: "project", kind: "record", collection: "projects", isRemote: true, isPaged: true, label: "Project" }, { name: "before", kind: "record", collection: "projects", isRemote: true, isPaged: true, label: "Project before" }], values: { room: "Hall", project: "p7", before: "p99" } });
 	} else if (commandName === "menu") {
 		livePlane.openContext();
 	} else if (commandName === "box") {
