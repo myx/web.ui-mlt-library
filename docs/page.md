@@ -143,6 +143,14 @@ plane.enter(new ScreenNamed(templates, "welcome", { icon: "info", buttons: ["add
 - The body of the page has the class `screen-<name>` while a full screen is there.
 - A `ScreenModal` is called by what stands in the `header-body` of its template, for a screen reader. A template of your own keeps that element.
 
+### The application layout
+
+After `onCreate()`, a `ScreenFullView` has `layout`. Its `menu`, `content` and `status` are `Container`s where the screen's template has `header-side`, `screen-body` and `screen-foot`.
+
+- The three regions carry `data-layout-region` = `menu`, `content` or `status`. A stylesheet can select those stable names to change the layout and its elements.
+- `layout.menu.setContent(node)` replaces the menu area, `layout.content.setContent(node)` replaces the screen content, and `layout.status.setContent(node)` replaces the status area.
+- Replacing the content keeps the status region and its content.
+
 | Override | When it is called |
 |---|---|
 | `onCreate()` | Before the screen is shown the first time, and once more where it is entered again after `onDestroy()`. Call `super.onCreate()` |

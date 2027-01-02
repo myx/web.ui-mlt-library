@@ -6,4 +6,3 @@ Audience: developers who build an application with MLT, or MLT itself.
 
 - A clock that shows the time now. The kind of value `elapsed` counts from a moment or to one, and shows no clock. It comes with the first view that needs it.
 - A picture for a kind of field, given with `addFieldKinds`. It comes with the first place that shows one.
-

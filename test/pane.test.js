@@ -32,6 +32,19 @@ class NextScreen extends mlt.ScreenFullView {
 	}
 }
 
+class LayoutScreen extends mlt.ScreenFullView {
+	constructor() {
+		super();
+		this.screen = el("screen", null,
+			el("screen-head", null, el("header-side")),
+			el("screen-body", null, el("p", null, "Content"), el("screen-foot", null, "Status")));
+	}
+
+	get name() {
+		return "test-layout";
+	}
+}
+
 const drawPlane = (contextOver, planeWidth = 360, contextTemplate = "context-pane") => {
 	const planeNode = testStage.appendChild(el("plane", { style: { position: "relative", "block-size": "300px", "inline-size": `${planeWidth}px` } }, el("screen", { class: "initial" }, el("button", { class: "opener", "mlt-click": "menu" }, "Menu"))));
 	const testPlane = new mlt.Plane(planeNode, { templates: paneTemplates, contextTemplate, contextOver }), heardCommands = [];
@@ -44,6 +57,20 @@ const endMotion = () => document.getAnimations().forEach((nodeAnimation) => node
 const pressKey = (targetNode, keyName) => { const keyEvent = new KeyboardEvent("keydown", { key: keyName, bubbles: true, cancelable: true }); targetNode.dispatchEvent(keyEvent); return keyEvent; };
 
 const testCases = {
+	"a full screen has application-layout menu, content and status containers"() {
+		const { testPlane } = drawPlane(null), layoutScreen = new LayoutScreen();
+		testPlane.enter(layoutScreen);
+		const regions = [...layoutScreen.screen.querySelectorAll("[data-layout-region]")].map((regionNode) => regionNode.dataset.layoutRegion);
+		layoutScreen.layout.menu.setContent(el("button", { "mlt-click": "chosen" }, "Menu"));
+		layoutScreen.layout.content.setContent(el("p", null, "Chosen content"));
+		layoutScreen.layout.status.setContent(el("p", null, "Chosen status"));
+		assertEqual([regions, layoutScreen.layout.menu.setContent === undefined], [["menu", "content", "status"], false], "the named regions");
+		assertEqual([layoutScreen.screen.querySelector("[data-layout-region=menu]").textContent, layoutScreen.screen.querySelector("[data-layout-region=content]").firstElementChild.textContent, layoutScreen.screen.querySelector("[data-layout-region=status]").textContent], ["Menu", "Chosen content", "Chosen status"], "the content set in each region");
+		const styleNode = el("style", null, '[data-layout-region="menu"] { order: 2; } [data-layout-region="status"] { display: none; }');
+		document.head.append(styleNode);
+		assertEqual([getComputedStyle(layoutScreen.screen.querySelector("[data-layout-region=menu]")).order, getComputedStyle(layoutScreen.screen.querySelector("[data-layout-region=status]")).display], ["2", "none"], "a selector changes the regions");
+		styleNode.remove();
+	},
 	"the line of the organisation stands at the foot of a short page, after a long one, and moves nothing else"() {
 		const { planeNode, testPlane, screenNode } = drawPlane(null), boxOf = (partNode) => partNode.getBoundingClientRect();
 		const footNode = el("screen-foot"), partNode = el("p", null, "Lamps"), bodyNode = el("screen-body", null, partNode, footNode);
