@@ -808,6 +808,76 @@
 		margin: 0;
 	}
 
+	dialog-menu {
+		display: none;
+	}
+
+	modal-screen.-lt-dialog-full {
+		inset: 0;
+		margin: 0;
+		inline-size: auto;
+		block-size: auto;
+		max-inline-size: none;
+		max-block-size: none;
+		border-radius: 0;
+		display: grid;
+		grid-template-columns: minmax(12em, min(22em, 35%)) minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
+	}
+
+	modal-screen.-lt-dialog-full > modal-head {
+		grid-column: 1 / -1;
+		border-radius: 0;
+	}
+
+	modal-screen.-lt-dialog-full > dialog-menu {
+		display: block;
+		grid-column: 1;
+		grid-row: 2;
+		min-block-size: 0;
+		overflow: hidden auto;
+	}
+
+	modal-screen.-lt-dialog-full > modal-body {
+		grid-column: 2;
+		grid-row: 2;
+		min-block-size: 0;
+	}
+
+	@media (max-width: 44em), (max-height: 32em) {
+		modal-screen.-lt-dialog-has-menu {
+			inset: 0;
+			margin: 0;
+			inline-size: auto;
+			block-size: auto;
+			max-inline-size: none;
+			max-block-size: none;
+			border-radius: 0;
+			display: grid;
+			grid-template-columns: minmax(12em, min(22em, 35%)) minmax(0, 1fr);
+			grid-template-rows: auto minmax(0, 1fr);
+		}
+
+		modal-screen.-lt-dialog-has-menu > modal-head {
+			grid-column: 1 / -1;
+			border-radius: 0;
+		}
+
+		modal-screen.-lt-dialog-has-menu > dialog-menu {
+			display: block;
+			grid-column: 1;
+			grid-row: 2;
+			min-block-size: 0;
+			overflow: hidden auto;
+		}
+
+		modal-screen.-lt-dialog-has-menu > modal-body {
+			grid-column: 2;
+			grid-row: 2;
+			min-block-size: 0;
+		}
+	}
+
 	/* The box of an item: a button in a list, or a pane-block to read. A skin colours it. */
 	index-list {
 		display: grid;

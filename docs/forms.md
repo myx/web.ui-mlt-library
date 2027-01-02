@@ -38,7 +38,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `id` | Names the form, and its template |
 | `title` | Shown above the fields |
 | `fields` | The fields, in their order |
-| `commands` | `{ name, label, icon, isDanger, word, plan }` each. `icon` is the picture, as `data-icon`. The first is the one the Enter key runs. With none declared there is one, `confirm` |
+| `commands` | `{ name, label, icon, isDanger, isExtra, word, plan }` each. `icon` is the picture, as `data-icon`. The first is the one the Enter key runs. `isExtra` leaves its button out of the form, and a dialog menu can still run it. With none declared there is one, `confirm` |
 
 | What `new Form(data, tools)` takes as tools | Meaning |
 |---|---|
@@ -58,6 +58,7 @@ The page also loads `mlt-forms.css`, and `mlt-forms-lang-en.css` or the applicat
 | `values()` | The values now |
 | `state` | `open`, `busy` while a command is under way, `sent` once one has succeeded |
 | `isTouched` | Whether something is typed that no command has taken |
+| `commands` | The commands of the form, including the extras that only a dialog menu shows |
 | `focus()` | Goes to the first wrong field, else to the first one |
 | `submit(commandName)` | Checks the fields and runs the command. Gives a promise of `{ isSent, result }` |
 

@@ -45,3 +45,12 @@ An application makes one its own in two ways:
 - **By a function**: `plane.addDialogs({ "<id>": (plane, data) => <a promise> })`. A dialog of its own is added the same way, and may open a basic one. An ID that nobody added is an error, and `plane.dialogIds` lists those that are there.
 
 Escape, a press beside the box and the button in its head close it. With something typed in it they ask first, in the box itself, with `Back` and `Leave`. The same again, or typing on, goes back to the text. `Cancel` closes at once, and while a command is under way nothing is asked. `plane.closeModal()` closes the box on top with no question, and `plane.view.isTouched` says whether something is typed there. One box is open at a time.
+
+## Full screen and the dialog menu
+
+A dialog has a menu when a command has `isExtra`, when a field has `menu`, or when the data says `hasMenu: true`. The data may also say `isFull: true` to start the dialog full screen. In the menu the block of the selected field stands first, while that field has `menu` entries. The dialog action block has every command, the extras among them, and `Close`.
+
+- The buttons of the form hold the commands without `isExtra`. `form.submit(commandName)` runs an extra command too.
+- A field menu entry is a normal [menu entry](commands.md#menus). Its command reaches the application, not the form, and the dialog stays open.
+- The button `maximize` in the head turns the dialog to fill the plane and back. A dialog with a menu fills a plane narrower than 44em or lower than 32em by itself, and its menu stands beside its body.
+- `dialog-submit` and `dialog-maximize` are the commands of the dialog menu itself. No dialog command reaches the application.

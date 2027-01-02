@@ -1,10 +1,12 @@
 // The basic dialogs of an interface, each known by its ID. See docs/dialogs.md.
 
-import { buttonNode } from "../mlt261/buttons.js";
+import { buttonIcon, buttonNode } from "../mlt261/buttons.js";
 import { copyNode } from "../mlt261/copy.js";
 import { LEVEL_ICONS, levelNode } from "../mlt261/levels.js";
 import { el } from "../mlt261/markup.js";
+import { MenuStack } from "../mlt261/menu.js";
 import { ScreenModal } from "../mlt261/screens.js";
+import { fieldKindIcon } from "./field-kinds.js";
 import { Form, formOf } from "./form.js";
 
 /** What each has where the data says nothing. One with no command has the button OK alone, which closes it. */
@@ -39,6 +41,9 @@ class ScreenDialog extends ScreenModal {
 	#giveAnswer;
 	#failAnswer;
 	#dialogForm = null;
+	#dialogFields = new Map();
+	#dialogMenu = null;
+	#selectedFieldName = null;
 	#startNode = null;
 	#askedCommand = null;
 	#isSending = false;
@@ -54,7 +59,7 @@ class ScreenDialog extends ScreenModal {
 			kind: dialogKind = dialogData.icon ? undefined : dialogRow.kind, icon: iconName = dialogData.kind ? LEVEL_ICONS[KIND_LEVEL[dialogKind]] : knownForm?.icon ?? dialogRow.icon ?? LEVEL_ICONS[KIND_LEVEL[dialogKind]],
 			title: titleText, titleShort: titleShortText, text: bodyText, about: aboutNodes = [], detail: detailText, link: linkAddress,
 			formId = dialogId, fields: addedFields = [], values: startValues, commands: commandNames = knownForm?.commands ?? dialogRow.commands ?? [],
-			word: neededWord, plan: planName, askPlan, blocks: readBlocks, send: sendValues
+			word: neededWord, plan: planName, askPlan, blocks: readBlocks, send: sendValues, isFull = false, hasMenu: hasDialogMenu = false
 		} = dialogData;
 		const dialogTitle = titleShortText ?? titleText;
 		if (dialogRow.needsWord && !neededWord) {
@@ -65,9 +70,17 @@ class ScreenDialog extends ScreenModal {
 			this.#failAnswer = failAnswer;
 		});
 		const formFields = [...knownForm?.fields ?? [], ...addedFields], shownNodes = [aboutNodes].flat().filter(Boolean), linkNode = linkAddress ? copyNode(linkAddress) : null;
+		for (const fieldData of formFields) {
+			this.#dialogFields.set(fieldData.name, fieldData);
+		}
+		this.#selectedFieldName = formFields.find((fieldData) => fieldData.menu?.length > 0)?.name ?? null;
+		const hasMenu = hasDialogMenu || isFull || commandNames.some((commandName) => commandName?.isExtra) || formFields.some((fieldData) => fieldData.menu?.length > 0);
 		let commandsNode = el("view-commands", null, buttonNode("ok", "close", { look: "main" }));
 		if (commandNames.length > 0) {
-			this.#dialogForm = new Form({ id: formId, fields: formFields, commands: commandNames.map((commandName) => ({ name: commandName, isDanger: dialogKind === "danger", word: neededWord, plan: planName })) }, {
+			const dialogCommands = commandNames.map((commandName) => typeof commandName === "string"
+				? { name: commandName, isDanger: dialogKind === "danger", word: neededWord, plan: planName }
+				: { ...commandName, isDanger: commandName.isDanger ?? dialogKind === "danger", word: commandName.word ?? neededWord, plan: commandName.plan ?? planName });
+			this.#dialogForm = new Form({ id: formId, fields: formFields, commands: dialogCommands }, {
 				templates: templateSet, ...formOptions, blocks: readBlocks, values: startValues, plan: askPlan,
 				send: async (commandName, formValues) => {
 					this.#isSending = true;
@@ -110,12 +123,41 @@ class ScreenDialog extends ScreenModal {
 		for (const [placeNode, partNodes] of bodyParts) {
 			placeNode ? placeNode.replaceWith(...partNodes) : bodyNode.append(...partNodes);
 		}
+		if (hasMenu) {
+			const dialogMenuNode = el("dialog-menu");
+			this.#dialogMenu = new MenuStack(dialogMenuNode);
+			this.#dialogMenu.show(() => this.#dialogMenus());
+			bodyNode.before(dialogMenuNode);
+			this.screen.classList.add("-lt-dialog-has-menu");
+			isFull && this.screen.classList.add("-lt-dialog-full");
+			this.screen.querySelector("header-side")?.prepend(buttonNode("maximize", "dialog-maximize", { isPressed: isFull }));
+			this.screen.addEventListener("focusin", (focusEvent) => {
+				const rowNode = focusEvent.target.closest?.("form-row"), fieldName = rowNode?.dataset.field;
+				if (fieldName && this.#dialogFields.has(fieldName) && fieldName !== this.#selectedFieldName) {
+					this.#selectedFieldName = fieldName;
+					this.#dialogMenu.draw();
+				}
+			});
+		}
 		if (dialogId === "message" && !this.#dialogForm && !linkNode && shownNodes.length === 0) {
 			// a press that ends the selecting of a text closes nothing
 			this.screen.addEventListener("click", () => {
 				this.status === "active" && getSelection().isCollapsed && this.plane.closeModal();
 			});
 		}
+	}
+
+	#dialogMenus() {
+		const dialogMenus = [], fieldData = this.#dialogFields.get(this.#selectedFieldName), subject = this.#selectedFieldName ?? "";
+		if (fieldData?.menu?.length > 0) {
+			dialogMenus.push({ id: "dialog-field", icon: fieldData.icon ?? fieldKindIcon(fieldData.kind) ?? "menu", label: fieldData.label ?? fieldData.name, subject, blocks: [fieldData.menu] });
+		}
+		const actionEntries = this.#dialogForm?.commands.map((commandData) => ({
+			id: commandData.name, label: commandData.label, icon: commandData.icon ?? (commandData.label ? null : buttonIcon(commandData.name)),
+			command: "dialog-submit", argument: commandData.name, isDanger: commandData.isDanger
+		})) ?? [];
+		dialogMenus.push({ id: "dialog-actions", icon: "menu", subject, blocks: [[...actionEntries, { id: "dialog-close", icon: buttonIcon("close") ?? "close", command: "click-button-close", argument: "close" }]] });
+		return dialogMenus;
 	}
 
 	get name() {
@@ -146,6 +188,15 @@ class ScreenDialog extends ScreenModal {
 
 	/** With something typed only Cancel closes at once. Escape, the head and a press beside the box ask first, and the same again goes back to the text. */
 	onEvent(commandName, commandData, targetNode) {
+		if (commandName === "dialog-submit" && this.#dialogMenu) {
+			this.#dialogForm?.submit(targetNode?.dataset.arg);
+			return true;
+		}
+		if (commandName === "dialog-maximize" && this.#dialogMenu) {
+			const isFull = this.screen.classList.toggle("-lt-dialog-full");
+			this.screen.querySelector(".button-maximize")?.setAttribute("aria-pressed", String(isFull));
+			return true;
+		}
 		if (!["close", "click-button-close", "keep-typed", "drop-typed"].includes(commandName)) {
 			return undefined;
 		}

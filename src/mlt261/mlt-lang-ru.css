@@ -162,6 +162,9 @@
 	button.button-copy::after { content: "Копировать"; }
 	button.button-copy-table::after { content: "Копировать как CSV"; }
 	button.button-save::after { content: "Сохранить"; }
+	button.button-maximize::after { content: "Во весь экран"; }
+	.menu-dialog-actions::after { content: "Действия диалога"; }
+	.menu-dialog-close::after { content: "Закрыть"; }
 	button.button-help::after { content: "Справка"; }
 	:is(button.button-close, pane-shade)::after { content: "Закрыть"; }
 	button.picture-open::after { content: "Показать крупно"; }

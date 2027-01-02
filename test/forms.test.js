@@ -216,6 +216,41 @@ const testCases = {
 		rowNode.firstChild.dataset.i = "unknown";
 		assertEqual(pictureOf(rowNode.firstChild)?.endsWith("/i/unknown.svg"), true, "an unknown name has the neutral picture, and no filled square");
 	},
+	async "a dialog in full screen carries the chosen field actions and every dialog action, the extras only there"() {
+		const { plane, box } = createDialogs(), heardCommands = [], sent = [];
+		plane.element.style.cssText = "position: fixed; inset: 0;";
+		plane.onCommand(({ detail: { command: commandName, target: targetNode } }) => heardCommands.push(`${commandName} ${targetNode?.dataset.arg ?? ""}`));
+		const answer = plane.openDialog("ask-value", {
+			title: "Edit lamp", isFull: true,
+			fields: [
+				{ name: "place", kind: "string", label: "Place", menu: [{ id: "lookup", label: "Look up", icon: "search", command: "lookup-place", argument: "place" }] },
+				{ name: "note", kind: "string", label: "Note" }
+			],
+			values: { place: "hall" },
+			commands: [{ name: "save", label: "Save" }, { name: "save-pdf", label: "Save as PDF", isExtra: true }, { name: "share", label: "Share", isExtra: true }],
+			send: (formValues, commandName) => { sent.push([commandName, formValues]); return "done"; }
+		});
+		await nextTurn();
+		const menuOf = (menuName) => box().querySelector(`dialog-menu menu-section[data-menu="${menuName}"]`), menuActions = () => menuOf("dialog-actions");
+		assertEqual([...box().querySelectorAll("form-commands > button[type=submit]")].map((commandNode) => commandNode.value), ["save"], "only the normal command is a button of the form");
+		assertEqual([...menuActions().querySelectorAll("menu-block button")].map((entryNode) => entryNode.dataset.arg), ["save", "save-pdf", "share", "close"], "every command and close in the dialog actions");
+		assertEqual([menuOf("dialog-field").querySelector("menu-head").textContent, ...box().querySelectorAll("dialog-menu menu-section[data-menu=dialog-field] menu-block button")].map((partNode) => partNode.dataset?.arg ?? partNode), ["Place", "place"], "the chosen field and its entries, first");
+		box().querySelector("menu-section[data-menu=dialog-field] menu-block button").click();
+		assertEqual([heardCommands, Boolean(box())], [["lookup-place place"], true], "a field action goes to the application and keeps the dialog");
+		box().querySelector("form-row[data-field=note] input").focus();
+		assertEqual(menuOf("dialog-field"), null, "a field without actions has no field block");
+		box().querySelector("form-row[data-field=place] input").focus();
+		assertEqual(menuOf("dialog-field")?.querySelector("menu-head").textContent, "Place", "the block follows the selected field");
+		const [planeRect, fullRect] = [plane.element, box()].map((shownNode) => shownNode.getBoundingClientRect());
+		assertEqual([fullRect.x, fullRect.y, fullRect.width, fullRect.height], [planeRect.x, planeRect.y, planeRect.width, planeRect.height], "the full screen dialog fills its plane");
+		const maximizeNode = box().querySelector(".button-maximize");
+		maximizeNode.click();
+		assertEqual([box().classList.contains("-lt-dialog-full"), maximizeNode.getAttribute("aria-pressed")], [false, "false"], "the head turns full screen back");
+		maximizeNode.click();
+		box().querySelector('dialog-menu menu-section[data-menu="dialog-actions"] button[data-arg="save-pdf"]').click();
+		assertEqual(await answer, { command: "save-pdf", values: { place: "hall", note: "" }, result: "done" }, "an extra command runs from the menu and closes the dialog");
+		assertEqual([sent, heardCommands], [[["save-pdf", { place: "hall", note: "" }]], ["lookup-place place"]], "the command sent its values, and no dialog command reached the application");
+	},
 	"a box stands in the middle of its plane, with a small picture above the text"() {
 		const { plane, box } = createDialogs();
 		plane.element.style.cssText = "position: fixed; inset: 0;";

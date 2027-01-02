@@ -55,7 +55,7 @@ export class Form {
 		this.#askPlan = askPlan;
 		this.#commandList = (formData.commands ?? ["confirm"]).map((commandData) => typeof commandData === "string" ? { name: commandData } : commandData);
 		this.#fieldGroup = new FieldGroup(formData.fields, { controls: ownControls, records: readRecords, find: findOptions, findChosen: findChosenOptions, blocks: readBlocks }, startValues);
-		const commandNodes = this.#commandList.map((commandData) =>
+		const commandNodes = this.#commandList.filter((commandData) => !commandData.isExtra).map((commandData) =>
 			el("button", { type: "submit", value: commandData.name, "data-icon": commandData.icon ?? (commandData.label ? null : buttonIcon(commandData.name)), class: [commandData.label ? "" : `button-${commandData.name}`, commandData.isDanger ? "danger" : ""].filter(Boolean).join(" ") || null }, commandData.label));
 		const freeNodes = new Map([
 			...[...this.#fieldGroup.nodes].map(([fieldName, rowNode]) => [`form-field ${fieldName}`, rowNode]),
@@ -98,7 +98,7 @@ export class Form {
 		});
 		this.node.addEventListener("submit", (submitEvent) => {
 			submitEvent.preventDefault();
-			this.submit(submitEvent.submitter?.value || commandNodes[0].value);
+			this.submit(submitEvent.submitter?.value || commandNodes[0]?.value || this.#commandList[0]?.name);
 		});
 	}
 
@@ -110,6 +110,11 @@ export class Form {
 	/** Whether something is typed that no command has taken yet. A page asks it before it reloads. */
 	get isTouched() {
 		return this.#isTouched;
+	}
+
+	/** The commands of the form, including the extra ones that stand only in a dialog menu. */
+	get commands() {
+		return this.#commandList;
 	}
 
 	values() {

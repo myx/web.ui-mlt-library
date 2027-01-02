@@ -162,6 +162,9 @@
 	button.button-copy::after { content: "Copia"; }
 	button.button-copy-table::after { content: "Copia come CSV"; }
 	button.button-save::after { content: "Salva"; }
+	button.button-maximize::after { content: "Schermo intero"; }
+	.menu-dialog-actions::after { content: "Azioni del dialogo"; }
+	.menu-dialog-close::after { content: "Chiudi"; }
 	button.button-help::after { content: "Aiuto"; }
 	:is(button.button-close, pane-shade)::after { content: "Chiudi"; }
 	button.picture-open::after { content: "Mostra in grande"; }

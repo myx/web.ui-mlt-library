@@ -88,7 +88,7 @@ export class FieldGroup {
 			// the stylesheet sees by the placeholder whether something is typed
 			fieldControl.node.placeholder ||= " ";
 		}
-		const rowNode = el("form-row", { "data-kind": fieldData.kind, class: fieldData.required ? "required" : null }, labelNode, fieldControl.node, fieldData.hasGo && el("button", { type: "submit", class: "button-go", "data-i": buttonIcon("go") }), unitNode, el("form-hint", { id: `${fieldId}-hint` }, fieldData.hint), errorNode);
+		const rowNode = el("form-row", { "data-field": fieldData.name, "data-kind": fieldData.kind, class: fieldData.required ? "required" : null }, labelNode, fieldControl.node, fieldData.hasGo && el("button", { type: "submit", class: "button-go", "data-i": buttonIcon("go") }), unitNode, el("form-hint", { id: `${fieldId}-hint` }, fieldData.hint), errorNode);
 		rowNode.addEventListener("input", (inputEvent) => {
 			// a list and a group may hold a block, and typing there changes no field
 			if (rowNode.contains(inputEvent.target.closest("form-block"))) {
@@ -111,7 +111,7 @@ export class FieldGroup {
 		lastNumber += 1;
 		const labelNode = fieldData.label ? el("label", { id: `mlt-field-${lastNumber}-label` }, fieldData.label) : null;
 		const blockNode = el("form-block", labelNode && { role: "group", "aria-labelledby": labelNode.id });
-		const rowNode = el("form-row", { "data-kind": "block" }, labelNode, blockNode);
+		const rowNode = el("form-row", { "data-field": fieldData.name, "data-kind": "block" }, labelNode, blockNode);
 		const showBlock = async () => {
 			// the line of a failure goes first, so its retry cannot be pressed twice
 			replaceChildren(blockNode);
