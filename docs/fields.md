@@ -230,7 +230,7 @@ A field of the kind `block` shows what is no field, such as a table to look at, 
 
 `FIELD_KINDS` holds the kinds of the library by their names, so a kind of your own can call one of them.
 
-A kind of field is known by its name. `addFieldKinds({ host: createHost })` adds one for every form, and takes the place of one with that name. For one form alone, `controls: { byName: { host: createHost }, byKind: { choice: createChoice } }` replaces the control of one field, or of a whole kind. A name goes before a kind, and both before what was added. The function gets the field, and as its second argument the tools of the form: `controls`, `records`, `find`, `findChosen` and `blocks`, as they were given to it. It returns a control:
+A kind of field is known by its name. `addFieldKinds({ host: createHost })` adds one for every form, and takes the place of one with that name. `addFieldKinds({ stars: { create: createStars, icon: "info" } })` also gives the kind a picture before the label of each of its fields. A later declaration without a picture takes it away. For one form alone, `controls: { byName: { host: createHost }, byKind: { choice: createChoice } }` replaces the control of one field, or of a whole kind. A name goes before a kind, and both before what was added. The function gets the field, and as its second argument the tools of the form: `controls`, `records`, `find`, `findChosen` and `blocks`, as they were given to it. It returns a control:
 
 | Part | Does |
 |---|---|

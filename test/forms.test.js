@@ -514,6 +514,17 @@ const testCases = {
 		assertEqual([levelOf(), levelOf({ controls: { byKind: { "test-level": createLevel("here") } } })], ["own:7", "here:7"], "a later layer, and one form alone");
 	},
 
+	"a kind of field may bring a picture, and the fields of that kind show it"() {
+		const createStars = () => ({ node: el("input", { type: "range", min: 1, max: 5 }), read: () => 3, write() {} });
+		addFieldKinds({ "test-stars": { create: createStars, icon: "info" } });
+		const { form } = createForm([{ name: "rating", kind: "test-stars", label: "Rating" }, { name: "plain", kind: "string", label: "Plain" }]);
+		assertEqual([...form.node.querySelectorAll("form-row > label")].map((labelNode) => labelNode.dataset.icon ?? null), ["info", null], "the kind picture on its labels");
+		assertEqual(getComputedStyle(form.node.querySelector("form-row > label"), "::before").display, "inline-block", "the picture is shown");
+		addFieldKinds({ "test-stars": createStars });
+		const { form: plainStars } = createForm([{ name: "rating", kind: "test-stars", label: "Rating" }]);
+		assertEqual(plainStars.node.querySelector("form-row > label").dataset.icon ?? null, null, "a later declaration without a picture removes it");
+	},
+
 	async "a form is known by its ID, with its fields and its commands, and what is given goes before"() {
 		const formOptions = { send: async () => {} }, partsOf = (formData) => { const { node } = new Form(formData, formOptions); return [[...node.querySelectorAll("form-row label")].map((labelNode) => labelNode.className), [...node.querySelectorAll("form-commands > button")].map((buttonNode) => buttonNode.value)]; };
 		assertThrows(() => new Form({ id: "test-lamp" }, formOptions), /no form 'test-lamp'/u, "before it is added");
