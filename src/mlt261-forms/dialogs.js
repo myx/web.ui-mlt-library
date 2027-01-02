@@ -178,6 +178,7 @@ class ScreenDialog extends ScreenModal {
 		}
 		(isLong ? this.body : this.#startNode ?? this.#dialogForm).focus();
 		this.#askedCommand && this.#dialogForm.submit(this.#askedCommand);
+		this.#dialogMenu?.draw();
 	}
 
 	#dropQuestion() {
